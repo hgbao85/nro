@@ -3,12 +3,12 @@
 | Mục | Giá trị |
 |---|---|
 | Tài liệu | `docs/qa/TEST_PLAN.md` (QA sở hữu, D-21) |
-| Phiên bản | 0.2 |
+| Phiên bản | 0.3 |
 | Ngày | 2026-11-27 |
 | Người soạn | Session QA (kiểm thử độc lập) |
 | Người duyệt | Session Prompt (trưởng dự án) |
-| Căn cứ | Bộ tài liệu GĐ0 tại commit `9e20adb`: [ROADMAP.md](../ROADMAP.md) (NT1-01..NT1-48), [PROTOCOL.md](../PROTOCOL.md), [DECISIONS.md](../DECISIONS.md) (D-01..D-38), [ARCHITECTURE.md](../ARCHITECTURE.md), [DATABASE.md](../DATABASE.md), [MASTER_SPEC.md](../MASTER_SPEC.md), [ASSUMPTIONS.md](../ASSUMPTIONS.md), [ASSETS.md](../ASSETS.md), [LEGAL.md](../LEGAL.md) |
-| Trạng thái | Đã căn theo tài liệu GĐ0. Những chỗ tài liệu còn mâu thuẫn hoặc chưa chốt được ghi "chờ QA-P0-xx" và theo dõi trong [PHASE-0-REPORT.md](PHASE-0-REPORT.md). |
+| Căn cứ | Bộ tài liệu GĐ0 tại commit `53ab0cb`: [ROADMAP.md](../ROADMAP.md) (NT1-01..NT1-51), [PROTOCOL.md](../PROTOCOL.md), [DECISIONS.md](../DECISIONS.md) (D-01..D-43; D-44 và D-45 đã được trưởng dự án chốt, sẽ vào DECISIONS ở commit sau), [ARCHITECTURE.md](../ARCHITECTURE.md), [DATABASE.md](../DATABASE.md), [MASTER_SPEC.md](../MASTER_SPEC.md), [ASSUMPTIONS.md](../ASSUMPTIONS.md), [ASSETS.md](../ASSETS.md), [LEGAL.md](../LEGAL.md) |
+| Trạng thái | Đã căn theo tài liệu tại `53ab0cb` và D-39..D-45. Kết quả kiểm tài liệu (kể cả retest): [PHASE-0-REPORT.md](PHASE-0-REPORT.md). |
 
 **Lịch sử thay đổi**
 
@@ -16,6 +16,7 @@
 |---|---|
 | 0.1 | Bản đầu, soạn trước khi có tài liệu GĐ0 |
 | 0.2 | Căn theo tài liệu tại `9e20adb`: tên event, mã lỗi, hằng số, mã NT1-xx thật. Viết lại AC-05/06 theo D-35. Thêm case cho D-35 (đứng chờ tối đa 10 tick rồi bước trung tính), D-36 (`readyReceived`), D-38 (portal) và D-30 (kick khi thu hồi phiên). Thêm cột NT và ma trận NT1 → TC. Đánh dấu G-xx đã xử lý bằng D-xx nào. Giữ nguyên mọi ID cũ, vì tài liệu của đội dev đang trỏ tới chúng; case mới được đánh số tiếp theo. |
+| 0.3 | Căn theo `53ab0cb` và quyết định D-39..D-45: giới tính `MALE`/`FEMALE` (D-40), bảng màu Nhân Tộc không có cam (D-41), tên cấm 2 lớp (D-42), phát hiện dùng lại refresh token ở mọi thế hệ và kiểm bảo trì/cấm trước khi xoay (D-43), khoá tạm không chặn refresh (D-44), âm thanh GĐ1 (D-45), entity `LINKDEAD` rơi khỏi map (D-39). Gắn NT1-49 (handshake), NT1-50 (đăng xuất), NT1-51 (vị trí sau khi thoát). Thêm CHAR-17, NET-10. Bỏ mọi ghi chú "chờ QA-P0-xx". |
 
 ---
 
@@ -227,17 +228,17 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-AUTH-04 | Trường thừa | Thêm `role`, `isAdmin`, `gold`, `id` vào body | 400 (schema `.strict()`), DB không có giá trị đó | A | P0 [R] | NT1-07 |
 | TC-P1-AUTH-05 | Đăng nhập và cookie | 1) Đăng nhập bằng username, rồi bằng email<br>2) Đọc `Set-Cookie`<br>3) Tìm access token trong `localStorage`/`sessionStorage` | 200 `AuthResponse`; cookie `dw_rt`: `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, `Secure` khi `COOKIE_SECURE=true`; access token không nằm trong storage | A | P0 [R] | NT1-10 |
 | TC-P1-AUTH-06 | Không lộ tài khoản | Sai mật khẩu và tài khoản không tồn tại, mỗi loại 20 lần | Cùng 401 `INVALID_CREDENTIALS`, cùng body; thời gian phản hồi không chênh rõ | A | P1 [R] | NT1-09 |
-| TC-P1-AUTH-07 | Khoá tạm theo tài khoản | Chế độ I với `LOGIN_LOCK_MIN`, `LOGIN_FAIL_WINDOW_MIN` ngắn: 1) sai 5 lần<br>2) lần 6 mật khẩu đúng<br>3) chờ hết khoá rồi đăng nhập đúng<br>4) chuỗi 4 sai → 1 đúng → 4 sai<br>5) 5 lần sai lần lượt từ `127.0.0.1`, `[::1]`, IP LAN<br>6) 5 lần sai với tài khoản không tồn tại | (2) 429 `TOO_MANY_ATTEMPTS` + `Retry-After`; (3) vào được; (4) không khoá; (5) vẫn khoá dù đổi IP; (6) cũng 429 như tài khoản thật (khoá giả `nx`, không dò được tài khoản) | A | P0 [R] | NT1-08 |
+| TC-P1-AUTH-07 | Khoá tạm theo tài khoản (D-13, D-44) | Chế độ I với `LOGIN_LOCK_MIN`, `LOGIN_FAIL_WINDOW_MIN` ngắn: 1) sai 5 lần<br>2) lần 6 mật khẩu đúng<br>3) chờ hết khoá rồi đăng nhập đúng<br>4) chuỗi 4 sai → 1 đúng → 4 sai<br>5) 5 lần sai lần lượt từ `127.0.0.1`, `[::1]`, IP LAN<br>6) 5 lần sai với tài khoản không tồn tại<br>7) trong lúc bị khoá, refresh bằng cookie của một phiên đã đăng nhập trước đó<br>8) sai 4 lần, chờ quá `LOGIN_FAIL_WINDOW_MIN` kể từ lần sai đầu, sai thêm 1 | (2) 429 `TOO_MANY_ATTEMPTS` + `Retry-After`; (3) vào được; (4) không khoá; (5) vẫn khoá dù đổi IP; (6) cũng 429 như tài khoản thật (khoá giả `nx`, không dò được tài khoản); (7) refresh vẫn 200: khoá tạm chỉ chặn đăng nhập, chỉ `BANNED` chặn refresh (D-44); (8) không khoá (cửa sổ cố định tính từ lần sai đầu) | A | P0 [R] | NT1-08 |
 | TC-P1-AUTH-08 | Rate limit theo IP | Vượt từng ngưỡng: register 5/giờ, login 20/10 phút, refresh 30/phút, forgot 10/giờ/IP, reset 10/giờ, status 60/phút, API 300/phút; thử thêm `X-Forwarded-For` ngẫu nhiên | 429 `RATE_LIMITED` + `Retry-After` (giây); header giả không né được; hết cửa sổ thì dùng lại được | A | P0 [R] | NT1-09 |
-| TC-P1-AUTH-09 | Ghi nhớ đăng nhập | 1) Có "Ghi nhớ": đọc cookie, đóng context rồi mở lại với cookie đã lưu<br>2) Không ghi nhớ: đọc cookie, đọc `auth_sessions.expiresAt` | (1) `Max-Age=2592000`, vẫn đăng nhập; (2) cookie phiên (không `Max-Age`/`Expires`), server hết hạn sau 12 giờ (`REFRESH_TTL_SESSION_HOURS`) | A | P0 [R] | NT1-10 |
-| TC-P1-AUTH-10 | Xoay vòng refresh token | 1) Refresh, nhận cookie mới<br>2) Dùng lại token ngay trước (N−1)<br>3) Dùng token cách 2 vòng (N−2)<br>4) Đọc DB | Cookie mới mỗi lần; (2) 401 `REFRESH_INVALID`, cả `sid` bị thu hồi, token hiện hành cũng hết dùng được, socket nhận `kicked SESSION_REVOKED`; (3) theo D-12 cũng phải thu hồi cả họ (chờ QA-P0-xx về phát hiện N−2); DB chỉ lưu SHA-256 | A | P0 [R] | NT1-10 |
-| TC-P1-AUTH-11 | Đăng xuất | 1) `POST /api/auth/logout` có `Origin` hợp lệ<br>2) Phát lại cookie cũ<br>3) Gọi API bằng access token cũ<br>4) Quan sát socket của phiên | Cookie xoá (`Max-Age=0`); (2) 401 `REFRESH_INVALID`; (3) 401 `AUTH_INVALID` ngay (`auth:revoked:sid`, TTL 905 s); (4) `kicked SESSION_REVOKED` (D-30) | A | P0 [R] | NT1-10 (chờ QA-P0-xx bổ sung NT) |
+| TC-P1-AUTH-09 | Ghi nhớ đăng nhập | 1) Có "Ghi nhớ": đọc cookie lúc đăng nhập và sau mỗi lần refresh; đóng context rồi mở lại với cookie đã lưu<br>2) Không ghi nhớ: đọc cookie, đọc `auth_sessions.expiresAt` | (1) lúc đăng nhập `Max-Age=2592000`, sau mỗi lần refresh `Max-Age` = thời gian còn lại của phiên (nhỏ dần, không gia hạn); vẫn đăng nhập sau khi mở lại; (2) cookie phiên (không `Max-Age`/`Expires`), server hết hạn sau 12 giờ (`REFRESH_TTL_SESSION_HOURS`) | A | P0 [R] | NT1-10 |
+| TC-P1-AUTH-10 | Xoay vòng và phát hiện dùng lại (D-12, D-43) | 1) Đọc cookie `dw_rt`<br>2) Refresh 3 lần, giữ token của mọi thế hệ<br>3) Trình lại token thế hệ N−1; ở một phiên mới, trình lại token N−3<br>4) Sửa 1 ký tự của `mac`; sửa `gen` giữ nguyên `mac`<br>5) Hai request refresh song song cùng một token<br>6) Đọc DB và audit | (1) định dạng `v1.{sid}.{gen}.{nonce}.{mac}`, 129–138 ký tự; (2) mỗi lần `gen` tăng 1; (3) token cũ ở **mọi** thế hệ → 401 `REFRESH_INVALID`, cả `sid` bị thu hồi (token mới nhất cũng 401), audit `auth.refresh.reuse_detected`, socket của phiên nhận `kicked SESSION_REVOKED`; (4) 401 `REFRESH_INVALID`, **không** thu hồi phiên, token thật vẫn refresh được; (5) một request thắng, request thua bị xử lý như dùng lại; (6) DB chỉ có `currentGen` và SHA-256 của token hiện hành | A | P0 [R] | NT1-10 |
+| TC-P1-AUTH-11 | Đăng xuất (D-30) | 1) `POST /api/auth/logout` có cookie và `Origin` hợp lệ<br>2) Gửi lại cookie cũ tới refresh<br>3) Gọi API bằng access token cũ còn hạn<br>4) Tab khác dùng chung cookie đang chơi: quan sát socket, rồi kết nối lại bằng access token cũ<br>5) Phiên khác của cùng tài khoản (trình duyệt khác) refresh<br>6) Gọi đăng xuất lần nữa | (1) 204, cookie `Max-Age=0`; (2) 401 `REFRESH_INVALID`; (3) 401 `AUTH_INVALID` ngay request đầu (`auth:revoked:sid`, TTL 905 s); (4) `kicked SESSION_REVOKED` ≤ 1 s, nhân vật lưu + gỡ, kết nối lại → `connect_error AUTH_INVALID`; (5) vẫn refresh được; (6) vẫn 204 | A | P0 [R] | NT1-50 |
 | TC-P1-AUTH-12 | Access token hết hạn | Chế độ I `ACCESS_TOKEN_TTL_SEC` ngắn; gọi nhiều API đồng thời sau khi hết hạn | 401 `AUTH_EXPIRED` → client refresh đúng 1 lần cho nhiều 401 đồng thời rồi gọi lại; refresh thất bại → màn đăng nhập | A/M | P1 [R] | NT1-10 |
 | TC-P1-AUTH-13 | Quên mật khẩu qua Mailpit | 1) `POST /api/auth/forgot-password` email có thật<br>2) Đọc Mailpit<br>3) Đặt mật khẩu mới qua link<br>4) Đăng nhập bằng mật khẩu mới và cũ<br>5) Lặp (1) với email không tồn tại | Luôn `200 { "ok": true }`, body giống hệt ở (5); mail tới ≤ 5 s với link `${PUBLIC_APP_URL}/reset-password?token=<43 ký tự>`; mới vào được, cũ 401 | A/M | P0 [R] | NT1-11 |
 | TC-P1-AUTH-14 | Token đặt lại an toàn | Dùng lại token đã dùng; token hết hạn (`RESET_TOKEN_TTL_MIN` ngắn, chế độ I); sửa 1 ký tự; yêu cầu token mới rồi dùng token cũ; đọc DB; quan sát socket đang mở | 400 `RESET_TOKEN_INVALID` cho mọi trường hợp; DB lưu SHA-256; đặt lại thành công thì mọi phiên bị thu hồi và mọi socket nhận `kicked SESSION_REVOKED` | A | P0 [R] | NT1-11 |
 | TC-P1-AUTH-15 | Chống spam mail | 4 yêu cầu cho cùng email trong 1 giờ; 11 yêu cầu từ một IP | Lần 4 theo email và lần 11 theo IP → 429 `RATE_LIMITED`; email không tồn tại cũng bị đếm | A | P1 [R] | NT1-09, NT1-11 |
 | TC-P1-AUTH-16 | Thông báo và điều khoản | 1) Mở màn đăng nhập, xem request<br>2) Đọc `GET /api/public/status`<br>3) Nội dung có HTML<br>4) Danh sách rỗng (DB QA)<br>5) Mở modal điều khoản | Dữ liệu từ API (`Cache-Control: no-store`); seed trả đúng 1 `MAINTENANCE` + 1 `EVENT` đang bật, không trả `EVENT` đã tắt; HTML hiển thị dạng chữ; rỗng không vỡ khung; điều khoản từ `GET /api/public/terms`, markdown không cho HTML thô | A/M | P0 [R] | NT1-12 |
-| TC-P1-AUTH-17 | Chế độ bảo trì | Chế độ I `MAINTENANCE_MODE=true`, restart: đăng nhập và kết nối game bằng `PLAYER` rồi `ADMIN` | `PLAYER`: REST 503 `MAINTENANCE`, socket `connect_error MAINTENANCE`; `ADMIN` vào được. Đổi cờ lúc đang chạy không có tác dụng tới khi restart (D-31) | A | P0 [R] | NT1-12 |
+| TC-P1-AUTH-17 | Bảo trì và tài khoản bị cấm (D-14, D-31, D-43) | Chế độ I `MAINTENANCE_MODE=true`, restart: 1) đăng ký; đăng nhập và kết nối game bằng `PLAYER` rồi `ADMIN`<br>2) refresh bằng cookie `PLAYER` có từ trước<br>3) tắt bảo trì, restart, refresh lại bằng **chính** cookie đó<br>4) đặt `BANNED` cho tài khoản QA trong DB QA rồi refresh | (1) `PLAYER`: đăng ký và đăng nhập 503 `MAINTENANCE`, socket `connect_error MAINTENANCE`; `ADMIN` vào được; đổi cờ lúc chạy không có tác dụng tới khi restart; (2) 503 `MAINTENANCE`, không `Set-Cookie`, không xoay token; (3) 200, token cũ vẫn dùng được; (4) 403 `ACCOUNT_BANNED`, không xoay token | A | P0 [R] | NT1-12, NT1-10 |
 | TC-P1-AUTH-18 | Route cần đăng nhập | Liệt kê route có guard (quét controller); gọi không Bearer, sai chữ ký, `alg: none`, hết hạn | 401 `AUTH_INVALID` (hết hạn: `AUTH_EXPIRED`); không stack trace | A | P0 [R] | NT1-46 |
 | TC-P1-AUTH-19 | Thuộc tính form | `autocomplete`, ẩn/hiện mật khẩu, Enter để gửi, bấm gửi 2 lần nhanh | `current-password`/`new-password` đúng; không có 2 request trùng | M | P2 | — |
 | TC-P1-AUTH-20 | Kiểm `Origin` ở endpoint dùng cookie | `POST /api/auth/refresh` và `/logout` không có `Origin`, hoặc `Origin: http://evil.test` | 403 `ORIGIN_FORBIDDEN`; cookie không bị xoay | A | P0 [R] | NT1-10 |
@@ -247,11 +248,11 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 
 | ID | Mô tả | Bước | Kết quả mong đợi | Loại | Ưu tiên | NT |
 |---|---|---|---|---|---|---|
-| TC-P1-CHAR-01 | Tạo nhân vật 3 tộc | Tạo HUMAN, SPIRIT, BLOOD với `appearance` khác nhau; vào game, đọc `player:stats` và cửa sổ Thông tin | Chỉ số cấp 1 khớp `races.ts`: HUMAN HP 200 / KI 200 / ATK 20 / DEF 10 / CRIT 3% / DODGE 3%; SPIRIT 180 / 280 / 16 / 9 / 2% / 4%; BLOOD 170 / 180 / 26 / 8 / 5% / 2%; xuất hiện ở `dawn_village` spawn `default`. Giới tính: chờ QA-P0-01 | A/M | P0 [R] | NT1-15 |
-| TC-P1-CHAR-02 | Xem trước | Đổi tộc, `hairStyle` 0..3, `hairColor` 0..3, `outfitColor` 0..2 | Preview đổi ≤ 100 ms; sprite trong game dùng cùng texture key với preview | A/M | P1 [R] | NT1-15 |
-| TC-P1-CHAR-03 | Luật đặt tên | Gửi tên 2 và 17 ký tự, có khoảng trắng, có khoảng trắng hai đầu, ký tự đặc biệt, tiếng Việt có dấu, tên dành riêng ở nhiều kiểu hoa thường (`admin`, `GM`, `System`, `Hệ thống`, `quản trị`) | 3–16 ký tự theo `^[\p{L}\p{N}_]+$` sau NFC; sai luật → 400 `NAME_INVALID`; tên dành riêng → 400 `NAME_RESERVED` (cách so hoa thường và danh sách: chờ QA-P0-xx); UI và server cùng `name-rules.ts` | A | P0 [R] | NT1-13 |
+| TC-P1-CHAR-01 | Tạo nhân vật 3 tộc, 2 giới tính (D-40) | Tạo HUMAN, SPIRIT, BLOOD, mỗi tộc một nhân vật `MALE` và một `FEMALE` với `appearance` khác nhau; vào game, đọc `player:stats` và cửa sổ Thông tin | Chỉ số cấp 1 khớp `races.ts`: HUMAN HP 200 / KI 200 / ATK 20 / DEF 10 / CRIT 3% / DODGE 3%; SPIRIT 180 / 280 / 16 / 9 / 2% / 4%; BLOOD 170 / 180 / 26 / 8 / 5% / 2%; nam và nữ cùng tộc có chỉ số như nhau; xuất hiện ở `dawn_village` spawn `default` | A/M | P0 [R] | NT1-15 |
+| TC-P1-CHAR-02 | Xem trước | Đổi tộc, giới tính "Nam"/"Nữ", `hairStyle` 0..3, `hairColor` 0..3, `outfitColor` 0..2; vào game và nhìn từ client người khác | Preview đổi ≤ 100 ms; sprite trong game dùng cùng texture key với preview, hậu tố `_g0` (nam) / `_g1` (nữ); nhân vật nữ hiện dáng nữ ở preview, trong game và ở client người khác (D-40) | A/M | P1 [R] | NT1-15 |
+| TC-P1-CHAR-03 | Luật đặt tên và tên cấm (D-15, D-42) | 1) Tên 2 và 17 ký tự; có khoảng trắng ở giữa; có khoảng trắng hai đầu; ký tự đặc biệt; tiếng Việt có dấu dạng NFC và NFD<br>2) Tên dành riêng ở nhiều dạng: `admin`, `Admin`, `G_M`, `Moderator`, `System`, `server`, `support`, `DragonWorld`, `npc`, `null`, `undefined`, `bot7`, `Bot_123`<br>3) Tên chứa một từ Danh sách A của LEGAL ở giữa (lấy từ danh sách mã hoá của QA)<br>4) Tên chỉ chứa một phần tên dành riêng hoặc giống dạng bot: `admin_vn`, `myadmin`, `Admin2`, `Botanist` | (1) sai luật → 400 `NAME_INVALID` (zod chỉ kiểm kiểu, không phải `VALIDATION_FAILED`); khoảng trắng hai đầu bị trim; NFD được chuẩn hoá NFC; (2) 400 `NAME_RESERVED` (khớp nguyên tên sau khi gấp: bỏ dấu, chữ thường, bỏ `-`, `_`, `.`); (3) 400 `NAME_RESERVED` (so chuỗi con); (4) tạo được, vì lớp 1 chỉ so nguyên tên; UI và server cùng `name-rules.ts` | A | P0 [R] | NT1-13 |
 | TC-P1-CHAR-04 | Tên duy nhất | 1) Trùng tên ở tài khoản khác<br>2) Khác hoa thường<br>3) Cùng chữ dạng NFC và NFD<br>4) 10 request song song cùng tên | 409 `NAME_TAKEN` trừ bản đầu; song song đúng 1 thành công | A | P0 [R] | NT1-13 |
-| TC-P1-CHAR-05 | Giá trị sai | `race: "ABC"`, `hairStyle: 4`, `hairColor: -1`, `outfitColor: 3`, sai kiểu, thêm trường `gender` | 400 `VALIDATION_FAILED`, không tạo bản ghi | A | P0 [R] | NT1-15 |
+| TC-P1-CHAR-05 | Giá trị sai | `race: "ABC"`; `hairStyle: 4`; `hairColor: -1`; `outfitColor: 3`; thiếu `appearance.gender`; `gender` là `"OTHER"`, `"male"`, `0`; sai kiểu | 400 `VALIDATION_FAILED`, không tạo bản ghi | A | P0 [R] | NT1-15 |
 | TC-P1-CHAR-06 | Client tự gửi chỉ số/vị trí | Body tạo nhân vật kèm `hp`, `level`, `gold`, `x`, `y`, `mapId` | 400 (`.strict()`); chỉ số do server cấp | A | P0 [R] | NT1-15 |
 | TC-P1-CHAR-07 | Tối đa 3 nhân vật | 1) Tạo đến 3<br>2) Tạo thêm qua UI và API<br>3) Khi đang có 2, gửi 10 request song song | Thứ 4 → 409 `CHARACTER_LIMIT`; UI giải thích; song song đúng 1 thành công (các request còn lại 409 hoặc 429 `RATE_LIMITED` do 10/giờ/tài khoản) | A | P0 [R] | NT1-14 |
 | TC-P1-CHAR-08 | Danh sách | `GET /api/characters` ở 2 tài khoản | `{ characters, maxCharacters }`; chỉ nhân vật còn sống của mình, sắp theo `createdAt` tăng dần | A/M | P0 [R] | NT1-14 |
@@ -261,8 +262,9 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-CHAR-12 | Xoá nhân vật đang online | Nhân vật đang chơi ở tab 1, xoá ở tab 2 | Tab 1 nhận `kicked CHARACTER_DELETED`, về CharacterSelect; người khác thấy `entity:despawn` | A/M | P1 [R] | — |
 | TC-P1-CHAR-13 | Giới hạn từ config | Chế độ I `MAX_CHARACTERS_PER_ACCOUNT=2`, restart | Thứ 3 → 409; `maxCharacters: 2` | A | P0 [R] | NT1-42 |
 | TC-P1-CHAR-14 | XSS/SQL trong tên | `<img src=x onerror=alert(1)>`, `' OR 1=1--`, `{{7*7}}` | 400 `NAME_INVALID` (regex không cho `<`, `'`, khoảng trắng) | A | P0 [R] | NT1-13 |
-| TC-P1-CHAR-15 | Biên Unicode | Tên có chữ Cyrillic giống Latin, chữ số mũ `²`, số La Mã `Ⅻ`, chữ ngoài BMP, chữ `İ` (lowercase dài ra), zero-width | Không có 500; kết quả theo luật đã chốt (chờ QA-P0-xx về `\p{L}`/`\p{N}` và độ dài) | A | P1 | NT1-13 |
+| TC-P1-CHAR-15 | Biên Unicode | Tên có chữ Cyrillic giống Latin, chữ Hy Lạp, chữ toàn khổ, chữ số mũ `²`, số La Mã `Ⅻ`, chữ ngoài BMP, chữ `İ`, zero-width, emoji | 400 `NAME_INVALID` (bộ chữ chỉ gồm Latin, chữ tiếng Việt NFC, `0–9`, `_`; kiểm lại sau lowercase); không có 500 | A | P1 [R] | NT1-13 |
 | TC-P1-CHAR-16 | Rate limit nhân vật | 11 lần tạo, 11 lần xoá trong 1 giờ (chế độ I) | Lần 11 → 429 `RATE_LIMITED` | A | P1 | — |
+| TC-P1-CHAR-17 | Seed bot bỏ qua kiểm tên cấm (D-42) | Sau `pnpm seed:bots`, đọc tên nhân vật của `bot001`…; qua API tạo nhân vật tên `bot123` | Seed ghi thẳng tên nhân vật bot (không qua `toCharacterName`), kể cả tên khớp mẫu `bot` + chữ số; người chơi tạo `bot123` → 400 `NAME_RESERVED` | A | P1 | NT1-13, NT1-41 |
 
 ### 5.5 WLD – Bản đồ, vật lý, camera, cổng, âm thanh
 
@@ -273,7 +275,7 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-WLD-03 | Va chạm | Chạy vào tường hai chiều; nhảy đụng trần; nhảy lên platform một chiều (tile 2) từ dưới; rơi 900 px/s (45 px/bước) xuống sàn dày 1 tile | Không xuyên tile rắn; platform chỉ đỡ khi đang rơi; không xuyên sàn khi rơi nhanh; tường vô hình hai bên map | A/M | P0 [R] | NT1-17 |
 | TC-P1-WLD-04 | Nhảy | Nhảy khi đứng đất; nhảy trong 100 ms sau khi rời mép (coyote 2 tick); bấm nhảy 100 ms trước khi chạm đất (buffer 2 tick); bấm liên tục khi đang bay | Đỉnh nhảy 107 ± 2 px (106,75 px theo tích phân hình thang); coyote và buffer hoạt động đúng 2 tick; không nhảy đôi | A/M | P0 [R] | NT1-17 |
 | TC-P1-WLD-05 | Rơi khỏi đáy map | Rơi xuống hố (nếu map có) | `map:enter { reason: 'respawn' }` về spawn `default`, cùng khu (D-38) | A/M | P1 [R] | NT1-19 |
-| TC-P1-WLD-06 | Camera | 1366×768, 1920×1080, 740×360, resize; đi tới 4 góc map | Không lộ vùng ngoài map; zoom = clamp(chiều cao CSS / 640, 1, 3) × DPR (chờ QA-P0-xx về DPR) | A/M | P0 [R] | NT1-18 |
+| TC-P1-WLD-06 | Camera | 1366×768, 1920×1080, 740×360, resize; đi tới 4 góc map | Không lộ vùng ngoài map; zoom = clamp(chiều cao CSS / 640, 1, 3) × DPR | A/M | P0 [R] | NT1-18 |
 | TC-P1-WLD-07 | Parallax 2 lớp | Di chuyển ngang toàn map, chụp màn hình ở hai đầu | `far` 0.15, `near` 0.45; không hở mép, không đường nối | A/M | P1 [R] | NT1-18 |
 | TC-P1-WLD-08 | Chuyển map qua portal | Đi vào portal 10 lần mỗi chiều; đọc `__DW_DEBUG__.transition` | Fade-out 300 ms → `map:enter { reason: 'portal' }` → `map:ready` ack → fade-in; `fadeInDoneAt − mapEnterAt` ≤ 2 s trên localhost; không có `move:input` nào gửi đi từ `map:enter` tới ack | A/M | P0 [R] | NT1-19 |
 | TC-P1-WLD-09 | Server quyết định portal | Ghi frame khi chạm portal; đọc `characters.mapId` | Không có event C→S nào xin chuyển map; DB đổi `mapId` | A | P0 [R] | NT1-19 |
@@ -285,13 +287,13 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-WLD-15 | Map đích đầy (D-38) | Chế độ I `MAP_INSTANCE_CAPACITY=1`, `MAX_INSTANCES_PER_MAP=1`: A ở `windy_meadow`, B chạy vào portal và đứng đè lên portal 3 s; C kết nối thẳng vào nhân vật đã lưu ở `windy_meadow` | B bị đẩy ra sát ngoài portal, `vx = 0`, nhận `system:notice` `warning` "... đang đầy, hãy thử lại sau" tối đa 1 lần mỗi 1000 ms; khu không bao giờ vượt 1 người; C nhận `connect_error SERVER_FULL` | A | P0 [R] | NT1-19 |
 | TC-P1-WLD-16 | Chưa đạt `minLevel` (D-38) | GĐ1 cả hai portal thật có `minLevel` = 1 nên hộp đen không tạo được; QA đọc và chạy test integration `portal` (map fixture `minLevel` > 1) | Có test cho nhánh này; thông báo "Cần đạt cấp {minLevel} để vào {tên bản đồ}", đẩy lùi, tối đa 1 lần/1000 ms | M | P1 [R] | NT1-19 |
 | TC-P1-WLD-17 | Respawn giữ khu (D-38) | Chế độ I `MAP_INSTANCE_CAPACITY=1`, `MAX_INSTANCES_PER_MAP=2`: A ở `dawn_village:1`, B ở `dawn_village:2`; B rơi khỏi đáy | B vẫn ở `dawn_village:2` (`instanceId` trong `map:enter` không đổi) | A | P1 [R] | NT1-19 |
-| TC-P1-WLD-18 | Âm thanh | Vào game, thao tác đầu tiên, đổi map, kéo thanh âm lượng, tải lại trang | Nhạc nền theo thuộc tính `music` của map, chỉ bắt đầu sau thao tác đầu tiên; tiếng nhảy và bấm nút có thật; thanh âm lượng đổi gain thật, lưu `localStorage` | M | P1 [R] | NT1-34 |
+| TC-P1-WLD-18 | Âm thanh (D-45) | Vào game, chưa thao tác gì; thao tác đầu tiên; nhảy; bấm nút; đổi map; kéo riêng thanh âm lượng nhạc và thanh hiệu ứng; tải lại trang | Chưa thao tác thì không phát; sau thao tác đầu tiên có nhạc nền theo thuộc tính `music` của từng map; có tiếng nhảy và tiếng bấm nút; hai thanh âm lượng nhạc và hiệu ứng tách riêng, đổi gain thật, lưu `localStorage`, giữ sau khi tải lại | M | P1 [R] | NT1-34 |
 
 ### 5.6 MP – Multiplayer, đồng bộ, room, lưu vị trí
 
 | ID | Mô tả | Bước | Kết quả mong đợi | Loại | Ưu tiên | NT |
 |---|---|---|---|---|---|---|
-| TC-P1-MP-01 | Handshake theo [PROTOCOL.md](../PROTOCOL.md) mục 2.2 | Kết nối `/game` với: không `auth`; token rỗng/ngắn; sai chữ ký; `alg: none`; ký bằng secret khác; token hết hạn; `sid` đã thu hồi; `protocolVersion: 2`; `clientVersion` thấp hơn `MIN_CLIENT_VERSION`; `characterId` không phải UUID, của tài khoản khác, đã xoá; cả transport websocket và polling | `connect_error` đúng mã: `AUTH_INVALID` / `AUTH_EXPIRED` / `PROTOCOL_MISMATCH` / `CHARACTER_NOT_FOUND`; không nhận event nào; polling cùng kết quả (chờ QA-P0-xx bổ sung NT) | A | P0 [R] | NT1-29 |
+| TC-P1-MP-01 | Handshake theo [PROTOCOL.md](../PROTOCOL.md) mục 2.2 | Kết nối `/game` với: không `auth`; token rỗng/ngắn; sai chữ ký; `alg: none`; ký bằng secret khác; token hết hạn; `sid` đã thu hồi; `protocolVersion: 2`; `clientVersion` thấp hơn `MIN_CLIENT_VERSION`; `characterId` không phải UUID, của tài khoản khác, đã xoá; tài khoản `BANNED` (DB QA); map đã đủ khu (WLD-15); Redis dừng (NET-06); cả transport websocket và polling | `connect_error` đúng mã: `AUTH_INVALID` / `AUTH_EXPIRED` / `PROTOCOL_MISMATCH` / `CHARACTER_NOT_FOUND` / `ACCOUNT_BANNED` / `SERVER_FULL` / `INTERNAL`; không nhận event nào; không tạo entity, không ghi `presence:acc:{accountId}`, `socket.active === false`; polling cho cùng mã và cùng kết quả | A | P0 [R] | NT1-49 |
 | TC-P1-MP-02 | Hai người chơi thấy nhau | A, B ở 2 context tách biệt (thủ công: `localhost` và `127.0.0.1`), cùng khu | Thấy nhau ≤ 1 s, có tên + cấp trên đầu | A/M | P0 [R] | NT1-22 |
 | TC-P1-MP-03 | Mượt theo D-01 | A chạy, nhảy, rơi 2 phút; B đo bằng `__DW_DEBUG__` | Trễ nội suy 100 ± 30 ms; không bước nhảy > 32 px giữa 2 frame; FPS ≥ 55; vị trí hiển thị lệch server ≤ 33 px (cả mình và người khác); anim `IDLE`/`WALK`/`RUN`/`JUMP`/`FALL` và hướng mặt đúng `deriveAnim` | A/M | P0 [R] | NT1-23, NT1-24 |
 | TC-P1-MP-04 | Prediction khi mạng trễ | Thêm trễ 150 ± 50 ms qua net-chaos | Input của mình phản hồi ngay; chỉnh vị trí: < 0,5 px bỏ qua, ≤ 64 px làm mượt trong 100 ms, > 64 px snap | A/M | P1 [R] | NT1-23 |
@@ -303,7 +305,7 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-MP-10 | Một socket mỗi tài khoản | Cùng tài khoản kết nối lần 2: cùng nhân vật; khác nhân vật | Socket cũ nhận `kicked LOGGED_IN_ELSEWHERE` ≤ 1 s; cùng nhân vật: chuyển sang socket mới, người khác không thấy despawn; khác nhân vật: nhân vật cũ lưu + gỡ; không bao giờ có 2 entity của 1 nhân vật | A | P0 [R] | NT1-29 |
 | TC-P1-MP-11 | Hai tài khoản cùng trình duyệt (D-27) | Tab 1 đăng nhập A, tab 2 đăng nhập B; chế độ I `ACCESS_TOKEN_TTL_SEC` nhỏ để tab 1 phải refresh | Tab 1 bỏ token vừa nhận, đăng xuất, ngắt socket, hiện "Phiên đăng nhập đã thay đổi ở tab khác"; không gọi `/api/auth/logout`; không gửi thêm input nào cho nhân vật của A | A/M | P0 [R] | NT1-48 |
 | TC-P1-MP-12 | Server sập | Chạy 10 s, `taskkill /F` server, bật lại, đăng nhập | Vị trí lệch ≤ 2200 px (1 chu kỳ lưu 10 s ở 220 px/s); 10/10 | A | P0 [R] | NT1-31 |
-| TC-P1-MP-13 | Lưu khi rời game | Đăng xuất (và lần khác: đóng tab), vào lại | Đúng map, lệch ≤ 1 tile (chờ QA-P0-xx bổ sung NT cho "lưu khi thoát") | A | P0 [R] | NT1-30, NT1-31 |
+| TC-P1-MP-13 | Lưu vị trí khi thoát, 3 cách | Qua portal sang `windy_meadow`, đứng yên trên nền, ghi `__DW_DEBUG__.self.server`; thoát bằng (a) đăng xuất trong Cài đặt, (b) đóng tab, (c) cắt transport và chờ quá grace 10 s; đọc DB; đăng nhập lại cùng nhân vật | Dòng `characters` có vị trí lúc thoát ≤ 1 s sau khi ngắt ở (a), (b) và ≤ 1 s sau khi hết grace ở (c); `map:enter` có `mapId` = `windy_meadow`, `spawn` lệch ≤ 32 px; 10/10 mỗi cách | A | P0 [R] | NT1-51 |
 | TC-P1-MP-14 | Tắt server bình thường | 2 người online; Ctrl+C / SIGTERM; bật lại | Cả hai nhận `kicked SERVER_SHUTDOWN`, hiện `reconnect-overlay`, tự kết nối lại có backoff, vị trí lệch ≤ 32 px; 10/10 | A | P0 [R] | NT1-31 |
 | TC-P1-MP-15 | Tên và cấp trên đầu | Tên dài 16 ký tự, 2 người đứng chồng nhau | Nhãn bám sprite, đọc được | M | P1 [R] | NT1-22 |
 | TC-P1-MP-16 | 3 người nhất quán | A, B, C cùng khu, so vị trí từng người trên 3 màn hình | Lệch chỉ do trễ nội suy | A | P1 | NT1-23 |
@@ -320,7 +322,7 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-CHAT-01 | Chat cùng khu | A gửi `chat:send { channel: 'map', text }` | Ack `{ ok: true }`; cả khu (kể cả A, không giới hạn AOI) nhận `chat:message { channel: 'map', from: { eid, name }, text, ts }`; A thấy tin đúng 1 lần | A/M | P0 [R] | NT1-32 |
 | TC-P1-CHAT-02 | Không lọt sang khu/map khác | C ở map 2, D ở khu 2 cùng map | Không nhận | A | P0 [R] | NT1-32 |
 | TC-P1-CHAT-03 | Validate nội dung | Rỗng, chỉ khoảng trắng, 200 và 201 code point sau chuẩn hoá, 401 code unit thô, ký tự điều khiển | Rỗng → ack `CHAT_EMPTY`; 201 → `CHAT_TOO_LONG`; > 400 thô → `INVALID_PAYLOAD`; không vỡ khung | A | P0 [R] | NT1-32 |
-| TC-P1-CHAT-04 | Rate limit | 20 tin trong 2 s; reconnect giữa chừng | Tin 6 trong 10 s → ack `RATE_LIMITED` + `retryAfterMs`, người gửi thấy thông báo; bộ đếm không reset khi reconnect (gắn PlayerEntity, chờ QA-P0-xx); vi phạm tính ≤ 1 lần/s | A | P0 [R] | NT1-32 |
+| TC-P1-CHAT-04 | Rate limit | 20 tin trong 2 s; reconnect giữa chừng | Tin 6 trong 10 s → ack `RATE_LIMITED` + `retryAfterMs`, người gửi thấy thông báo; bộ đếm không reset khi reconnect (gắn PlayerEntity); vi phạm tính ≤ 1 lần/s | A | P0 [R] | NT1-32 |
 | TC-P1-CHAT-05 | XSS | `<img src=x onerror=alert(1)>`, `<script>`, link, markdown | Hiển thị dạng chữ ở `chat-log` và bong bóng Phaser; không chạy script | A/M | P0 [R] | NT1-32 |
 | TC-P1-CHAT-06 | Giả mạo người gửi | `chat:send` kèm `from`, `name`, `characterId` | `INVALID_PAYLOAD` (`.strict()`); `from` luôn lấy từ phiên | A | P0 [R] | NT1-32 |
 | TC-P1-CHAT-07 | Unicode | Tiếng Việt, emoji, RTL override, zalgo, zero-width | Hiển thị đúng hoặc được làm sạch theo [PROTOCOL.md](../PROTOCOL.md) mục 11.4; không vỡ bố cục | A/M | P2 | — |
@@ -340,7 +342,7 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-HUD-05 | Bố cục | 1366×768, 1920×1080, 740×360; đo diện tích HUD ở 1280×720 khi chat thu gọn | Không chồng joystick/nút; HUD ≤ 15% diện tích ở 1280×720 | A/M | P0 [R] | NT1-18 |
 | TC-P1-HUD-06 | Cấp nhất quán | So cấp ở HUD, trên đầu, danh sách nhân vật | Giống nhau | M | P2 | — |
 | TC-P1-HUD-07 | Mini-map | Đếm điểm trong `hud-minimap` khi có 0, 1, 3 người trong AOI; di chuyển | Đúng 1 điểm cho mình, 1 cho mỗi người trong AOI, 1 cho mỗi portal; điểm di chuyển theo | A | P0 [R] | NT1-21 |
-| TC-P1-HUD-08 | Cửa sổ C/M/O | Mở Thông tin nhân vật (C), Bản đồ thế giới (M), Cài đặt (O) | Thông tin chỉ đọc; bản đồ có 2 map và vị trí hiện tại; Cài đặt: âm lượng, hiện tên, chế độ điều khiển auto/PC/mobile, đăng xuất, đều có tác dụng thật | A/M | P0 [R] | NT1-34, NT1-35 |
+| TC-P1-HUD-08 | Cửa sổ C/M/O | Mở Thông tin nhân vật (C), Bản đồ thế giới (M), Cài đặt (O) | Thông tin chỉ đọc; bản đồ có 2 map và vị trí hiện tại; Cài đặt: âm lượng nhạc và âm lượng hiệu ứng riêng (D-45), hiện tên, chế độ điều khiển auto/PC/mobile, đăng xuất, đều có tác dụng thật | A/M | P0 [R] | NT1-34, NT1-35 |
 | TC-P1-HUD-09 | Ping, tên map + khu | Đọc `hud-ping`, tên map | Ping khớp `__DW_DEBUG__.pingMs`; hiện tên map và số khu | M | P2 | — |
 
 ### 5.9 CTL – Điều khiển PC
@@ -373,7 +375,7 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 
 | ID | Mô tả | Bước | Kết quả mong đợi | Loại | Ưu tiên | NT |
 |---|---|---|---|---|---|---|
-| TC-P1-UI-01 | Không phần tử giả (D-07) | Quét DOM mọi màn hình (kể cả ẩn, disabled) và bấm mọi phần tử | Không có phần tử nào cho đánh thường, kỹ năng, túi đồ, nhiệm vụ, cửa hàng, đệ tử, bạn bè, bang hội, tổ đội, giao dịch, giới tính; mọi phần tử bấm được gây hành động thật | A/M | P0 [R] | NT1-34 |
+| TC-P1-UI-01 | Không phần tử giả (D-07) | Quét DOM mọi màn hình (kể cả ẩn, disabled) và bấm mọi phần tử | Không có phần tử nào cho đánh thường, kỹ năng, túi đồ, nhiệm vụ, cửa hàng, đệ tử, bạn bè, bang hội, tổ đội, giao dịch; mọi phần tử bấm được gây hành động thật, kể cả nút giới tính "Nam"/"Nữ" (D-40) | A/M | P0 [R] | NT1-34 |
 | TC-P1-UI-02 | Trạng thái lỗi | Tắt server khi ở màn đăng nhập; giả lập 500, 503 | Thông báo tiếng Việt rõ; 503 `SERVICE_UNAVAILABLE` hiện "Máy chủ đang bận, thử lại sau" và không đăng xuất | M | P1 [R] | — |
 | TC-P1-UI-03 | Chữ | Rà mọi chữ hiển thị | Tiếng Việt nhất quán (`i18n/vi.ts`); không lorem ipsum, TODO | M | P2 | — |
 | TC-P1-UI-04 | Back, forward, tải lại | Ở từng màn, kể cả trong game | Trạng thái hợp lý; tải lại trong game thì vào lại nhờ refresh token | M | P1 | — |
@@ -404,7 +406,7 @@ Tham số D-35 dùng trong mục này: bucket `INPUT_BUCKET_CAPACITY` = 60, nạ
 | TC-P1-AC-02 | Sai kiểu dữ liệu | `seq`: 0, âm, số thực, chuỗi, `4294967296`; `buttons`: 128, âm, chuỗi; payload là `null`, object, mảng rỗng | `error INVALID_PAYLOAD` (≤ 1 lần/s mỗi mã), mỗi lần tính vi phạm; 10 lần → `kicked PROTOCOL_VIOLATION` + audit `session.kick`; log `protocol_violation { code, socketId, accountId, characterId, event }`; người khác không bị ảnh hưởng | A | P0 [R] | NT1-28 |
 | TC-P1-AC-03 | Event lạ, prototype, nhị phân | Event `teleport`, `__proto__`; object `chat:send` có khoá `__proto__`, `constructor`; binary attachment | `UNKNOWN_EVENT` / `INVALID_PAYLOAD` + vi phạm; server không crash, hành vi sau đó bình thường | A | P0 [R] | NT1-28 |
 | TC-P1-AC-04 | Message quá 1 KB | Gửi `chat:send` 1025 byte qua websocket và qua polling; lặp kết nối lại rồi gửi quá cỡ | WebSocket đóng mã 1009 (polling 413), log `PAYLOAD_TOO_LARGE`, entity `LINKDEAD` như mất mạng; vòng lặp bị chặn ở 10 lần kết nối/phút/tài khoản (`connect_error RATE_LIMITED`); CPU/RAM server ổn định | A | P0 [R] | NT1-28, NT1-29 |
-| TC-P1-AC-05 | Lớp 1 – token bucket (D-35) | 1) Ngưỡng mặc định: gửi 1000 `move:input`/s trong 10 s<br>2) Im lặng 2 s rồi gửi dồn 60 input một lúc<br>3) Đo tick của client khác trong lúc flood | (1) khoảng 60 input đầu qua, sau đó trung bình 30/s; phần thừa → `error RATE_LIMITED`; bị `kicked PROTOCOL_VIOLATION` trước 10 s; (2) cả 60 input qua bucket, không `RATE_LIMITED` (đợt dồn sau nghẽn mạng hợp lệ); (3) tick p99 ≤ 25 ms | A | P0 [R] | NT1-28 |
+| TC-P1-AC-05 | Lớp 1 – token bucket (D-35) | 1) Ngưỡng mặc định: gửi 1000 `move:input`/s trong 10 s<br>2) Im lặng 2 s rồi gửi dồn 60 input một lúc<br>3) Đo tick của client khác trong lúc flood | (1) khoảng 60 input đầu qua, sau đó trung bình 30/s; phần thừa → `error RATE_LIMITED`; bị `kicked PROTOCOL_VIOLATION` trước 10 s (khoảng giây 5–6, vì trần 1 vi phạm/1000 ms tính riêng cho `RATE_LIMITED` và `INPUT_OVER_BUDGET`); (2) cả 60 input qua bucket, không `RATE_LIMITED` (đợt dồn sau nghẽn mạng hợp lệ); (3) tick p99 ≤ 25 ms | A | P0 [R] | NT1-28 |
 | TC-P1-AC-06 | Lớp 2 – speedhack (D-35) | Ở `windy_meadow` (4480 px), xuất phát sát biên trái, giữ RIGHT:<br>1) Chế độ I `VIOLATION_KICK_COUNT=1000`: 1000 input/s trong 10 s<br>2) Ngưỡng mặc định: client gửi nhanh 1,5 lần (30 input/s đều)<br>3) 20 input/s đều (bình thường) | (1) quãng đường ngang ≤ 220 × 10 × 1,05 = 2310 px (giới hạn lý thuyết (200 + 5) × 11 = 2255 px); (2) không `RATE_LIMITED`, tốc độ vẫn 220 px/s, `error INPUT_OVER_BUDGET` đầu tiên khoảng giây 2,5, bị kick khoảng giây 11–12; (3) không vi phạm nào, `inputQueueDepthP95` ≤ 1. Đo bằng vị trí trong snapshot, không đếm quãng đường bị tường chặn | A | P0 [R] | NT1-28 |
 | TC-P1-AC-07 | Sequence number giả | Seq giảm, trùng, nhảy +1e9; rồi seq hợp lệ lớn hơn | Cũ/trùng → `SEQ_INVALID` + vi phạm, `lastAcceptedSeq` không đổi, input hợp lệ sau đó vẫn chạy; nhảy xa được chấp nhận (người gửi tự khoá seq nhỏ hơn); `ackSeq` trong snapshot = seq đã xử lý cuối | A | P0 [R] | NT1-28 |
 | TC-P1-AC-08 | Phát lại input | Ghi rồi phát lại chuỗi input đã gửi | `SEQ_INVALID`, không thêm quãng đường | A | P0 [R] | NT1-28 |
@@ -414,7 +416,7 @@ Tham số D-35 dùng trong mục này: bucket `INPUT_BUCKET_CAPACITY` = 60, nạ
 | TC-P1-AC-12 | Lạm dụng chuyển map/room | `map:ready` với `mapId`/`instanceId` khác `map:enter` gần nhất, với room khác; gửi `map:ready` 5 lần/s | Ack `MAP_MISMATCH`, không tính vi phạm, không vào room khác; quá 2/s → `RATE_LIMITED` | A | P0 [R] | NT1-19 |
 | TC-P1-AC-13 | Trước `map:ready` (D-29) | Gửi `move:input`, `chat:send`, `time:ping` trước `map:ready` đầu tiên và trong `LOADING`; qua portal 10 lần liên tiếp bằng client thật | `move:input` bỏ lặng lẽ (không `error`, không vi phạm, không cập nhật `lastAcceptedSeq`); `chat:send` → `NOT_IN_GAME` + vi phạm; `time:ping`, `map:ready` luôn nhận; 10/10 lần không bị kick | A | P0 [R] | NT1-28 |
 | TC-P1-AC-14 | Giới hạn kết nối (D-28) | 11 kết nối/phút một tài khoản; 61 kết nối/phút một IP (nhiều tài khoản bot) | `connect_error RATE_LIMITED` kèm `retryAfterMs`; server ổn định | A | P0 [R] | NT1-29 |
-| TC-P1-AC-15 | Thu hồi phiên thì kick (D-30) | 1) Đăng xuất ở tab khác<br>2) Đặt lại mật khẩu<br>3) Dùng lại refresh token cũ<br>4) Để access token hết hạn tự nhiên (chế độ I TTL ngắn) | (1)–(3): socket của phiên nhận `kicked SESSION_REVOKED` ngay, nhân vật lưu + gỡ; kết nối lại bằng access token cũ → `AUTH_INVALID`; (4): socket vẫn sống, lần kết nối sau mới cần token mới | A | P0 [R] | NT1-11, NT1-29 |
+| TC-P1-AC-15 | Thu hồi phiên thì kick (D-30) | 1) Đăng xuất ở tab khác<br>2) Đặt lại mật khẩu<br>3) Dùng lại refresh token cũ<br>4) Để access token hết hạn tự nhiên (chế độ I TTL ngắn) | (1)–(3): socket của phiên nhận `kicked SESSION_REVOKED` ngay, nhân vật lưu + gỡ; kết nối lại bằng access token cũ → `AUTH_INVALID`; (4): socket vẫn sống, lần kết nối sau mới cần token mới | A | P0 [R] | NT1-11, NT1-29, NT1-50 |
 | TC-P1-AC-16 | Sửa client qua console | Sửa vị trí/tốc độ entity của mình trong console | Chỉ màn hình mình lệch rồi bị kéo về; người khác thấy vị trí server | M | P1 | — |
 | TC-P1-AC-17 | Chỉ trường công khai (D-32) | Đọc `entity:spawn`, `world:snapshot`, `chat:message` của người khác | Chỉ `eid` runtime (số, không phải UUID), tên, tộc, cấp, ngoại hình, vị trí, anim, flags; không email, `accountId`, `characterId` | A | P0 [R] | NT1-27 |
 | TC-P1-AC-18 | Transport polling | Lặp MP-01, AC-02, AC-05 qua polling | Cùng xác thực, cùng giới hạn | A | P1 [R] | — |
@@ -436,6 +438,7 @@ Tham số D-35 dùng trong mục này: bucket `INPUT_BUCKET_CAPACITY` = 60, nạ
 | TC-P1-NET-07 | Nhiều client nối lại cùng lúc | 20 bot nối lại cùng lúc sau restart | Tất cả thành công (dưới 60/phút/IP) | A | P1 | — |
 | TC-P1-NET-08 | Backoff | Tắt server 2 phút, đếm lần thử; gây `connect_error INTERNAL` | ≤ 8 lần thử/phút, không tự chạm `RATE_LIMITED` của D-28; `INTERNAL` thử tối đa 5 lần rồi màn báo lỗi | A | P1 | — |
 | TC-P1-NET-09 | Health và metrics | `GET /health`; `GET /api/dev/metrics` khi bật và tắt cờ; đọc log | 200 `{ status: 'ok', db: 'up', redis: 'up', uptimeSec, version }`; metrics có tần số tick, p50/p95/p99, socket, room, entity theo room, byte gửi; log `metrics` mỗi 10 s; tắt cờ → 404 | A | P0 [R] | NT1-39 |
+| TC-P1-NET-10 | Entity `LINKDEAD` rơi khỏi map hoặc chạm portal (D-39) | Chế độ I: nhân vật đang rơi xuống hố (nếu map có) hoặc đang rơi vào vùng portal thì cắt transport (entity `LINKDEAD`, chạy bước trung tính); nối lại trong grace | Rơi khỏi đáy: đặt lại ngay về spawn `default` của khu hiện tại (`vx = vy = 0`), vẫn `LINKDEAD`, không có `map:enter` cho tới khi nối lại (`map:enter { reason: 'resume' }` mang vị trí mới); chạm portal: không chuyển map, không đẩy lùi | A | P1 [R] | NT1-30 |
 
 ### 5.15 PERF – Hiệu năng cơ bản
 
@@ -460,7 +463,7 @@ Tham số D-35 dùng trong mục này: bucket `INPUT_BUCKET_CAPACITY` = 60, nạ
 | TC-P1-IP-04 | Nhận diện | Tiêu đề trang, README, favicon, logo, manifest | "Dragon World"; hình ảnh nguyên bản | M | P0 [R] | NT1-44 |
 | TC-P1-IP-05 | Tên chủng tộc | UI, enum, seed | UI: Nhân Tộc / Linh Tộc / Huyết Tộc; code: `HUMAN` / `SPIRIT` / `BLOOD` | A/M | P0 [R] | NT1-44 |
 | TC-P1-IP-06 | Tên map và chữ trong map | Thuộc tính JSON Tiled, chữ hiển thị | Nguyên bản ("Làng Bình Minh", "Đồng Cỏ Gió"...) | A/M | P1 [R] | NT1-44 |
-| TC-P1-IP-07 | Thiết kế phải tránh | Duyệt thiết kế 3 tộc, preset ngoại hình, biến hình, vật phẩm theo LEGAL mục 4 | Không thiết kế nào giống rõ rệt tác phẩm khác (chờ QA-P0-xx về preset Nhân Tộc) | M | P0 [R] | NT1-44 |
+| TC-P1-IP-07 | Thiết kế phải tránh | Duyệt thiết kế 3 tộc, preset ngoại hình, biến hình, vật phẩm theo LEGAL mục 4 | Không thiết kế nào giống rõ rệt tác phẩm khác; trang phục Nhân Tộc không có màu cam ở màu chính lẫn đai/viền (`outfitColor` 0 xanh lam + đai nâu da, 1 xanh rêu + đai be, 2 lam chàm + đai nâu da); không tộc nào phối võ phục cam với áo lót, đai hay cổ tay xanh lam (D-41, LEGAL mục 4) | M | P0 [R] | NT1-44 |
 | TC-P1-IP-08 | Danh sách cảnh báo C của QA | Đọc từng kết quả của danh sách C | Mọi kết quả được duyệt tay; trùng thật thì báo Major hoặc Blocker | A/M | P1 [R] | — |
 
 ### 5.17 REG – Hồi quy và tài liệu
@@ -472,7 +475,7 @@ Tham số D-35 dùng trong mục này: bucket `INPUT_BUCKET_CAPACITY` = 60, nạ
 | TC-P1-REG-03 | (Từ GĐ2) bộ `[R]` | Chạy toàn bộ case `[R]` của GĐ1 | Như kết quả mong đợi gốc | A/M | P0 | NTC-03 |
 | TC-P1-REG-04 | (Từ GĐ2) dữ liệu cũ | Giữ DB của phase trước, chạy migration mới | Tài khoản, nhân vật, vị trí cũ vẫn dùng được | A | P0 | NTC-01 |
 
-**Tổng số case GĐ1:** 201 (SET 15, BLD 8, AUTH 21, CHAR 16, WLD 18, MP 21, CHAT 11, HUD 9, CTL 5, MOB 11, UI 6, SEC 9, AC 22, NET 9, PERF 8, IP 8, REG 4).
+**Tổng số case GĐ1:** 203 (SET 15, BLD 8, AUTH 21, CHAR 17, WLD 18, MP 21, CHAT 11, HUD 9, CTL 5, MOB 11, UI 6, SEC 9, AC 22, NET 10, PERF 8, IP 8, REG 4).
 
 ---
 
@@ -492,9 +495,9 @@ Tham số D-35 dùng trong mục này: bucket `INPUT_BUCKET_CAPACITY` = 60, nạ
 | NT1-10 | Cookie, ghi nhớ, xoay vòng, Origin | AUTH-05, 09, 10, 11, 12, 20, SEC-02 |
 | NT1-11 | Quên mật khẩu, kick | AUTH-13, 14, 15, AC-15 |
 | NT1-12 | Thông báo, bảo trì, điều khoản | AUTH-16, 17 |
-| NT1-13 | Luật tên | CHAR-03, 04, 14, 15 |
+| NT1-13 | Luật tên, tên cấm (D-42) | CHAR-03, 04, 14, 15, 17 |
 | NT1-14 | Tối đa 3, xoá mềm, IDOR | CHAR-07, 08, 10, 11 |
-| NT1-15 | Chỉ số tộc, preview | CHAR-01, 02, 05, 06 |
+| NT1-15 | Chỉ số tộc, giới tính (D-40), preview | CHAR-01, 02, 05, 06 |
 | NT1-16 | 2 map hợp lệ | WLD-01 |
 | NT1-17 | Vật lý | WLD-02, 03, 04, 12, BLD-06, AC-10 |
 | NT1-18 | Camera, parallax, HUD ≤ 15% | WLD-06, 07, HUD-05 |
@@ -508,9 +511,9 @@ Tham số D-35 dùng trong mục này: bucket `INPUT_BUCKET_CAPACITY` = 60, nạ
 | NT1-26 | AOI | MP-07 |
 | NT1-27 | Snapshot, trường công khai | MP-18, AC-17 |
 | NT1-28 | Input, vi phạm, D-29/D-35/D-36 | AC-01..10, 13, 19..22, CHAT-11, WLD-13, PERF-08 |
-| NT1-29 | Một socket, token, giới hạn kết nối | MP-01, 10, AC-04, 14, 15, NET-05 |
-| NT1-30 | Reconnect trong grace, gỡ ngay | NET-03, MP-09, 13 |
-| NT1-31 | Khôi phục vị trí sau restart/sập | NET-01, 02, MP-12, 13, 14, CHAR-09, PERF-06 |
+| NT1-29 | Một socket, token, giới hạn kết nối | MP-10, AC-04, 14, 15, NET-05 |
+| NT1-30 | Reconnect trong grace, gỡ ngay, `LINKDEAD` (D-39) | NET-03, NET-10, MP-09 |
+| NT1-31 | Khôi phục vị trí sau restart/sập | NET-01, 02, MP-12, 14, CHAR-09, PERF-06 |
 | NT1-32 | Chat | CHAT-01..06, 09 |
 | NT1-33 | HUD, dev tool, bảng EXP | HUD-01, 02, 03, MP-21 |
 | NT1-34 | Không phần tử giả | UI-01, HUD-08, MOB-08, WLD-18 |
@@ -520,7 +523,7 @@ Tham số D-35 dùng trong mục này: bucket `INPUT_BUCKET_CAPACITY` = 60, nạ
 | NT1-38 | Tải 20 bot | PERF-01, 02, 03 |
 | NT1-39 | Health, metrics | NET-06, 09 |
 | NT1-40 | `__DW_DEBUG__`, `data-testid` | UI-06, BLD-03 |
-| NT1-41 | `pnpm seed:bots` | PERF-01 (bước seed), kiểm thêm: chạy lại không trùng, thiếu `SEED_BOT_PASSWORD` thì thoát lỗi |
+| NT1-41 | `pnpm seed:bots` | PERF-01 (bước seed), CHAR-17; kiểm thêm: chạy lại không trùng, thiếu `SEED_BOT_PASSWORD` thì thoát lỗi |
 | NT1-42 | `.env.example`, env có hiệu lực | SET-12, CHAR-13, MP-07 |
 | NT1-43 | Workspace `qa` | SET-15 |
 | NT1-44 | Bản quyền | IP-01..07, BLD-02 |
@@ -528,8 +531,11 @@ Tham số D-35 dùng trong mục này: bucket `INPUT_BUCKET_CAPACITY` = 60, nạ
 | NT1-46 | Bảo mật web | SEC-01, 03, 04, 05, 06, 07, AUTH-02, 18 |
 | NT1-47 | README đúng, tài liệu khớp code | SET-01, 11, REG-01, 02, MP-19 |
 | NT1-48 | Hai tài khoản cùng trình duyệt | MP-11 |
+| NT1-49 | Từ chối handshake | MP-01, AC-18 |
+| NT1-50 | Đăng xuất thu hồi phiên, kick | AUTH-11, AC-15 |
+| NT1-51 | Vị trí sau khi người chơi thoát | MP-13 |
 
-Các case không gắn NT (cột NT là "—") vẫn tính vào kết luận theo mục 4.2. Một số mục trong phạm vi GĐ1 chưa có NT riêng (handshake sai token, đăng xuất thu hồi phiên, lưu khi thoát): xem [PHASE-0-REPORT.md](PHASE-0-REPORT.md).
+Các case không gắn NT (cột NT là "—") vẫn tính vào kết luận theo mục 4.2. Ba mục từng thiếu NT ở `9e20adb` (handshake sai token, đăng xuất thu hồi phiên, lưu khi thoát) nay là NT1-49, NT1-50, NT1-51.
 
 ---
 
@@ -646,10 +652,10 @@ Mọi góp ý của bản 0.1 đã được trưởng dự án trả lời trong
 | G-10 | "2 trình duyệt" và cookie dùng chung | D-06, D-27 → NT1-22, NT1-48 | Đóng |
 | G-11 | Nút disabled "sắp ra mắt" | D-07, D-34 → NT1-34 | Đóng |
 | G-12 | Bán kính AOI, map đủ rộng | D-09 → NT1-16, NT1-26 | Đóng |
-| G-13 | TTL token, ghi nhớ, khoá tạm, rate limit, reset | D-12, D-13 → NT1-08..11 | Đóng (còn QA-P0 về phát hiện dùng lại token N−2) |
+| G-13 | TTL token, ghi nhớ, khoá tạm, rate limit, reset | D-12, D-13, D-43, D-44 → NT1-08..11, NT1-50 | Đóng |
 | G-14 | `.gitattributes` | D-24 → NT1-45 | Đóng |
 | G-15 | Nơi ghi danh sách từ cấm | D-22 (chỉ `docs/LEGAL.md`) → NT1-44 | Đóng |
-| G-16 | Luật tên, xoá mềm, số nhân vật | D-15 → NT1-13..15 | Đóng (còn QA-P0 về tên dành riêng và Unicode) |
+| G-16 | Luật tên, xoá mềm, số nhân vật | D-15, D-42 → NT1-13..15 | Đóng |
 | G-17 | Playwright từ `qa/` | D-21 (`qa` là package workspace) → NT1-43 | Đóng; dependency chờ duyệt (mục 7.2) |
 | G-18 | Đăng nhập 2 nơi, timeout, token giữa phiên | D-10, D-26, D-28, D-29, D-30 → NT1-29, NT1-30 | Đóng |
 | G-19 | Ngưỡng hiệu năng | D-05 → NT1-38 (thêm NT1-37 cho mobile) | Đóng |
@@ -665,13 +671,14 @@ Mọi góp ý của bản 0.1 đã được trưởng dự án trả lời trong
 | G-29 | Không có thiết bị thật, tải chỉ 20 client | Ghi nhận rủi ro (ASSUMPTIONS, ROADMAP R1-05); chuyển GĐ9 | Đóng (rủi ro còn lại) |
 
 ### 8.2 Vấn đề mới từ rà soát GĐ0
-Mọi lỗi tài liệu tìm thấy ở vòng rà soát GĐ0 (commit `9e20adb`) được ghi theo mẫu bug, có mã `QA-P0-xx`, trong [PHASE-0-REPORT.md](PHASE-0-REPORT.md). Các case ở mục 5 có ghi "chờ QA-P0-xx" sẽ được cập nhật kết quả mong đợi khi trưởng dự án chốt.
+Mọi lỗi tài liệu tìm thấy ở vòng rà soát GĐ0 (commit `9e20adb`) được ghi theo mẫu bug, có mã `QA-P0-xx`, trong [PHASE-0-REPORT.md](PHASE-0-REPORT.md). Bản 0.3 đã cập nhật mọi case từng ghi "chờ QA-P0-xx" theo bản sửa ở `53ab0cb` và D-39..D-45.
 
 ### 8.3 Ghi chú kiểm thử cho GĐ1 (không phải lỗi tài liệu)
 - **AOI theo trục dọc:** 2 map GĐ1 cao 640 px và 768 px, nhỏ hơn ngưỡng ra tầm 900 px, nên ngưỡng dy của NT1-26 chỉ kiểm được qua unit test `aoi-grid.spec.ts`; hộp đen chỉ kiểm theo dx (MP-07).
 - **Nhánh `minLevel` của portal:** cả hai portal thật có `minLevel` = 1, nên QA chỉ đọc và chạy test integration `portal` với map fixture (WLD-16).
 - **Đo tốc độ (AC-06):** chạy 10 s ở 220 px/s cần hơn 2200 px đường thẳng; spawn `default` của `dawn_village` có thể chạm tường biên trước khi hết thời gian, làm phép đo "quãng đường ≤ 2310 px" đúng một cách vô nghĩa. QA đo ở `windy_meadow`, xuất phát sát biên trái, và so vị trí theo từng tick.
 - **Tạo nhiều tài khoản:** mặc định 5 lần đăng ký/giờ/IP. QA dùng bot seed (D-20) cho tải và chế độ I (nới `RL_REGISTER_PER_HOUR_PER_IP`) cho case cần nhiều tài khoản mới.
+- **Tên nhân vật của bot seed:** seed ghi thẳng tên, bỏ qua kiểm tên cấm (D-42, chủ ý), nên tên bot không dùng làm dữ liệu kiểm luật tên; luật tên chỉ kiểm qua `POST /api/characters` (CHAR-03, CHAR-17).
 - **IP khác nhau trên một máy:** khoá theo tài khoản (NT1-08) được kiểm bằng ba địa chỉ nguồn `127.0.0.1`, `[::1]` và IP LAN, vì GĐ1 không tin `X-Forwarded-For`.
 
 ### 8.4 Rủi ro QA đã biết (G-29)

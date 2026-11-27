@@ -1,4 +1,6 @@
-KẾT LUẬN P0: KHÔNG ĐẠT – 1 Blocker, 18 Major, 35 Minor
+KẾT LUẬN RETEST P0 (53ab0cb): KHÔNG ĐẠT – còn mở 0, mới 10 (2 Major, 8 Minor) – chi tiết ở mục 10
+
+KẾT LUẬN P0 vòng 1 (9e20adb): KHÔNG ĐẠT – 1 Blocker, 18 Major, 35 Minor
 
 # DRAGON WORLD – Báo cáo kiểm thử Giai đoạn 0 (tài liệu)
 
@@ -9,7 +11,8 @@ KẾT LUẬN P0: KHÔNG ĐẠT – 1 Blocker, 18 Major, 35 Minor
 | Ngày | 2026-11-27 |
 | Commit được kiểm | `9e20adb` (main) – "docs: add Phase 0 design documentation for Dragon World" |
 | Phạm vi | `docs/` (MASTER_SPEC, ARCHITECTURE, DATABASE, PROTOCOL, ROADMAP, ASSUMPTIONS, ASSETS, DECISIONS D-01..D-38, LEGAL), `CLAUDE.md`, `README.md`, `.gitignore`, `.gitattributes` |
-| Kế hoạch kiểm thử | [TEST_PLAN.md](TEST_PLAN.md) bản 0.2 (cập nhật trong lượt này) |
+| Kế hoạch kiểm thử | [TEST_PLAN.md](TEST_PLAN.md) bản 0.2 (vòng 1), bản 0.3 (retest) |
+| Retest | `53ab0cb` – "docs: fix phase 0 QA findings" (mục 10) |
 
 Kết luận là **KHÔNG ĐẠT** vì còn 1 Blocker (phạm vi giới tính của GĐ1 chưa chốt) và 18 Major chưa được chấp nhận. Bộ tài liệu đã rất chi tiết và nhất quán ở phần lớn con số: hằng số vật lý, mạng, D-35, AOI, TTL, rate limit và bảng env đều khớp nhau giữa các file. Các lỗi còn lại tập trung vào ba chỗ: quyết định D-36 và D-38 chưa được áp hết vào ARCHITECTURE, MASTER_SPEC và ASSUMPTIONS; vài đoạn giả mã trong DATABASE lệch với D-12 và PROTOCOL; và ROADMAP thiếu tiêu chí cho ba mục trong phạm vi GĐ1.
 
@@ -407,3 +410,173 @@ Còn **một rủi ro**: preset Nhân Tộc tóc đen rối kèm võ phục cam 
   - `qa/static/copyright-scan.mjs`
   - `qa/static/doc-refs.mjs`
 - Kết quả chạy script nằm ở `qa/out/P0-9e20adb/` (bị bỏ qua bởi `qa/.gitignore`).
+
+---
+
+## 10. Retest 53ab0cb
+
+**KẾT LUẬN RETEST P0: KHÔNG ĐẠT – còn mở 0, mới 10 (2 Major, 8 Minor).**
+
+Cả 54 lỗi của vòng 1 đã đóng, và các quyết định D-39..D-43 được áp nhất quán ở gần như mọi chỗ: định dạng refresh token, thứ tự kiểm khi refresh, giới tính, bảng màu, tên cấm, `LINKDEAD`. Kết luận vẫn là KHÔNG ĐẠT, theo đúng quy tắc mục 4.2 của TEST_PLAN, vì bản sửa sinh ra 2 lỗi Major:
+- **QA-P0-55:** đoạn code mẫu của client gửi token rỗng khi refresh thất bại vì bất kỳ lý do nào. Làm theo đoạn này, người chơi bị đăng xuất khi server đang bảo trì hoặc gặp lỗi hạ tầng.
+- **QA-P0-56:** handshake bị từ chối với `ACCOUNT_BANNED`, `SERVER_FULL` hoặc `INTERNAL` chưa có tiêu chí NT nào.
+
+Cả hai sửa nhanh được trong cùng commit đưa D-44 và D-45 vào tài liệu. Nếu trưởng dự án chấp nhận để sửa sau thì có thể ghi **ĐẠT CÓ NGOẠI LỆ**.
+
+### 10.1 Môi trường và cách làm
+- **Môi trường:**
+  - Bản clone sạch `git clone D:\nro` vào thư mục tạm trong scratchpad của QA, `checkout 53ab0cb`.
+  - **Không đọc working tree của `D:\nro`**, vì đội dev đang làm GĐ1 mốc M1. Không bật Docker, không chiếm cổng, không đụng DB.
+  - `docs/qa/` và `qa/` tại `53ab0cb` giống hệt bản QA đã giao ở `18d23dc`: đội dev không sửa file của QA (D-21).
+- **Cách kiểm:**
+  - QA tự kiểm từng lỗi QA-P0-01..54 tại đúng chỗ đã báo.
+  - Hai người rà soát phụ chỉ đọc toàn bộ diff `9e20adb..53ab0cb` (khoảng 1 570 dòng thêm ở tài liệu dev), chia theo nhóm file, để tìm lỗi mới. QA đã tự mở lại đúng dòng của mọi lỗi mới trước khi ghi vào báo cáo.
+
+### 10.2 Chạy lại script và nghiệm thu GĐ0
+| Kiểm tra | Kết quả tại `53ab0cb` |
+|---|---|
+| `copyright-scan.mjs --repo <clone>` | Danh sách A: **0**; danh sách B ngoài đường dẫn repo: **0**; danh sách A của QA khớp LEGAL mục 2 (thiếu 0, thừa 0); danh sách C: 12 kết quả, đều là ghép chữ ngẫu nhiên khi bỏ khoảng trắng (cùng loại với mục 3.1) |
+| `doc-refs.mjs --repo <clone>` | **0** liên kết hỏng, **0** mã không có định nghĩa (D-01..D-43, A 131 mã, Q 17, NT1-01..51, TC 201 ở bản QA tại commit) |
+| Nghiệm thu GĐ0, điều 1–4 (mục 2) | Vẫn **Đạt**: đủ file, quét sạch, tham chiếu đúng, chưa có code (commit chỉ sửa tài liệu) |
+
+Sau khi chép TEST_PLAN 0.3 vào bản clone, `doc-refs` báo D-44 và D-45 "chưa có định nghĩa" ở các file của QA (`docs/qa/TEST_PLAN.md` và mục 10 của báo cáo này, tổng 27 chỗ). Đây là điều đã biết trước: hai quyết định này đã được chốt nhưng chưa có trong `53ab0cb`, và cảnh báo sẽ tự hết khi chúng vào DECISIONS.
+### 10.3 Trạng thái QA-P0-01..54 tại `53ab0cb`
+
+Vị trí ghi theo file tại `53ab0cb`.
+
+| Mã | Mức (vòng 1) | Trạng thái | Bằng chứng |
+|---|---|---|---|
+| QA-P0-01 | Blocker | Đóng | D-40 (DECISIONS:95); A-01 đánh dấu bị bác (ASSUMPTIONS:27), Q-01 đã trả lời (ASSUMPTIONS:246); ROADMAP:195 có `gender MALE\|FEMALE`; NT1-34 (ROADMAP:297) không còn cấm phần tử giới tính, nút "Nam"/"Nữ" là phần tử thật; PROTOCOL:415 `Appearance.gender`, PROTOCOL:1434 zod `z.enum(['MALE', 'FEMALE'])`; câu trích sai MASTER_SPEC 4.5 đã bỏ |
+| QA-P0-02 | Major | Đóng | NT1-49 (ROADMAP:312): đủ các nhánh `AUTH_INVALID`, `AUTH_EXPIRED`, `PROTOCOL_MISMATCH`, `CHARACTER_NOT_FOUND`, cả polling |
+| QA-P0-03 | Major | Đóng | NT1-50 (ROADMAP:313); truy vết D-30 → NT1-11, NT1-29, NT1-50 (ROADMAP:316) |
+| QA-P0-04 | Major | Đóng | NT1-51 (ROADMAP:314): 3 cách thoát, ≤ 1 tile, ghi DB ≤ 1 s |
+| QA-P0-05 | Major | Đóng | ARCHITECTURE:725 định nghĩa bằng `readyReceived = false` (D-36) |
+| QA-P0-06 | Major | Đóng | ARCHITECTURE:1259 trỏ cột "Tính vi phạm" của PROTOCOL mục 3.3, nêu rõ các mã không tính vi phạm |
+| QA-P0-07 | Major | Đóng | `× DPR` ở ARCHITECTURE:370, ROADMAP:200, MASTER_SPEC:290, khớp ARCHITECTURE:1326 |
+| QA-P0-08 | Major | Đóng | ARCHITECTURE:1036: chat 5/10 s theo `PlayerEntity` |
+| QA-P0-09 | Major | Đóng | ARCHITECTURE:934 ("nhận ack map ready ok true theo D-29") và AR-08 (ARCHITECTURE:1362) |
+| QA-P0-10 | Major | Đóng | ARCHITECTURE:1021: luôn khởi tạo lại `ClockSync` |
+| QA-P0-11 | Major | Đóng | D-43 (DECISIONS:98); PROTOCOL:1395 (bước 4: `gen < currentGen` ở mọi thế hệ → thu hồi); DATABASE:1443, :1482; không còn `prevTokenHash` ở bất kỳ tài liệu nào |
+| QA-P0-12 | Major | Đóng | PROTOCOL:1397 (bước 6: kiểm `BANNED`/bảo trì trước, không xoay, không `Set-Cookie`); PROTOCOL 10.4 dòng "Xoay vòng". Cách hiểu "khoá tài khoản = `BANNED`" chờ D-44 (Q-17, ASSUMPTIONS:262) |
+| QA-P0-13 | Major | Đóng | DATABASE:2354 `toCharacterName` trả `{ ok: false, code: 'NAME_INVALID' \| 'NAME_RESERVED' }`; PROTOCOL:1301 |
+| QA-P0-14 | Major | Đóng | D-42 (DECISIONS:97); DATABASE:2372 danh sách khớp nguyên tên + mẫu `bot` + số; lớp 2 Danh sách A dạng base64, có unit test đối chiếu LEGAL |
+| QA-P0-15 | Major | Đóng | DATABASE:2131: `globalSetup` của Playwright dùng `DATABASE_URL_TEST` và Redis `/1`, reset trước khi chạy |
+| QA-P0-16 | Major | Đóng | MASTER_SPEC:302, :527 (trần `MAX_INSTANCES_PER_MAP` = 10, đẩy lùi); A-07 (ASSUMPTIONS:33), A-11 (ASSUMPTIONS:37) cập nhật theo D-38 |
+| QA-P0-17 | Major | Đóng | A-81 (ASSUMPTIONS:158): respawn về spawn `default` của chính khu |
+| QA-P0-18 | Major | Đóng | D-39 (DECISIONS:94); A-123 (ASSUMPTIONS:196) và Q-16 (ASSUMPTIONS:261) ghi đã trả lời bằng D-39 |
+| QA-P0-19 | Major | Đóng | D-41 (DECISIONS:96); ASSETS:319–321 không còn màu cam ở trang phục Nhân Tộc; ASSETS:260, :273, :409; LEGAL:45 quy tắc chung cho mọi tộc |
+| QA-P0-20 | Minor | Đóng | ARCHITECTURE:588 có `readyReceived = true` và tắt cờ `LINKDEAD` |
+| QA-P0-21 | Minor | Đóng | ARCHITECTURE:377 ngừng cả `chat:send` |
+| QA-P0-22 | Minor | Đóng | ARCHITECTURE:1002 thống nhất với PROTOCOL mục 2.3 |
+| QA-P0-23 | Minor | Đóng | ARCHITECTURE:990 có `TOKEN_REUSE` |
+| QA-P0-24 | Minor | Đóng | ARCHITECTURE mục 7.a (từ dòng 387) không còn gọi `GET /api/auth/me` sau refresh |
+| QA-P0-25 | Minor | Đóng | Không còn câu "cần thêm mã" trong ARCHITECTURE; `SERVICE_UNAVAILABLE` dùng như mã đã có (ARCHITECTURE:900–912) |
+| QA-P0-26 | Minor | Đóng | Không còn `session.kicked` ở bất kỳ tài liệu nào (danh sách log ARCHITECTURE:1200) |
+| QA-P0-27 | Minor | Đóng | ARCHITECTURE:884 có `PEXPIRE` |
+| QA-P0-28 | Minor | Đóng | PROTOCOL:316: trần 1 vi phạm/1000 ms **riêng cho từng mã** |
+| QA-P0-29 | Minor | Đóng | PROTOCOL:287: `PAYLOAD_TOO_LARGE` "Không (transport đóng; vòng lặp chặn bằng D-28)" |
+| QA-P0-30 | Minor | Đóng | NT1-19 (ROADMAP:282) đo từ `mapEnterAt` (client nhận `map:enter`) |
+| QA-P0-31 | Minor | Đóng | NT1-28 (ROADMAP:291) đo bằng `x` trong snapshot, có lượt đối chứng ≥ 2090 px |
+| QA-P0-32 | Minor | Đóng | DATABASE:2354 NFC + trim một chỗ; DATABASE:2390 một cách đếm (code point); PROTOCOL:1432 zod chỉ kiểm kiểu |
+| QA-P0-33 | Minor | Đóng | DATABASE:2347 bộ chữ giới hạn Latin + tiếng Việt NFC + `0–9` + `_`, kiểm lại sau lowercase |
+| QA-P0-34 | Minor | Đóng | DATABASE:2162 cửa sổ cố định, TTL đặt ở lần sai đầu |
+| QA-P0-35 | Minor | Đóng | DATABASE:2312 `fnv1a32(characterId) % SAVE_SLOTS`, `SAVE_SLOTS = AUTOSAVE_INTERVAL_MS / TICK_MS`; ARCHITECTURE:699, AR-25 |
+| QA-P0-36 | Minor | Đóng | DATABASE:2305–2306 và giả mã DATABASE:2328 ghi `*Points`; `last_login_at` chỉ ghi khi nạp |
+| QA-P0-37 | Minor | Đóng | "NULL khi xoá mềm" chỉ còn ở `nameNormalized` (DATABASE:630) |
+| QA-P0-38 | Minor | Đóng | DATABASE:1433, PROTOCOL:1365: username luôn chữ thường |
+| QA-P0-39 | Minor | Đóng | D-20 (DECISIONS:56) đổi thành `bot001`…`botNNN` (1–999), khớp DATABASE:2244 và ARCHITECTURE:1130 |
+| QA-P0-40 | Minor | Đóng | DATABASE dòng đầu trích D-34, D-37; DATABASE:2085 `CHECK (level BETWEEN 1 AND 100)` |
+| QA-P0-41 | Minor | Đóng | DATABASE:2395: kick, lưu, gỡ rồi mới xoá mềm |
+| QA-P0-42 | Minor | Đóng | PROTOCOL:1341: `Max-Age` = thời gian còn lại của phiên |
+| QA-P0-43 | Minor | Đóng | PROTOCOL:1405: yêu cầu mới vô hiệu token chưa dùng trước đó |
+| QA-P0-44 | Minor | Đóng | DATABASE:2198: bảo trì chặn cả đăng ký và refresh |
+| QA-P0-45 | Minor | Đóng | DATABASE:2176 có `admin:kick` |
+| QA-P0-46 | Minor | Đóng | DATABASE:59 ghi rõ sơ đồ rút gọn; DATABASE:87 thêm `current_gen` |
+| QA-P0-47 | Minor | Đóng | MASTER_SPEC:696 tách REST/handshake (Redis) và event socket (RAM) |
+| QA-P0-48 | Minor | Đóng | MASTER_SPEC:647 chỉ hiện khi `document.fullscreenEnabled` |
+| QA-P0-49 | Minor | Đóng (có theo dõi) | ASSUMPTIONS:40 (A-14) không còn tự nhận "đã xác nhận" và ghi rõ chưa có `D-xx`. Phạm vi âm thanh sẽ thành D-45 ở commit sau; khi đó A-14 cần trỏ D-45 |
+| QA-P0-50 | Minor | Đóng | MASTER_SPEC:278 nêu kiểu thuộc tính Tiled; ASSETS:242 `parallaxFar`/`parallaxNear` là texture key kiểu `string` |
+| QA-P0-51 | Minor | Đóng | MASTER_SPEC:693 `pnpm db:backup` từ GĐ3 |
+| QA-P0-52 | Minor | Đóng | MASTER_SPEC:34 cập nhật câu về `CLAUDE.md` |
+| QA-P0-53 | Minor | Đóng | README:8 thống nhất trạng thái (GĐ0 đã sửa theo QA, bắt đầu GĐ1) |
+| QA-P0-54 | Minor | Đóng | CLAUDE.md:65 có `--duration 300 --spread 600` |
+
+### 10.4 Lỗi mới do bản sửa (QA-P0-55..64)
+
+| Mã | Mức | Vị trí (tại `53ab0cb`) | Tóm tắt |
+|---|---|---|---|
+| QA-P0-55 | Major | PROTOCOL:74–80, ARCHITECTURE:969–972 và ARCHITECTURE:977, PROTOCOL:157 | Code mẫu `auth` gửi token rỗng khi refresh lỗi bất kỳ, trái với đoạn mô tả mới: 503/403 phải dừng kết nối, chỉ 401 `REFRESH_INVALID` mới là mất phiên |
+| QA-P0-56 | Major | ROADMAP:292 (NT1-29), :312 (NT1-49), :658 (P1-26); PROTOCOL:124, :128 | Handshake `ACCOUNT_BANNED`, `SERVER_FULL`, `INTERNAL` không có NT nào, dù NT1-29 chuyển "các mã khác" sang NT1-49 và P1-26 ghi "NT1-49 đạt cho từng mã" |
+| QA-P0-57 | Minor | PROTOCOL:324, :287; ARCHITECTURE:1038 | `PAYLOAD_TOO_LARGE` không còn là vi phạm nhưng chưa nói còn ghi log có cấu trúc `protocol_violation` (D-08) hay dạng nào |
+| QA-P0-58 | Minor | PROTOCOL:1432 và PROTOCOL:311 | `name: z.string()` không có `.max()`, trái quy tắc "chuỗi luôn có `.max()`" (hoặc cần ghi quy tắc chỉ áp cho payload socket) |
+| QA-P0-59 | Minor | DECISIONS:56 (D-20) và DECISIONS:12 | Nội dung D-20 được sửa tại chỗ (từ `bot0NN` thành `botNNN`, 1–999), trái quy tắc "muốn đổi thì thêm quyết định mới ghi rõ thay thế D-xx" |
+| QA-P0-60 | Minor | CLAUDE.md:92 và LEGAL:57, DATABASE:2393 | CLAUDE.md cấm chép danh sách từ cấm vào code; D-42/LEGAL mục 5 yêu cầu bản base64 trong `reserved-names.ts`. Cần ghi ngoại lệ ở CLAUDE.md |
+| QA-P0-61 | Minor | LEGAL:7 | Dòng "Căn cứ" chưa thêm D-41, D-42, trong khi LEGAL 1.2 dựa trên hai quyết định đó (LEGAL:5) |
+| QA-P0-62 | Minor | LEGAL:45 (và ASSETS:260, MASTER_SPEC Phần 4.2) và DECISIONS:96 | Quy tắc "không phối võ phục cam với chi tiết xanh lam" ở LEGAL không giới hạn giai đoạn, D-41 ghi "cho mọi tộc ở GĐ1". Cần thống nhất (nên bỏ "ở GĐ1" trong D-41) |
+| QA-P0-63 | Minor | ASSUMPTIONS:27 (A-01) và ASSUMPTIONS:15 | Dòng A-01 giữ mã nhưng nội dung gốc (giả định, lý do, ảnh hưởng) bị ghi đè, trái quy tắc "giả định bị bác thì giữ dòng"; A-25, A-123 giữ nội dung cũ kèm chú thích |
+| QA-P0-64 | Minor | MASTER_SPEC:301; ASSUMPTIONS:33 (A-07) và DECISIONS:94 (D-39) | Hai dòng mô tả portal vừa được sửa cho D-38 nhưng chưa nêu ngoại lệ D-39 (entity `LINKDEAD` chạm portal thì bỏ qua); ARCHITECTURE mục 8.2 đã có |
+
+#### QA-P0-55 – Code mẫu `auth` đăng xuất người chơi khi refresh lỗi bất kỳ (Major)
+- **Test case / tiêu chí:** TC-P1-NET-05, TC-P1-AUTH-17, TC-P1-UI-02; NT1-12, NT1-29
+- **Môi trường:** commit `53ab0cb`, đọc tài liệu
+- **Bước tái hiện:**
+  1. Đọc code mẫu PROTOCOL:74–80 và ARCHITECTURE:969–972: `buildHandshakeAuth(...).then(cb, () => cb({ token: '', ... }))`, chú thích "refresh thất bại: token rỗng → server trả `AUTH_INVALID`".
+  2. Đọc đoạn mô tả mới ARCHITECTURE:977 ("Refresh bị từ chối 503 `MAINTENANCE` hoặc 403 `ACCOUNT_BANNED` thì `GameSocket` dừng kết nối") và PROTOCOL:157 ("Chỉ 401 `REFRESH_INVALID` mới bị coi là mất phiên"); bảng ARCHITECTURE:1002 (`AUTH_INVALID` → refresh 1 lần, thất bại thì về Login).
+- **Kết quả mong đợi:**
+  - Hàm `auth` chỉ gửi token rỗng (dẫn tới màn Login) khi refresh trả 401 `REFRESH_INVALID`.
+  - 503 `MAINTENANCE` dẫn tới màn bảo trì; 403 `ACCOUNT_BANNED` dẫn tới màn Login kèm thông báo.
+  - 503 `SERVICE_UNAVAILABLE` hoặc 429: thử lại có backoff, không đăng xuất (PROTOCOL:1322).
+- **Kết quả thực tế:** Code mẫu gửi token rỗng ở mọi lỗi. Làm theo nguyên mẫu thì khi server bảo trì hoặc Redis/Postgres lỗi trong lúc client tự kết nối lại, chuỗi sẽ là token rỗng → `AUTH_INVALID` → refresh thêm 1 lần → màn Login. Người chơi bị đăng xuất, không thấy màn bảo trì.
+- **Gợi ý:** Sửa hai đoạn code mẫu để phân nhánh theo mã lỗi của refresh (ví dụ ném lỗi có `code` và gọi `socket.disconnect()` cùng màn tương ứng thay vì `cb({ token: '' })`).
+- **Trạng thái:** Mở
+
+#### QA-P0-56 – Handshake `ACCOUNT_BANNED`, `SERVER_FULL`, `INTERNAL` chưa có tiêu chí (Major)
+- **Test case / tiêu chí:** TC-P1-MP-01, TC-P1-WLD-15, TC-P1-NET-06; NT1-29, NT1-49
+- **Bước tái hiện:**
+  1. Đọc NT1-29 (ROADMAP:292): "các mã từ chối handshake khác: NT1-49".
+  2. Đọc NT1-49 (ROADMAP:312): chỉ có `AUTH_INVALID`, `AUTH_EXPIRED`, `PROTOCOL_MISMATCH`, `CHARACTER_NOT_FOUND`.
+  3. Đọc P1-26 (ROADMAP:658): handshake gồm `ACCOUNT_BANNED`, `SERVER_FULL`, và "NT1-49 đạt (integration cho từng mã `connect_error`...)".
+  4. Đọc PROTOCOL:124 (bước 5 `ACCOUNT_BANNED`), :128 (bước 9 `SERVER_FULL`), :131 (lỗi hạ tầng → `INTERNAL`).
+- **Kết quả mong đợi:** Mỗi mã `connect_error` của PROTOCOL mục 2.2 có tiêu chí GĐ1. `MAINTENANCE` đã có ở NT1-12, `RATE_LIMITED` ở NT1-29.
+- **Kết quả thực tế:** Ba mã `ACCOUNT_BANNED`, `SERVER_FULL`, `INTERNAL` (fail-closed khi Redis/Postgres lỗi, A-51) không thuộc NT nào của GĐ1. NT1-39 chỉ kiểm `/health`; NT1-19 chỉ kiểm portal vào map đầy, không kiểm handshake.
+- **Gợi ý:** Thêm 3 nhánh vào NT1-49: `BANNED` → `ACCOUNT_BANNED` (chỉ sau JWT hợp lệ); map đã lưu đủ `MAX_INSTANCES_PER_MAP` khu đầy → `SERVER_FULL`; Redis dừng → `INTERNAL`.
+- **Trạng thái:** Mở
+
+### 10.5 Việc cần làm khi đưa D-44, D-45 vào tài liệu (không tính là lỗi)
+Hai quyết định đã chốt sau `53ab0cb`. Các chỗ dưới đây ở `53ab0cb` sẽ trái với chúng nếu không sửa cùng lúc.
+
+**D-44 (khoá tạm không chặn refresh, chỉ `BANNED` chặn):**
+- DECISIONS:98 (D-43): "Kiểm `MAINTENANCE_MODE`, tài khoản `BANNED` và khoá tài khoản **trước** khi xoay token". Cần ghi rõ "khoá tài khoản" ở đây là `BANNED`.
+- Đóng các chỗ đang ghi "chờ Q-17": PROTOCOL:1397, DATABASE:1508, ASSUMPTIONS:204 (A-128 ý 4), ASSUMPTIONS:262 (Q-17).
+- ARCHITECTURE:429: câu "Tài khoản đang khoá trả 429 `TOO_MANY_ATTEMPTS`" nằm trong đoạn refresh, dễ hiểu thành refresh trả 429. Nên ghi rõ là chỉ đăng nhập.
+- Lưu ý câu chữ: "chỉ `BANNED` chặn refresh" nên hiểu là "trong các trạng thái tài khoản". Bảo trì vẫn trả 503 cho refresh theo PROTOCOL 10.2, DATABASE:2198, NT1-10, NT1-12, A-77.
+
+**D-45 (âm thanh GĐ1: nhạc nền mỗi map, tiếng nhảy, tiếng bấm nút, hai thanh âm lượng nhạc/hiệu ứng lưu `localStorage`, mọi âm thanh chỉ phát sau thao tác đầu tiên):**
+- Các chỗ đang mô tả **một** thanh âm lượng chung:
+  - ARCHITECTURE:336 (`'ui:settings': { volume: number; … }`), ARCHITECTURE:274;
+  - ROADMAP:202, :215, :297 (NT1-34), :678 (P1-46);
+  - MASTER_SPEC:607, :614; ASSETS:105; ASSUMPTIONS:40 (A-14, cần trỏ D-45).
+- ROADMAP:202 và MASTER_SPEC:614 chỉ nói "nhạc" bắt đầu sau thao tác đầu tiên. D-45 áp cho mọi âm thanh.
+
+### 10.6 Cập nhật kế hoạch kiểm thử
+[TEST_PLAN.md](TEST_PLAN.md) lên bản 0.3 (203 case):
+- **Theo quyết định mới:**
+  - D-40: CHAR-01, 02, 05, UI-01.
+  - D-41: IP-07.
+  - D-42: CHAR-03, 15, CHAR-17 mới.
+  - D-43: AUTH-10 (mọi thế hệ, MAC sai không thu hồi, request song song), AUTH-17 (bảo trì/cấm không xoay token).
+  - D-44: AUTH-07, bước 7.
+  - D-45: WLD-18, HUD-08.
+  - D-39: NET-10 mới.
+- **Theo NT mới:** NT1-49 (MP-01, bổ sung cả `ACCOUNT_BANNED`, `SERVER_FULL`, `INTERNAL` theo QA-P0-56), NT1-50 (AUTH-11, AC-15), NT1-51 (MP-13 với 3 cách thoát).
+- **Khác:**
+  - AC-05 ghi thời điểm bị kick khoảng giây 5–6 (trần vi phạm riêng từng mã, PROTOCOL:316).
+  - Bỏ mọi ghi chú "chờ QA-P0-xx"; ma trận NT1-01..51.
+
+### 10.7 Rủi ro còn lại
+- Phần đầu DATABASE ghi `prisma validate` đã pass, nhưng schema đổi trong commit này. QA không chạy lại vì cần tải Prisma; sẽ kiểm khi có code ở GĐ1 (SET-03, BLD-01).
+- Phần GĐ2–GĐ9 của DATABASE và ROADMAP chỉ được rà ở những chỗ diff chạm tới.
+
+### 10.8 Dọn dẹp
+- Đã xoá bản clone và thư mục kết quả tạm trong scratchpad. Không bật tiến trình, container hay cổng nào. Không chạy lệnh git đổi trạng thái trong `D:\nro`.
+- File QA sửa trong lượt này (chưa commit, theo thoả thuận Prompt sẽ commit): `docs/qa/PHASE-0-REPORT.md` (thêm mục 10), `docs/qa/TEST_PLAN.md` (0.3).
