@@ -2052,10 +2052,10 @@ RC = `ReadCommitted` (mặc định PostgreSQL). "Retry" = số lần chạy l�
 | Lệnh | Prisma | Dùng khi |
 |---|---|---|
 | `pnpm db:migrate` | `prisma migrate dev` (trong `apps/server`) | Dev tạo/áp dụng migration mới; cần quyền tạo shadow DB (user `dw` ở docker là superuser) |
-| `pnpm bootstrap` | `prisma migrate deploy` + `prisma db seed` | Máy mới (D-03, D-33): không hỏi tương tác, không cần shadow DB |
+| `pnpm bootstrap` | `prisma migrate deploy` + `prisma generate` + `prisma db seed` | Máy mới (D-03, D-33): không hỏi tương tác, không cần shadow DB; clone sạch chưa có Prisma Client nên seed sinh client trước |
 | CI / staging / production | `prisma migrate deploy` | Chỉ áp dụng migration đã commit; không bao giờ chạy `migrate dev` |
 | `pnpm db:reset` | `prisma migrate reset --force` | Xoá sạch DB dev, migrate lại, seed. Lệnh phá dữ liệu: chỉ người dùng chạy; session Code (AI agent) không tự chạy và không tự đặt biến đồng ý thay người dùng, vì từ Prisma 6.15 CLI chặn lệnh này khi phát hiện đang chạy dưới AI agent |
-| `pnpm db:seed` | `prisma db seed` → `tsx prisma/seed.ts` | Chạy lại seed (idempotent) |
+| `pnpm db:seed` | `prisma generate` rồi `prisma db seed` → `tsx prisma/seed.ts` | Chạy lại seed (idempotent) |
 
 `DATABASE_URL` dev mặc định: `postgresql://dw:dw_dev_password@localhost:5432/dragonworld?schema=public&connection_limit=10` (chỉ dev, D-17); test dùng `DATABASE_URL_TEST` trỏ DB `dragonworld_test` (D-04).
 

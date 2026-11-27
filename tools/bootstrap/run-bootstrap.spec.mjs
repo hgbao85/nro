@@ -153,4 +153,10 @@ describe('pnpm bootstrap', () => {
   it('không có lệnh phá dữ liệu trong quy trình', () => {
     expect(ALL_COMMANDS.join(' ')).not.toMatch(/reset|migrate dev|db:migrate/);
   });
+
+  it('seed tự sinh Prisma Client trước khi chạy (clone sạch chưa có client)', () => {
+    const pkg = JSON.parse(readFileSync(new URL('../../apps/server/package.json', import.meta.url), 'utf8'));
+    expect(COMMANDS.seed).toBe('pnpm --filter @dw/server db:seed');
+    expect(pkg.scripts['db:seed']).toMatch(/^prisma generate && prisma db seed$/);
+  });
 });
