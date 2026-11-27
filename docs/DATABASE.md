@@ -6,7 +6,7 @@
 | Ngày | 2026-11-27 |
 | Công nghệ | PostgreSQL 16 (`postgres:16-alpine`), Prisma 6.x (`prisma` + `@prisma/client`), Redis 7 (`ioredis` 5.x) |
 | Kiểm tra schema | Khối schema ở mục 3 đã chạy **`prisma validate (Prisma 6)`** thành công (CLI 6.19.3, 2026-11-27) và đã qua `prisma format` |
-| Quyết định áp dụng | D-02, D-03, D-04, D-07, D-08, D-10, D-11, D-12, D-13, D-14, D-15, D-16, D-17, D-20, D-22, D-25, D-26, D-28, D-30, D-31, D-32, D-33 — toàn văn ở [DECISIONS.md](DECISIONS.md) |
+| Quyết định áp dụng | D-02, D-03, D-04, D-07, D-08, D-10, D-11, D-12, D-13, D-14, D-15, D-16, D-17, D-20, D-22, D-25, D-26, D-28, D-30, D-31, D-32, D-33, D-34, D-37, D-40, D-42, D-43 — toàn văn ở [DECISIONS.md](DECISIONS.md) |
 | Tài liệu liên quan | [MASTER_SPEC.md](MASTER_SPEC.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [PROTOCOL.md](PROTOCOL.md) · [ROADMAP.md](ROADMAP.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [ASSETS.md](ASSETS.md) · [LEGAL.md](LEGAL.md) |
 
 **Mục lục:** 1. Tổng quan & quy ước · 2. Bảng theo giai đoạn · 3. Prisma schema toàn game · 4. Giải thích từng nhóm bảng · 5. Phạm vi Giai đoạn 1 · 6. Chống dupe vật phẩm · 7. Hướng dẫn transaction · 8. Migration · 9. Backup & lưu giữ · 10. Redis · 11. Seed GĐ1 & lưu vị trí · 12. Dữ liệu nhạy cảm
@@ -52,9 +52,11 @@ Nguyên tắc bắt buộc:
 | JSON | mọi cột `Json` có zod schema dùng chung trong `@dw/shared`; cấu trúc có thể đổi thì có trường `v` | `appearance = { v: 1, ... }` |
 | Tên ràng buộc | mặc định Prisma: `{bảng}_pkey`, `{bảng}_{cột}_key`, `{bảng}_{cột}_idx`, `{bảng}_{cột}_fkey` | `characters_name_normalized_key` |
 
-> **Tên cột chuẩn hoá:** cách đặt tên ban đầu cho cột tên chuẩn hoá dùng một hậu tố ngắn là `Key`. Khi máy quét bản quyền chuẩn hoá NFD, bỏ dấu, bỏ hoa thường và bỏ ký tự ngăn cách (TC-P1-IP-01 trong `docs/qa/TEST_PLAN.md`), ghép `name` với hậu tố `Key` tạo ra một chuỗi thuộc danh sách cấm của [LEGAL.md](LEGAL.md). Vì vậy tài liệu này dùng `nameNormalized` / `name_normalized` (nhân vật, bang) và `usernameNormalized` / `username_normalized` (tài khoản), cùng ngữ nghĩa: NFC + lowercase, `@unique`, `NULL` khi xoá mềm để giải phóng tên (D-15). Code và tài liệu khác phải dùng đúng các tên này.
+> **Tên cột chuẩn hoá:** cách đặt tên ban đầu cho cột tên chuẩn hoá dùng một hậu tố ngắn là `Key`. Khi máy quét bản quyền chuẩn hoá NFD, bỏ dấu, bỏ hoa thường và bỏ ký tự ngăn cách (TC-P1-IP-01 trong `docs/qa/TEST_PLAN.md`), ghép `name` với hậu tố `Key` tạo ra một chuỗi thuộc danh sách cấm của [LEGAL.md](LEGAL.md). Vì vậy tài liệu này dùng `nameNormalized` / `name_normalized` (nhân vật, bang) và `usernameNormalized` / `username_normalized` (tài khoản), cùng ngữ nghĩa: NFC + lowercase, `@unique`. Chỉ `nameNormalized` được phép `NULL`: đặt `NULL` khi nhân vật bị xoá mềm (D-15) hoặc bang bị giải tán, để giải phóng tên; `usernameNormalized` luôn có giá trị vì tài khoản không có xoá mềm. Code và tài liệu khác phải dùng đúng các tên này.
 
-### 1.3 Sơ đồ ER — 7 bảng Giai đoạn 1
+### 1.3 Sơ đồ ER — 7 bảng Giai đoạn 1 (rút gọn)
+
+Sơ đồ chỉ vẽ quan hệ và các cột chính, **không đủ mọi cột** (ví dụ không vẽ `accounts.password_changed_at`, `auth_sessions.created_at`). Danh sách cột đầy đủ là khối Prisma schema ở mục 3; khi hai nơi khác nhau, mục 3 đúng.
 
 ```mermaid
 erDiagram
@@ -82,7 +84,7 @@ erDiagram
         uuid id PK "chính là JWT sid"
         uuid account_id FK
         char refresh_token_hash UK "SHA-256"
-        char prev_token_hash "phát hiện dùng lại"
+        int current_gen "thế hệ token hiện hành, D-43"
         boolean remember_me
         timestamptz expires_at
         timestamptz last_used_at
@@ -551,8 +553,8 @@ enum BanScope {
 /// [GĐ1] Tài khoản đăng nhập. passwordHash bị omit toàn cục, không bao giờ trả ra API.
 model Account {
   id                 String        @id @default(uuid()) @db.Uuid
-  username           String        @db.VarChar(20) // như người dùng nhập, 4–20 ký tự [a-z0-9_]
-  usernameNormalized String        @unique @map("username_normalized") @db.VarChar(20) // lowercase(username)
+  username           String        @db.VarChar(20) // luôn chữ thường: 4–20 ký tự [a-z0-9_] (mục 4.1)
+  usernameNormalized String        @unique @map("username_normalized") @db.VarChar(20) // = username (username luôn chữ thường, mục 4.1)
   email              String        @unique @db.VarChar(254) // đã trim + lowercase trước khi lưu
   passwordHash       String        @map("password_hash") @db.VarChar(255) // chuỗi PHC "$argon2id$..."
   role               AccountRole   @default(PLAYER)
@@ -586,8 +588,7 @@ model AuthSession {
   id               String               @id @default(uuid()) @db.Uuid
   accountId        String               @map("account_id") @db.Uuid
   refreshTokenHash String               @unique @map("refresh_token_hash") @db.Char(64) // SHA-256 hex của token hiện hành
-  prevTokenHash    String?              @map("prev_token_hash") @db.Char(64) // token ngay trước; dùng lại → TOKEN_REUSE
-  rotationCount    Int                  @default(0) @map("rotation_count")
+  currentGen       Int                  @default(0) @map("current_gen") // thế hệ của token hiện hành, cũng là số lần đã xoay; token có MAC đúng mà gen < currentGen → TOKEN_REUSE (D-43)
   rememberMe       Boolean              @map("remember_me")
   expiresAt        DateTime             @map("expires_at") @db.Timestamptz(3) // tuyệt đối: +30 ngày hoặc +12 giờ
   lastUsedAt       DateTime             @default(now()) @map("last_used_at") @db.Timestamptz(3)
@@ -600,7 +601,6 @@ model AuthSession {
   account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([accountId, revokedAt])
-  @@index([prevTokenHash])
   @@index([expiresAt])
   @@map("auth_sessions")
 }
@@ -626,10 +626,10 @@ model PasswordResetToken {
 model Character {
   id             String        @id @default(uuid()) @db.Uuid
   accountId      String        @map("account_id") @db.Uuid
-  name           String        @db.VarChar(16) // sau NFC, ^[\p{L}\p{N}_]{3,16}$ (D-15)
+  name           String        @db.VarChar(16) // sau NFC + trim; 3–16 code point theo CHARACTER_NAME_REGEX (mục 11.5, D-15)
   nameNormalized String?       @unique @map("name_normalized") @db.VarChar(16) // lowercase(NFC(name)); NULL khi xoá mềm (D-15)
   race           CharacterRace
-  appearance     Json // { v: 1, hairStyle: 0..3, hairColor: 0..3, outfitColor: 0..2 }
+  appearance     Json // { v: 1, gender: 'MALE' | 'FEMALE', hairStyle: 0..3, hairColor: 0..3, outfitColor: 0..2 } (D-40)
   level          Int           @default(1)
   exp            BigInt        @default(0)
   power          BigInt        @default(0)
@@ -1430,55 +1430,103 @@ model AccountBan {
 
 ### 4.1 Tài khoản & phiên (GĐ1)
 
-- `accounts.username` giữ nguyên dạng nhập (4–20 ký tự `[a-z0-9_]`), `username_normalized` = lowercase, `@unique`. `email` được trim + lowercase rồi mới lưu, `@unique`. Mười request đăng ký song song cùng email chỉ tạo được 1 dòng; lỗi Prisma `P2002` được đổi thành HTTP 409.
-- `role` đi vào access token `{ sub: accountId, sid: sessionId, role }`. `status = BANNED` chặn đăng nhập REST, refresh và handshake (`ACCOUNT_BANNED`). GĐ1 không có thao tác cấm lúc chạy: khi test, đặt `status` trực tiếp trong DB, có hiệu lực ở lần handshake/refresh kế tiếp ([PROTOCOL.md](PROTOCOL.md) mục 8.6). Từ GĐ8, Admin API ghi `account_bans`, đặt `BANNED`, thu hồi mọi phiên và phát `admin:kick` (nội bộ, qua Redis pub/sub) để socket đang mở nhận `kicked { reason: 'ACCOUNT_BANNED' }` ngay (D-30).
+- `accounts.username` **luôn là chữ thường**: regex chỉ nhận 4–20 ký tự `[a-z0-9_]`, nhập chữ hoa bị từ chối 400 `VALIDATION_FAILED`, server không tự đổi sang chữ thường ([PROTOCOL.md](PROTOCOL.md) mục 10.5). Vì vậy `username_normalized` luôn bằng `username`; cột vẫn giữ (`@unique`, CHECK `accounts_username_normalized_lower_check` ở mục 8.3) theo quy ước `*Normalized` (mục 1.2) để sau này nới luật username mà không đổi schema. Đăng nhập tra `username_normalized` bằng chuỗi đã trim + lowercase, nên gõ chữ hoa lúc đăng nhập vẫn khớp. `email` được trim + lowercase rồi mới lưu, `@unique`. Mười request đăng ký song song cùng email chỉ tạo được 1 dòng; lỗi Prisma `P2002` được đổi thành HTTP 409.
+- `role` đi vào access token `{ sub: accountId, sid: sessionId, role }`. `status = BANNED` chặn đăng nhập REST, refresh (kiểm trước khi xoay nên token không bị xoay, D-43) và handshake (`ACCOUNT_BANNED`). GĐ1 không có thao tác cấm lúc chạy: khi test, đặt `status` trực tiếp trong DB, có hiệu lực ở lần handshake/refresh kế tiếp ([PROTOCOL.md](PROTOCOL.md) mục 8.6). Từ GĐ8, Admin API ghi `account_bans`, đặt `BANNED`, thu hồi mọi phiên và phát `admin:kick` (nội bộ, qua Redis pub/sub) để socket đang mở nhận `kicked { reason: 'ACCOUNT_BANNED' }` ngay (D-30).
 - `termsVersion`, `termsAcceptedAt` lưu lúc đăng ký (body có `termsVersion` phải bằng `server_settings.terms.version`).
-- `auth_sessions`: mỗi lần đăng nhập tạo 1 dòng. `expiresAt` là hạn **tuyệt đối**: `rememberMe = true` → +`REFRESH_TTL_REMEMBER_DAYS` (30 ngày), `false` → +`REFRESH_TTL_SESSION_HOURS` (12 giờ) dù cookie là cookie phiên (D-12). Xoay vòng không gia hạn `expiresAt`.
+- `auth_sessions`: mỗi lần đăng nhập tạo 1 dòng. `expiresAt` là hạn **tuyệt đối**: `rememberMe = true` → +`REFRESH_TTL_REMEMBER_DAYS` (30 ngày), `false` → +`REFRESH_TTL_SESSION_HOURS` (12 giờ) dù cookie là cookie phiên (D-12). Xoay vòng không gia hạn `expiresAt`, nên mỗi lần xoay, cookie `dw_rt` của phiên "ghi nhớ" được đặt `Max-Age` = `floor((expiresAt − now) / 1000)` giây (thời gian còn lại), không đặt lại 30 ngày ([PROTOCOL.md](PROTOCOL.md) mục 10.4). Đăng nhập/đăng ký: server sinh `id = randomUUID()` trước, cấp token bằng `issueRefreshToken(secret, id, 0)` (đoạn mã dưới) rồi tạo dòng với `currentGen = 0` và `refreshTokenHash` = SHA-256 của token đó (D-43).
 - Thu hồi phiên (logout, reset mật khẩu, cấm, phát hiện dùng lại): đặt `revokedAt`, `revokeReason`, ghi Redis `auth:revoked:sid:{sid}` với TTL = `ACCESS_TOKEN_TTL_SEC` + 5 s (905 s), cố định — cận trên của thời hạn còn lại của mọi access token thuộc `sid` đó, vì `auth_sessions` không lưu `exp` của access token cấp gần nhất (+5 s bù lệch giờ ký), kick socket của phiên đó (D-30). Đặt lại mật khẩu thu hồi **mọi** phiên của tài khoản (D-13).
 - `password_reset_tokens`: tạo token mới thì đặt `usedAt = now()` cho các token chưa dùng của cùng tài khoản (chỉ token mới nhất còn hiệu lực). Tiêu thụ token bằng `UPDATE ... WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()`, đếm đúng 1 dòng mới tiếp tục.
 
-Xoay vòng refresh token (compare-and-swap, an toàn khi 2 request đến cùng lúc):
+Định dạng, kiểm MAC và xoay vòng refresh token (D-43; compare-and-swap, an toàn khi 2 request đến cùng lúc). Thứ tự các bước đúng như [PROTOCOL.md](PROTOCOL.md) mục 10.5; định dạng cookie `dw_rt` ở mục 10.4 của file đó:
 
 ```ts
-// apps/server/src/modules/auth/session.repository.ts (GĐ1)
-import { createHash, randomBytes } from 'node:crypto';
+// apps/server/src/modules/auth/refresh-token.ts (GĐ1): v1.{sid}.{gen}.{nonce}.{mac}, mac = HMAC-SHA256(REFRESH_TOKEN_SECRET, sid|gen|nonce)
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
-const sha256Hex = (raw: string): string => createHash('sha256').update(raw).digest('hex');
+const REFRESH_TOKEN_RE =
+  /^v1\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(0|[1-9][0-9]{0,9})\.([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})$/;
+const MAX_GEN = 2_147_483_647; // giới hạn kiểu Int (int4) của current_gen
 
-export const rotateRefreshToken = async (prisma: PrismaService, rawToken: string): Promise<RotateResult> => {
-  const oldHash = sha256Hex(rawToken);
+export const sha256Hex = (raw: string): string => createHash('sha256').update(raw).digest('hex');
+
+const macOf = (secret: string, sid: string, gen: number, nonce: string): string =>
+  createHmac('sha256', secret).update(`${sid}|${gen}|${nonce}`, 'utf8').digest('base64url'); // 32 byte → 43 ký tự
+
+export const issueRefreshToken = (secret: string, sid: string, gen: number): string => {
+  const nonce = randomBytes(32).toString('base64url'); // 256-bit → 43 ký tự
+  return `v1.${sid}.${gen}.${nonce}.${macOf(secret, sid, gen, nonce)}`;
+};
+
+/** null = sai định dạng hoặc MAC sai → 401 REFRESH_INVALID, KHÔNG thu hồi phiên nào (D-43). */
+export const verifyRefreshToken = (secret: string, raw: string): { sid: string; gen: number } | null => {
+  const m = REFRESH_TOKEN_RE.exec(raw);
+  if (!m) return null;
+  const [, sid = '', genText = '', nonce = '', mac = ''] = m;
+  const gen = Number(genText);
+  if (gen > MAX_GEN) return null;
+  const expected = macOf(secret, sid, gen, nonce);
+  // Hai chuỗi đều đúng 43 ký tự ASCII (regex) nên timingSafeEqual không ném lỗi độ dài;
+  // so chuỗi đã mã hoá nên biến thể base64url không chuẩn của cùng MAC cũng bị từ chối.
+  return timingSafeEqual(Buffer.from(mac, 'ascii'), Buffer.from(expected, 'ascii')) ? { sid, gen } : null;
+};
+```
+
+```ts
+// apps/server/src/modules/auth/session.repository.ts (GĐ1); deps = { prisma, config, redis, audit, events }
+type RotateFail = { ok: false; code: 'REFRESH_INVALID' | 'ACCOUNT_BANNED' | 'MAINTENANCE' }; // 401 + xoá cookie / 403 / 503, hai mã sau không Set-Cookie
+type RotateResult = RotateFail | { ok: true; account: AccountDto; sessionId: string; rememberMe: boolean; expiresAt: Date; newRefreshToken: string };
+
+export const rotateRefreshToken = async (deps: AuthDeps, rawToken: string): Promise<RotateResult> => {
+  const { prisma, config } = deps;
+  // 1. Định dạng + MAC (so hằng thời gian). Sai → 401, không thu hồi gì: kẻ thứ ba không giả token để đá phiên người khác
+  const parsed = verifyRefreshToken(config.REFRESH_TOKEN_SECRET, rawToken);
+  if (!parsed) return { ok: false, code: 'REFRESH_INVALID' };
+
+  // 2. Đọc phiên theo sid; refreshTokenHash bị omit toàn cục nên phải select rõ (mục 12.2)
   const now = new Date();
   const session = await prisma.authSession.findUnique({
-    where: { refreshTokenHash: oldHash },
-    select: { id: true, accountId: true, revokedAt: true, expiresAt: true },
+    where: { id: parsed.sid },
+    select: {
+      id: true, currentGen: true, refreshTokenHash: true, rememberMe: true, revokedAt: true, expiresAt: true,
+      account: { select: { id: true, username: true, email: true, role: true, status: true } },
+    },
   });
-  if (!session) {
-    // Không khớp token hiện hành: kiểm xem có phải token CŨ bị dùng lại (D-12)
-    const reused = await prisma.authSession.findFirst({
-      where: { prevTokenHash: oldHash, revokedAt: null },
-      select: { id: true },
-    });
-    if (reused) await revokeSession(prisma, reused.id, 'TOKEN_REUSE'); // + Redis + kick (D-30) + audit
-    return { ok: false };
-  }
-  if (session.revokedAt !== null || session.expiresAt <= now) return { ok: false };
+  if (!session || session.revokedAt !== null || session.expiresAt <= now) return { ok: false, code: 'REFRESH_INVALID' };
 
-  const newRaw = randomBytes(32).toString('base64url'); // 256-bit
-  const { count } = await prisma.authSession.updateMany({
-    where: { id: session.id, refreshTokenHash: oldHash, revokedAt: null },
-    data: { prevTokenHash: oldHash, refreshTokenHash: sha256Hex(newRaw), rotationCount: { increment: 1 }, lastUsedAt: now },
-  });
-  if (count !== 1) {                                       // request song song đã xoay trước: token vừa trình đã thành prevTokenHash
-    await revokeSession(prisma, session.id, 'TOKEN_REUSE'); // coi là dùng lại như nhánh trên (D-12, PROTOCOL.md mục 10.5)
-    return { ok: false };
+  // 3. MAC đúng nhưng thế hệ cũ (cách bao nhiêu vòng cũng vậy) = dùng lại → thu hồi cả họ token (D-12, D-43)
+  if (parsed.gen < session.currentGen) {
+    // revokeSession chỉ ghi khi revokedAt còn NULL: revokeReason, audit 'auth.refresh.reuse_detected', Redis auth:revoked:sid 905 s, kick SESSION_REVOKED (D-30)
+    await revokeSession(deps, session.id, 'TOKEN_REUSE');
+    return { ok: false, code: 'REFRESH_INVALID' };
   }
-  return { ok: true, sessionId: session.id, accountId: session.accountId, newRefreshToken: newRaw };
+  const oldHash = sha256Hex(rawToken);
+  if (parsed.gen > session.currentGen || oldHash !== session.refreshTokenHash) {
+    return { ok: false, code: 'REFRESH_INVALID' }; // không thu hồi; chỉ xảy ra khi lộ REFRESH_TOKEN_SECRET → log warn
+  }
+
+  // 4. Ban và bảo trì kiểm TRƯỚC khi xoay (cùng thứ tự với login): 403/503 không xoay, không Set-Cookie, token cũ vẫn dùng được (D-43).
+  //    "Khoá tài khoản" của D-43 hiểu là BANNED; khoá tạm auth:lock:acc (D-13) không chặn refresh (ASSUMPTIONS.md A-128 ý 4, chờ trả lời Q-17)
+  if (session.account.status === 'BANNED') return { ok: false, code: 'ACCOUNT_BANNED' };
+  if (config.MAINTENANCE_MODE && session.account.role !== 'ADMIN') return { ok: false, code: 'MAINTENANCE' };
+
+  // 5. Compare-and-swap: thắng thì currentGen + 1 và hash của token mới
+  const newRaw = issueRefreshToken(config.REFRESH_TOKEN_SECRET, session.id, parsed.gen + 1);
+  const { count } = await prisma.authSession.updateMany({
+    where: { id: session.id, currentGen: parsed.gen, refreshTokenHash: oldHash, revokedAt: null },
+    data: { currentGen: parsed.gen + 1, refreshTokenHash: sha256Hex(newRaw), lastUsedAt: now },
+  });
+  if (count !== 1) {                                       // thua compare-and-swap: request khác mang đúng token này đã xoay trước
+    await revokeSession(deps, session.id, 'TOKEN_REUSE'); // coi là dùng lại như bước 3, không có khoảng ân hạn (D-43, PROTOCOL.md mục 10.5)
+    return { ok: false, code: 'REFRESH_INVALID' };
+  }
+  // Controller: Set-Cookie dw_rt = newRefreshToken; rememberMe → Max-Age = Math.floor((expiresAt − now) / 1000), không ghi nhớ → cookie phiên (PROTOCOL.md mục 10.4)
+  return { ok: true, account: toAccountDto(session.account), sessionId: session.id, rememberMe: session.rememberMe, expiresAt: session.expiresAt, newRefreshToken: newRaw };
 };
 ```
 
 ### 4.2 Nhân vật (GĐ1)
 
-- Chỉ số gốc của từng tộc **không** nằm trong DB mà ở `packages/shared/src/race/races.ts` (D-15); DB lưu HP/KI hiện tại, điểm tiềm năng đã cộng (`hpPoints`, `kiPoints`, `atkPoints`, `defPoints`) và `level`/`exp`/`power`/`potential`. HP/KI tối đa tính bằng `packages/shared/src/character/stats.ts`.
+- Chỉ số gốc của từng tộc **không** nằm trong DB mà ở `packages/shared/src/race/races.ts` (D-15); DB lưu HP/KI hiện tại, điểm tiềm năng đã cộng (`hpPoints`, `kiPoints`, `atkPoints`, `defPoints`) và `level`/`exp`/`power`/`potential`. HP/KI tối đa tính bằng `packages/shared/src/character/stats.ts`. `level` luôn khớp `exp` theo bảng EXP dùng chung `packages/shared/src/config/progression.ts` (D-37): `level` là cấp n lớn nhất (tối đa 100) có `expThreshold(n) ≤ exp`. Nơi bảo đảm là server: mỗi lần `exp` đổi (công cụ dev ở GĐ1, EXP từ quái từ GĐ2), server tính lại `level` từ `progression.ts` trước khi ghi DB, có unit test của `progression.ts`. DB chỉ chặn khoảng `1 ≤ level ≤ 100` bằng CHECK (mục 8.3), không kiểm `level` khớp `exp`, vì bảng EXP còn chốt lại ở GĐ2 và đổi CHECK phải viết migration.
 - Tạo nhân vật: server tự cấp chỉ số, `mapId = 'dawn_village'`, toạ độ spawn `default`; mọi trường thừa client gửi kèm (chỉ số, vị trí, `gold`...) bị từ chối 400 `VALIDATION_FAILED` vì schema `.strict()` ([PROTOCOL.md](PROTOCOL.md) mục 10.1, TC-P1-CHAR-06).
 - Giới hạn `MAX_CHARACTERS_PER_ACCOUNT=3` nhân vật còn sống (D-15) được bảo đảm cả khi request song song bằng khoá dòng tài khoản:
 
@@ -1492,7 +1540,7 @@ const created = await this.prisma.$transaction(async (tx) => {
 }); // P2002 trên name_normalized → tên đã có người dùng → HTTP 409
 ```
 
-- `buildStarterCharacter` (`character-factory.ts`) nhận `Appearance` dạng wire (không có `v`, [PROTOCOL.md](PROTOCOL.md) mục 4) cho cả REST lẫn seed (mục 11.3) và ghi cột `appearance` là `{ v: 1, ...appearance }` (parse bằng zod schema JSON trong `@dw/shared`); mapper dựng `CharacterSummary`, `session:welcome`, `entity:spawn` bỏ `v` trước khi gửi.
+- `buildStarterCharacter` (`character-factory.ts`) nhận `Appearance` dạng wire (không có `v`, [PROTOCOL.md](PROTOCOL.md) mục 4) cho cả REST lẫn seed (mục 11.3) và ghi cột `appearance` là `{ v: 1, ...appearance }` (parse bằng zod schema JSON trong `@dw/shared`); mapper dựng `CharacterSummary`, `session:welcome`, `entity:spawn` bỏ `v` trước khi gửi và giữ nguyên `gender`. `gender` (`'MALE' | 'FEMALE'`, D-40) bắt buộc ở cả dạng wire lẫn JSON trong DB; JSON vẫn là `v: 1` vì D-40 có trước khi có dữ liệu thật, nên không cần migrate ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-124).
 - `version` tăng mỗi khi đổi cột do DB sở hữu (`gold`, `gems`, xoá mềm). Autosave không đụng các cột này (mục 11.4) nên không có "lost update" giữa autosave và giao dịch tiền.
 - `@@index([power(sort: Desc)])` phục vụ bảng xếp hạng sức mạnh (truy vấn luôn kèm `deleted_at IS NULL`).
 
@@ -1973,7 +2021,7 @@ RC = `ReadCommitted` (mặc định PostgreSQL). "Retry" = số lần chạy l�
 |---|---|---|---|---|---|
 | Đăng ký tài khoản | 1 | RC, 1 INSERT | unique `username_normalized`, `email` | 0 | `P2002` → 409 |
 | Đăng nhập thành công | 1 | RC, `$transaction([...])` dạng mảng | — | 0 | tạo `auth_sessions` + `last_login_at` + audit |
-| Refresh token | 1 | RC | compare-and-swap `WHERE id AND refresh_token_hash = old AND revoked_at IS NULL` | 0 | không khớp token hiện hành → kiểm `prevTokenHash`; thua compare-and-swap (`count = 0`) → thu hồi phiên `TOKEN_REUSE` (mục 4.1) |
+| Refresh token | 1 | RC | compare-and-swap `WHERE id AND current_gen = gen AND refresh_token_hash = old AND revoked_at IS NULL` | 0 | MAC sai → 401, không đọc DB; `gen < current_gen` → thu hồi phiên `TOKEN_REUSE`; `BANNED`/bảo trì → 403/503, không ghi gì; thua compare-and-swap (`count = 0`) → thu hồi phiên `TOKEN_REUSE` (mục 4.1, D-43) |
 | Đặt lại mật khẩu | 1 | RC, interactive | `UPDATE password_reset_tokens WHERE used_at IS NULL AND expires_at > now()` | 0 | đổi hash + thu hồi mọi phiên trong cùng tx (D-13) |
 | Tạo nhân vật | 1 | RC, interactive | `SELECT ... FROM accounts ... FOR UPDATE`, đếm nhân vật còn sống | 0 | `P2002` `name_normalized` → 409 |
 | Xoá nhân vật | 1 | RC, 1 UPDATE | `WHERE id AND account_id AND deleted_at IS NULL` | 0 | `name_normalized = NULL`, `version + 1` (D-15) |
@@ -2034,7 +2082,7 @@ ALTER TABLE accounts   ADD CONSTRAINT accounts_username_normalized_lower_check C
 ALTER TABLE accounts   ADD CONSTRAINT accounts_email_lower_check        CHECK (email = lower(email));
 ALTER TABLE characters ADD CONSTRAINT characters_gold_check             CHECK (gold >= 0);
 ALTER TABLE characters ADD CONSTRAINT characters_gems_check             CHECK (gems >= 0);
-ALTER TABLE characters ADD CONSTRAINT characters_level_check            CHECK (level >= 1);
+ALTER TABLE characters ADD CONSTRAINT characters_level_check            CHECK (level BETWEEN 1 AND 100); -- 100 = cấp tối đa (D-37); level khớp exp do server bảo đảm (mục 4.2)
 ALTER TABLE characters ADD CONSTRAINT characters_stats_check            CHECK (hp >= 0 AND ki >= 0 AND exp >= 0 AND power >= 0 AND potential >= 0
                                                                               AND hp_points >= 0 AND ki_points >= 0 AND atk_points >= 0 AND def_points >= 0);
 -- Còn sống ⇔ có name_normalized; đã xoá mềm ⇔ name_normalized NULL (D-15)
@@ -2079,7 +2127,8 @@ ALTER TABLE guilds      ADD CONSTRAINT guilds_fund_check            CHECK (fund 
 ### 8.6 Reset DB test
 
 - Vitest integration (`test:e2e`, D-04) dùng `globalSetup` `apps/server/test/global-setup.ts`: đặt `DATABASE_URL = DATABASE_URL_TEST`, **từ chối chạy nếu tên DB không kết thúc bằng `_test`**, chạy `prisma migrate deploy` (không phá dữ liệu) một lần mỗi lượt test; dữ liệu được dọn bằng `TRUNCATE` trước mỗi file (gạch đầu dòng dưới). Script tự động không dùng `prisma migrate reset`: từ Prisma 6.15 lệnh này bị CLI chặn khi chạy dưới AI agent nếu không có sự đồng ý của người dùng. DB test lệch migration (ví dụ migration đã sửa khi dev) thì người dùng tự reset bằng tay.
-- Trước mỗi file test: `TRUNCATE` mọi bảng trừ `_prisma_migrations` bằng `RESTART IDENTITY CASCADE` (trigger hàng không chạy với TRUNCATE), rồi gọi các hàm seed tối thiểu (`seedTerms`, `seedAnnouncements`) dùng chung với `seed.ts`; Redis test dùng DB index 1 (`redis://localhost:6379/1`, D-17) và `FLUSHDB`.
+- Trước mỗi file test: gọi hàm dùng chung `resetTestData()` (`apps/server/test/support/reset-test-data.ts`): kiểm lại tên DB kết thúc bằng `_test` và Redis là DB index 1 (sai thì ném lỗi, không xoá gì), `TRUNCATE` mọi bảng trừ `_prisma_migrations` bằng `RESTART IDENTITY CASCADE` (trigger hàng không chạy với TRUNCATE), rồi gọi các hàm seed tối thiểu (`seedTerms`, `seedAnnouncements`) dùng chung với `seed.ts`; Redis test dùng DB index 1 (`redis://localhost:6379/1`, D-17) và `FLUSHDB`.
+- Playwright (phần sau của `test:e2e`) khai báo `globalSetup: './e2e/global-setup.ts'` trong `playwright.config.ts`: dùng cùng `DATABASE_URL_TEST` và Redis `/1` với server do `webServer` bật ([ROADMAP.md](ROADMAP.md) P1-52), chạy `prisma migrate deploy` rồi gọi **cùng hàm** `resetTestData()` một lần mỗi lượt Playwright, nên lượt `pnpm test` thứ 2 và 3 không vướng tài khoản, tên nhân vật hay bộ đếm rate limit của lượt trước. Hàm chỉ đụng DB và Redis `/1`, chạy được dù server e2e đã bật hay chưa (lúc đó chưa có client nào kết nối). Không reset giữa các spec vì server dùng chung cả lượt (entity, presence trong RAM); mỗi spec tự tạo tài khoản và tên nhân vật riêng, không trùng spec khác.
 
 ---
 
@@ -2110,12 +2159,12 @@ ALTER TABLE guilds      ADD CONSTRAINT guilds_fund_check            CHECK (fund 
 
 | Key / kênh | Kiểu | TTL | GĐ | Dùng cho |
 |---|---|---|---|---|
-| `auth:fail:acc:{accountId}` | string (INCR) | 15 phút (`LOGIN_FAIL_WINDOW_MIN`) | 1 | Đếm sai mật khẩu; xoá khi đăng nhập đúng (D-13) |
+| `auth:fail:acc:{accountId}` | string (INCR) | 15 phút (`LOGIN_FAIL_WINDOW_MIN`), cửa sổ cố định: TTL chỉ đặt ở lần sai đầu (`SET {key} 0 EX {cửa sổ} NX` rồi `INCR` trong một `MULTI`), các lần sai sau không gia hạn | 1 | Đếm sai mật khẩu; xoá khi đăng nhập đúng (D-13) |
 | `auth:lock:acc:{accountId}` | string | 15 phút (`LOGIN_LOCK_MIN`) | 1 | Khoá tạm sau `LOGIN_MAX_FAILS=5` lần sai (D-13) |
-| `auth:fail:acc:nx:{sha256(loginKey)}` | string (INCR) | 15 phút (`LOGIN_FAIL_WINDOW_MIN`) | 1 | Đếm sai cho tên/email không tồn tại (khoá giả lập, [PROTOCOL.md](PROTOCOL.md) mục 10.2); `loginKey` = chuỗi đăng nhập đã trim + lowercase |
+| `auth:fail:acc:nx:{sha256(loginKey)}` | string (INCR) | 15 phút (`LOGIN_FAIL_WINDOW_MIN`), cố định từ lần sai đầu như dòng `auth:fail:acc:{accountId}` | 1 | Đếm sai cho tên/email không tồn tại (khoá giả lập, [PROTOCOL.md](PROTOCOL.md) mục 10.2); `loginKey` = chuỗi đăng nhập đã trim + lowercase |
 | `auth:lock:acc:nx:{sha256(loginKey)}` | string | 15 phút (`LOGIN_LOCK_MIN`) | 1 | Khoá giả lập sau `LOGIN_MAX_FAILS` lần sai; trả 429 `TOO_MANY_ATTEMPTS` kèm `Retry-After` như tài khoản thật |
 | `auth:revoked:sid:{sid}` | string `"1"` | `ACCESS_TOKEN_TTL_SEC` + 5 s (905 s), cố định: cận trên của thời hạn còn lại của access token (mục 4.1) | 1 | Guard từ chối access token của phiên đã thu hồi (D-30) |
-| `rl:{scope}:{key}` | sorted set (cửa sổ trượt) | = độ dài cửa sổ | 1 | Rate limit REST/socket, ví dụ `rl:auth_login_ip:203.0.113.5`, `rl:socket_acc:{accountId}` (tên scope đầy đủ theo [PROTOCOL.md](PROTOCOL.md) mục 9; D-28) |
+| `rl:{scope}:{key}` | sorted set (cửa sổ trượt) | = độ dài cửa sổ | 1 | Rate limit REST và kết nối socket (event socket đếm trong RAM, không dùng Redis, [PROTOCOL.md](PROTOCOL.md) mục 9), ví dụ `rl:auth_login_ip:203.0.113.5`, `rl:socket_acc:{accountId}` (tên scope đầy đủ theo [PROTOCOL.md](PROTOCOL.md) mục 9; D-28) |
 | `presence:acc:{accountId}` | hash `{instanceId, socketId, characterId, mapId, since}` | 60 s, làm mới mỗi 20 s | 1 | Một tài khoản một nhân vật online (D-10) |
 | `online:chars` | sorted set, score = lastSeen (ms) | không TTL; xoá member có score cũ hơn 60 s | 1 | Đếm/xem người online |
 | `idem:{requestId}` | string JSON `{ s, c, r? }` | 300 s | 3 | Idempotency (mục 6.5) |
@@ -2124,6 +2173,7 @@ ALTER TABLE guilds      ADD CONSTRAINT guilds_fund_check            CHECK (fund 
 | `chat:world`, `chat:pm:{characterId}` | pub/sub | — | 6 | Chat thế giới / riêng |
 | `content:reload` | pub/sub | — | 8 | Nạp lại template sau khi admin publish |
 | `admin:broadcast` | pub/sub | — | 8 | Thông báo của admin tới mọi instance |
+| `admin:kick` | pub/sub, payload `{ accountId, reason }` | — | 8 | Đá socket đang mở của tài khoản ở mọi instance khi Admin API ban hoặc thu hồi phiên: instance đang giữ socket gửi `kicked` rồi ngắt (mục 4.1, [PROTOCOL.md](PROTOCOL.md) mục 12, D-30) |
 
 Redis cấu hình `maxmemory-policy noeviction`: key khoá/thu hồi không bao giờ bị đẩy ra âm thầm; hết bộ nhớ thì lệnh ghi lỗi và được log.
 
@@ -2145,7 +2195,7 @@ Redis cấu hình `maxmemory-policy noeviction`: key khoá/thu hồi không bao 
 
 ### 11.1 `server_settings` — chỉ key `terms` (D-14, D-31)
 
-Bảo trì **không** nằm trong DB: là biến môi trường `MAINTENANCE_MODE=true` (đổi cần restart ở GĐ1, D-31), chặn đăng nhập REST và kết nối game của mọi tài khoản trừ role `ADMIN` (D-14).
+Bảo trì **không** nằm trong DB: là biến môi trường `MAINTENANCE_MODE=true` (đổi cần restart ở GĐ1, D-31), chặn đăng ký, đăng nhập REST, refresh và kết nối game của mọi tài khoản trừ role `ADMIN` (D-14); đăng ký luôn bị chặn vì tài khoản mới là `PLAYER`. Refresh bị chặn **trước** khi xoay token nên token cũ vẫn dùng được sau bảo trì (D-43, [PROTOCOL.md](PROTOCOL.md) mục 10.5).
 
 ```ts
 // apps/server/prisma/seed.ts — phần terms (package server là CommonJS: dùng __dirname, không dùng import.meta)
@@ -2191,7 +2241,7 @@ Truy vấn cho `GET /api/public/status`: thông báo `isActive = true` và chưa
 | Tài khoản | Lệnh | Mật khẩu | Quy tắc |
 |---|---|---|---|
 | `admin` (`admin@dragonworld.local`, role `ADMIN`) | `pnpm db:seed` (gọi trong `pnpm bootstrap`) | env `SEED_ADMIN_PASSWORD` | Thiếu env → bỏ qua, log cảnh báo; `NODE_ENV=production` → không tạo; chạy lại → cập nhật hash theo env |
-| `bot001` … `bot0NN` (`bot001@bots.dragonworld.local`, role `PLAYER`) | `pnpm seed:bots` | env `SEED_BOT_PASSWORD` | Số lượng `SEED_BOT_COUNT=20` (1–999); mỗi tài khoản đúng 1 nhân vật `Bot001`…; thiếu env hoặc production → thoát với lỗi |
+| `bot001` … `botNNN` (luôn 3 chữ số đệm 0, tối đa `bot999`; `bot001@bots.dragonworld.local`, role `PLAYER`) | `pnpm seed:bots` | env `SEED_BOT_PASSWORD` | Số lượng `SEED_BOT_COUNT=20` (1–999, đủ cho 200 bot của GĐ9); mỗi tài khoản đúng 1 nhân vật `Bot001`… (ghi thẳng tên, không qua `toCharacterName` nên bỏ qua kiểm tên cấm, D-42); thiếu env hoặc production → thoát với lỗi |
 
 ```ts
 // apps/server/prisma/seed-bots.ts — `pnpm seed:bots` (D-20)
@@ -2232,8 +2282,8 @@ async function main(): Promise<void> {
         const race = RACES[(i - 1) % RACES.length] ?? 'HUMAN';
         await tx.character.create({
           data: buildStarterCharacter({
-            accountId: account.id, name: `Bot${no}`, nameNormalized: `bot${no}`, race, // name_normalized NOT NULL khi còn sống (characters_name_normalized_alive_check)
-            appearance: { hairStyle: 0, hairColor: 0, outfitColor: 0 }, // Appearance dạng wire (PROTOCOL.md mục 4); factory tự thêm v: 1
+            accountId: account.id, name: `Bot${no}`, nameNormalized: `bot${no}`, race, // không qua toCharacterName: seed bỏ qua kiểm tên cấm (`bot` + chữ số là tên dành riêng, D-42); name_normalized NOT NULL khi còn sống (characters_name_normalized_alive_check)
+            appearance: { gender: i % 2 === 1 ? 'MALE' : 'FEMALE', hairStyle: 0, hairColor: 0, outfitColor: 0 }, // Appearance dạng wire (PROTOCOL.md mục 4); bot lẻ nam, bot chẵn nữ (D-40, A-124); factory tự thêm v: 1
           }),
         });
       }
@@ -2252,13 +2302,14 @@ void main()
 
 | Cột | Ai sở hữu | Cách ghi |
 |---|---|---|
-| `map_id`, `pos_x`, `pos_y`, `facing`, `hp`, `ki`, `level`, `exp`, `power`, `potential`, `*_points`, `play_time_sec`, `last_login_at` | RAM (`PlayerEntity`) khi online | Autosave và các sự kiện lưu bên dưới; ghi giá trị tuyệt đối |
-| `gold`, `gems` (và mọi vật phẩm) | DB | GĐ2: vàng từ quái cộng bằng `UPDATE characters SET gold = gold + $n` ngoài tick; từ GĐ3: chỉ trong transaction có điều kiện + sổ cái; autosave **không bao giờ** ghi |
+| `map_id`, `pos_x`, `pos_y`, `facing`, `hp`, `ki`, `level`, `exp`, `power`, `potential`, `*_points`, `play_time_sec` | RAM (`PlayerEntity`) khi online | Autosave và các sự kiện lưu bên dưới (`saveRuntimeState` ghi đủ các cột này); ghi giá trị tuyệt đối |
+| `last_login_at` | Server lúc nạp nhân vật | Ghi một lần khi handshake nạp nhân vật từ DB vào game (tạo entity mới; `resume` không ghi); autosave không ghi |
+| `gold`, `gems` (và mọi vật phẩm) | DB | GĐ1: `gold` luôn 0, chỉ đọc khi nạp nhân vật và gửi qua `player:stats` để hiển thị (D-34). GĐ2: vàng từ quái cộng bằng `UPDATE characters SET gold = gold + $n` ngoài tick; từ GĐ3: chỉ trong transaction có điều kiện + sổ cái; autosave **không bao giờ** ghi |
 | `name`, `name_normalized`, `deleted_at`, `version` | DB | API nhân vật |
 
 | Sự kiện | Khi nào ghi |
 |---|---|
-| Autosave nhân vật "bẩn" | Mỗi `AUTOSAVE_INTERVAL_MS=10000` (D-02). Rải đều: mỗi entity có `saveOffsetTick = hash(characterId) % 200` (200 = 10000 / `TICK_MS` 50); mỗi tick chỉ đẩy entity tới hạn vào hàng đợi ghi; worker ngoài tick ghi tối đa 4 câu song song, tick không bao giờ `await` DB |
+| Autosave nhân vật "bẩn" | Mỗi `AUTOSAVE_INTERVAL_MS=10000` (D-02). Rải đều: mỗi entity có `saveOffsetTick = fnv1a32(characterId) % SAVE_SLOTS`, với `SAVE_SLOTS = AUTOSAVE_INTERVAL_MS / TICK_MS` (= 10000 / 50 = 200 với giá trị mặc định; [ARCHITECTURE.md](ARCHITECTURE.md) mục 8.5, AR-25); mỗi tick chỉ đẩy entity tới hạn vào hàng đợi ghi; worker ngoài tick ghi tối đa 4 câu song song, tick không bao giờ `await` DB |
 | Qua portal | Ngay khi chuyển sang `LOADING`: lưu `mapId` + toạ độ spawn đích |
 | Ngắt chủ động (`client namespace disconnect`) | Lưu và gỡ entity ngay (D-26) |
 | Mất kết nối khác (`transport close`, `ping timeout`...) | Khi hết `RECONNECT_GRACE_MS=10000` (D-10) |
@@ -2274,6 +2325,7 @@ async saveRuntimeState(e: PlayerEntity): Promise<'saved' | 'gone'> {
       mapId: e.mapId, posX: round2(e.state.x), posY: round2(e.state.y),
       facing: e.state.facingLeft ? 'LEFT' : 'RIGHT',
       hp: e.hp, ki: e.ki, level: e.level, exp: e.exp, power: e.power, potential: e.potential,
+      hpPoints: e.hpPoints, kiPoints: e.kiPoints, atkPoints: e.atkPoints, defPoints: e.defPoints, // đổi khi tiêu tiềm năng (GĐ2), lưu cùng potential
       playTimeSec: e.playTimeSecTotal,
     },
   });
@@ -2283,21 +2335,64 @@ async saveRuntimeState(e: PlayerEntity): Promise<'saved' | 'gone'> {
 
 Khi nạp nhân vật vào game: nếu `mapId` không có trong map registry → đặt về spawn `default` của `dawn_village`; nếu toạ độ ngoài biên map hoặc hitbox chồng tile rắn → đặt về spawn `default` của map đó.
 
-### 11.5 Tên nhân vật & xoá mềm (D-15)
+### 11.5 Tên nhân vật, tên cấm & xoá mềm (D-15, D-42)
 
 ```ts
-// packages/shared/src/character/name-rules.ts
-export const CHARACTER_NAME_REGEX = /^[\p{L}\p{N}_]{3,16}$/u; // áp dụng SAU khi chuẩn hoá NFC
+// packages/shared/src/character/name-rules.ts — nơi DUY NHẤT chuẩn hoá và kiểm tên nhân vật; form tạo nhân vật (client) và POST /api/characters (server) cùng gọi
+import { isReservedName } from './reserved-names';
 
-export function toCharacterName(raw: string): { name: string; nameNormalized: string } | null {
-  const name = raw.normalize('NFC');
-  if (!CHARACTER_NAME_REGEX.test(name) || isReservedName(name)) return null; // tên cấm: admin, gm, system, moderator, hệ thống, quản trị...
-  return { name, nameNormalized: name.toLowerCase().normalize('NFC') };
+// Bộ chữ (D-15): chữ Latin, chữ có dấu tiếng Việt dạng NFC (Latin-1: À Á Â Ã È É Ê Ì Í Ò Ó Ô Õ Ù Ú Ý và chữ thường;
+// Ă ă Đ đ Ĩ ĩ Ũ ũ Ơ ơ Ư ư; khối U+1EA0–U+1EF9), chữ số ASCII và '_'. Cờ u: {3,16} đếm code point.
+// Không dùng \p{L}/\p{N}: chúng nhận mọi hệ chữ và số như '²', 'Ⅻ' (mở đường giả mạo tên dành riêng bằng chữ trông giống nhau).
+export const CHARACTER_NAME_REGEX =
+  /^[A-Za-z0-9_ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝàáâãèéêìíòóôõùúýĂăĐđĨĩŨũƠơƯưẠ-ỹ]{3,16}$/u;
+
+export type CharacterNameResult =
+  | { ok: true; value: { name: string; nameNormalized: string } }
+  | { ok: false; code: 'NAME_INVALID' | 'NAME_RESERVED' };
+
+export function toCharacterName(raw: string): CharacterNameResult {
+  const name = raw.normalize('NFC').trim(); // chuẩn hoá đúng một lần, chỉ ở đây
+  if (!CHARACTER_NAME_REGEX.test(name)) return { ok: false, code: 'NAME_INVALID' };
+  const nameNormalized = name.toLowerCase().normalize('NFC');
+  if (!CHARACTER_NAME_REGEX.test(nameNormalized)) return { ok: false, code: 'NAME_INVALID' }; // kiểm lại độ dài và bộ chữ SAU lowercase
+  if (isReservedName(nameNormalized)) return { ok: false, code: 'NAME_RESERVED' };
+  return { ok: true, value: { name, nameNormalized } };
 }
 ```
 
-- Regex đếm theo code point nên phải NFC trước: dạng NFD tách dấu thành ký tự kết hợp (`\p{M}`, không thuộc `\p{L}`) và bị từ chối; sau NFC hai dạng cho cùng `nameNormalized` → unique bắt trùng không phân biệt hoa thường.
-- Xoá mềm (`DELETE /api/characters/:id` với `{ confirmName }`): đọc nhân vật của chính tài khoản, so `confirmName.normalize('NFC').trim()` khớp chính xác (phân biệt hoa thường) với `name` hiện tại ([PROTOCOL.md](PROTOCOL.md) mục 10.5; không qua hàm `toCharacterName` vì tên đã đặt có thể nằm trong danh sách tên cấm mới), sai thì 400 `CONFIRM_NAME_MISMATCH`; đúng thì `updateMany({ where: { id, accountId, deletedAt: null }, data: { deletedAt: now, nameNormalized: null, version: { increment: 1 } } })` + audit `character.delete`. Tên được giải phóng **ngay** vì `name_normalized = NULL` (unique cho phép nhiều NULL); `name` giữ nguyên cho lịch sử. Nhân vật đang online bị gỡ khỏi game theo [ARCHITECTURE.md](ARCHITECTURE.md); autosave sau đó trả `'gone'`.
+```ts
+// packages/shared/src/character/reserved-names.ts — tên cấm 2 lớp (D-42); cả hai lớp → NAME_RESERVED
+// Gấp chuỗi đúng như cách so của LEGAL.md mục 2: NFD, bỏ dấu (kể cả đ → d), chữ thường, bỏ '-', '_', '.' và khoảng trắng.
+export function foldForReservedCheck(s: string): string {
+  return s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[-_.\s]/g, '');
+}
+
+// Lớp 1: tên dành riêng, so KHỚP NGUYÊN TÊN sau khi gấp.
+const RESERVED_EXACT: ReadonlySet<string> = new Set([
+  'admin', 'administrator', 'gm', 'gamemaster', 'mod', 'moderator', 'system',
+  'server', 'support', 'dragonworld', 'npc', 'null', 'undefined',
+]);
+const RESERVED_BOT = /^bot\d+$/; // 'bot' + ít nhất 1 chữ số (tên tài khoản bot seed, D-20)
+
+// Lớp 2: Danh sách A của LEGAL.md mục 2, CHỈ giữ dạng base64 UTF-8 (LEGAL.md mục 5), giải mã một lần khi nạp module.
+const LIST_A_BASE64: readonly string[] = [/* mỗi phần tử = base64 của một ô Danh sách A; đổi LEGAL.md thì cập nhật cùng commit */];
+const LIST_A: readonly string[] = LIST_A_BASE64.map((b64) =>
+  foldForReservedCheck(new TextDecoder().decode(Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)))));
+
+export function isReservedName(nameNormalized: string): boolean {
+  const folded = foldForReservedCheck(nameNormalized);
+  return RESERVED_EXACT.has(folded) || RESERVED_BOT.test(folded) || LIST_A.some((term) => folded.includes(term));
+}
+```
+
+- **Một chỗ chuẩn hoá:** chỉ `toCharacterName` chuẩn hoá (NFC rồi `trim`) và kiểm tên. Zod của `POST /api/characters` chỉ kiểm `name` là chuỗi ([PROTOCOL.md](PROTOCOL.md) mục 10.5), nên mọi tên sai luật trả 400 `NAME_INVALID` (không phải `VALIDATION_FAILED`) và tên cấm trả 400 `NAME_RESERVED` ([PROTOCOL.md](PROTOCOL.md) mục 10.2). Form tạo nhân vật gọi cùng hàm để báo lỗi trước khi gửi.
+- **Một cách đếm:** độ dài đếm theo **code point** sau NFC + trim (cờ `u` của regex), khớp `VarChar(16)` của PostgreSQL vốn đếm ký tự. Mọi ký tự của bộ chữ đều thuộc BMP nên số code unit UTF-16 bằng số code point. Phải NFC trước: dạng NFD tách dấu thành ký tự kết hợp (không thuộc bộ chữ) và bị từ chối; sau NFC hai dạng cho cùng `nameNormalized` → unique bắt trùng không phân biệt hoa thường.
+- **Bộ chữ (D-15):** chữ Latin `A–Z`, `a–z`, chữ có dấu tiếng Việt dạng NFC (`ă`, `â`, `đ`, `ê`, `ô`, `ơ`, `ư` và 5 dấu thanh, cả chữ hoa), chữ số `0–9` và `_`. Chữ của hệ chữ khác (Cyrillic, Hy Lạp, chữ toàn khổ...), chữ Latin có dấu không thuộc tiếng Việt (ví dụ `ä`, `ñ`) và số như `²`, `Ⅻ` → `NAME_INVALID`. Trong bộ chữ này `toLowerCase` không đổi độ dài; lần kiểm thứ hai trên `nameNormalized` vẫn giữ để giá trị ghi vào `VarChar(16)` luôn hợp lệ.
+- **Tên cấm (D-42):** `isReservedName` nhận `nameNormalized` rồi gấp theo cách so của [LEGAL.md](LEGAL.md) mục 2. Lớp 1 so khớp nguyên tên với danh sách tên dành riêng hoặc mẫu `bot` + chữ số; lớp 2 tìm chuỗi con của từng từ Danh sách A. Ví dụ `G_M`, `Mod`, `Àdmin`, `Ad_min`, `NULL`, `Bot001` → `NAME_RESERVED`; `Admin2`, `Botanist`, `Bot` hợp lệ vì lớp 1 chỉ so nguyên tên. Lọc từ thô tục để tới GĐ6 ([ROADMAP.md](ROADMAP.md) mục 3.6).
+- **Danh sách A trong code ([LEGAL.md](LEGAL.md) mục 5):** `reserved-names.ts` không giữ chữ rõ. `reserved-names.spec.ts` đọc các ô của bảng Danh sách A trong `docs/LEGAL.md` mục 2 lúc chạy test, gấp từng ô rồi so với danh sách đã giải mã: thiếu 0, thừa 0. Test lớp 2 dựng tên mẫu lúc chạy từ danh sách đã giải mã (thêm tiền tố, hậu tố, đổi hoa thường, chèn `_`; chỉ giữ mẫu 3–16 ký tự thuộc bộ chữ), nên file test cũng không chứa từ cấm dạng chữ rõ.
+- **Seed bỏ qua kiểm tên cấm (D-42):** `pnpm seed:bots` (mục 11.3) và mọi seed tạo nhân vật về sau (ví dụ nhân vật cho tài khoản admin) ghi thẳng `name`/`nameNormalized` qua `buildStarterCharacter`, không gọi `toCharacterName`. D-42 chỉ áp cho tên nhân vật; username theo luật riêng ở mục 4.1.
+- Xoá mềm (`DELETE /api/characters/:id` với `{ confirmName }`): đọc nhân vật của chính tài khoản, so `confirmName.normalize('NFC').trim()` khớp chính xác (phân biệt hoa thường) với `name` hiện tại ([PROTOCOL.md](PROTOCOL.md) mục 10.5; không qua hàm `toCharacterName` vì tên đã đặt có thể nằm trong danh sách tên cấm mới), sai thì 400 `CONFIRM_NAME_MISMATCH`; đúng thì làm theo thứ tự của [PROTOCOL.md](PROTOCOL.md) mục 10.5 và [ARCHITECTURE.md](ARCHITECTURE.md) mục 12: (1) nếu nhân vật đang online: gửi `kicked { reason: 'CHARACTER_DELETED' }`, lưu trạng thái RAM (`saveRuntimeState`, mục 11.4), gỡ entity khỏi game; (2) **sau đó** mới `updateMany({ where: { id, accountId, deletedAt: null }, data: { deletedAt: now, nameNormalized: null, version: { increment: 1 } } })` + audit `character.delete`. Tên được giải phóng **ngay** vì `name_normalized = NULL` (unique cho phép nhiều NULL); `name` giữ nguyên cho lịch sử. Nếu vẫn còn một lần lưu chạy sau khi đã xoá mềm, `saveRuntimeState` trả `'gone'` và không ghi lại.
 
 ---
 
@@ -2308,7 +2403,7 @@ export function toCharacterName(raw: string): { name: string; nameNormalized: st
 | Dữ liệu | Lưu thế nào | Tham số |
 |---|---|---|
 | Mật khẩu | argon2id qua `@node-rs/argon2`, chuỗi PHC bắt đầu `$argon2id$` | `memoryCost=19456` KiB, `timeCost=2`, `parallelism=1`; độ dài 8–128 ký tự kiểm **trước** khi băm |
-| Refresh token | Chỉ lưu SHA-256 hex (`char(64)`); token gốc 256-bit chỉ nằm trong cookie `dw_rt` httpOnly | Xoay vòng mỗi lần refresh, giữ `prevTokenHash` (D-12) |
+| Refresh token | Chỉ lưu SHA-256 hex (`char(64)`) của token hiện hành cùng `current_gen`; token gốc `v1.{sid}.{gen}.{nonce}.{mac}` (nonce 256-bit) chỉ nằm trong cookie `dw_rt` httpOnly | MAC HMAC-SHA256 bằng `REFRESH_TOKEN_SECRET`, so bằng `timingSafeEqual`; xoay vòng mỗi lần refresh, `gen` tăng 1 (D-12, D-43) |
 | Token đặt lại mật khẩu | Chỉ lưu SHA-256 hex; token gốc chỉ có trong email | 256-bit, 30 phút, dùng 1 lần (D-13) |
 | Access token JWT | Không lưu DB | HS256, 15 phút, `JWT_ACCESS_SECRET` chỉ ở server |
 
@@ -2316,7 +2411,7 @@ export function toCharacterName(raw: string): { name: string; nameNormalized: st
 
 ### 12.2 PII tối thiểu và không bao giờ trả hash
 
-- Chỉ thu: `username`, `email` (đăng nhập + đặt lại mật khẩu), `ip` và `userAgent` (cắt 256 ký tự) ở `auth_sessions`/`audit_logs` để chống lạm dụng — xoá theo bảng lưu giữ ở mục 9. Không thu tên thật, ngày sinh, số điện thoại, giới tính.
+- Chỉ thu: `username`, `email` (đăng nhập + đặt lại mật khẩu), `ip` và `userAgent` (cắt 256 ký tự) ở `auth_sessions`/`audit_logs` để chống lạm dụng — xoá theo bảng lưu giữ ở mục 9. Không thu tên thật, ngày sinh, số điện thoại, giới tính của người chơi (`appearance.gender` chỉ là ngoại hình của nhân vật trong game do người chơi tự chọn, D-40).
 - Snapshot/spawn chỉ chứa trường công khai, dùng `eid` runtime thay cho UUID trong DB (D-32); API không bao giờ trả `email`/`accountId` của người khác.
 - Prisma 6 `omit` toàn cục (GA từ Prisma 6.2) để hash không bao giờ lọt ra ngoài; chỉ `AuthService` bật lại khi cần:
 
@@ -2328,7 +2423,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     super({
       omit: {
         account: { passwordHash: true },
-        authSession: { refreshTokenHash: true, prevTokenHash: true },
+        authSession: { refreshTokenHash: true },
         passwordResetToken: { tokenHash: true },
       },
     });

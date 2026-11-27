@@ -11,9 +11,9 @@ Hướng dẫn bắt buộc cho Claude Code trong repo này. Chi tiết nằm �
 
 ## Trạng thái hiện tại
 
-- **Giai đoạn 0 (GĐ0): chỉ có tài liệu.** Chưa có mã nguồn, chưa có `package.json`, `pnpm-workspace.yaml`, `docker-compose.yml`.
-- Mọi lệnh và đường dẫn mã bên dưới là **dự kiến**, có từ GĐ1.
-- GĐ1 = nền móng + auth + nhân vật + world + di chuyển multiplayer; chỉ bắt đầu khi trưởng dự án duyệt tài liệu GĐ0. Phạm vi và tiêu chí nghiệm thu: [docs/ROADMAP.md](docs/ROADMAP.md).
+- **Giai đoạn 0 (GĐ0, tài liệu) đã hoàn tất** và sửa theo báo cáo QA GĐ0; trưởng dự án đã cho bắt đầu GĐ1. Mã nguồn được thêm dần qua các mốc M1 → M5 ([docs/ROADMAP.md](docs/ROADMAP.md) mục 5).
+- Lệnh và đường dẫn mã bên dưới ghi **dự kiến** cho tới khi mốc tương ứng commit; khi một lệnh đã có thật, cập nhật file này trong cùng commit.
+- GĐ1 = nền móng + auth + nhân vật + world + di chuyển multiplayer. Phạm vi và tiêu chí nghiệm thu: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Cấu trúc thư mục (dự kiến)
 
@@ -62,7 +62,7 @@ Test (D-04):
 | `pnpm test:e2e` | Vitest integration của server (DB `dragonworld_test`, Redis DB 1) + Playwright (lần đầu tự cài Chromium/Firefox/WebKit, tự bật server/client bằng `webServer`) | Có |
 | `pnpm test` | Chạy cả hai | Có |
 
-Khác: `pnpm build`, `pnpm typecheck`, `pnpm lint` (gồm `pnpm lint:copyright`, D-22), `pnpm format`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:reset` (phá dữ liệu: chỉ chạy khi người dùng yêu cầu), `pnpm db:backup` (từ GĐ3), `pnpm seed:bots` (tài khoản `bot001`…, mật khẩu từ `SEED_BOT_PASSWORD`, D-20), `pnpm bots --count 20 --map dawn_village` (lần chạy tải đặt `RL_LOGIN_PER_10MIN_PER_IP=1000` trong `.env`; hơn 20 bot thì tăng `SEED_BOT_COUNT` rồi chạy lại `pnpm seed:bots`).
+Khác: `pnpm build`, `pnpm typecheck`, `pnpm lint` (gồm `pnpm lint:copyright`, D-22), `pnpm format`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:reset` (phá dữ liệu: chỉ chạy khi người dùng yêu cầu), `pnpm db:backup` (từ GĐ3), `pnpm seed:bots` (tài khoản `bot001`…, mật khẩu từ `SEED_BOT_PASSWORD`, D-20), `pnpm bots --count 20 --map dawn_village --duration 300 --spread 600` (lệnh nghiệm thu NT1-38; lần chạy tải đặt `RL_LOGIN_PER_10MIN_PER_IP=1000` trong `.env`; hơn 20 bot thì tăng `SEED_BOT_COUNT` rồi chạy lại `pnpm seed:bots`).
 Bảo trì GĐ1: đặt `MAINTENANCE_MODE=true` rồi restart server (D-14, D-31); không có CLI bảo trì.
 
 ## Quy ước code
@@ -104,7 +104,7 @@ Bảo trì GĐ1: đặt `MAINTENANCE_MODE=true` rồi restart server (D-14, D-31
 - Chỉ làm việc bên trong repo này.
 - Commit theo Conventional Commits; **không push** khi chưa được yêu cầu.
 - Làm theo giai đoạn; **dừng ở cuối mỗi giai đoạn** để trưởng dự án duyệt, không tự bắt đầu giai đoạn sau.
-- Quyết định đã chốt nằm ở [docs/DECISIONS.md](docs/DECISIONS.md) (D-01..D-38). Chỉ trưởng dự án tạo D-xx mới.
+- Quyết định đã chốt nằm ở [docs/DECISIONS.md](docs/DECISIONS.md) (D-01..D-43). Chỉ trưởng dự án tạo D-xx mới.
 - Yêu cầu chưa rõ: đưa ra giả định hợp lý và ghi vào [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), không tự tạo hệ thống mâu thuẫn.
 - Hoàn thành nghĩa là có giao diện, logic, kết nối backend, lưu dữ liệu, xử lý lỗi, xử lý mất kết nối, test và chơi thử được.
 - Đổi hằng số, tên event hay bảng DB thì sửa tài liệu tương ứng trong cùng commit.
@@ -119,7 +119,7 @@ Bảo trì GĐ1: đặt `MAINTENANCE_MODE=true` rồi restart server (D-14, D-31
 | [docs/DATABASE.md](docs/DATABASE.md) | Prisma schema toàn game, chống nhân đôi vật phẩm |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | Giao thức Socket.IO và REST |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Lộ trình giai đoạn, tiêu chí nghiệm thu |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Quyết định đã chốt (D-01..D-38) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Quyết định đã chốt (D-01..D-43) |
 | [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) | Giả định và câu hỏi mở |
 | [docs/ASSETS.md](docs/ASSETS.md) | Nguồn gốc, giấy phép asset và hướng dẫn mỹ thuật |
 | [docs/LEGAL.md](docs/LEGAL.md) | Quy tắc bản quyền và danh sách từ cấm |

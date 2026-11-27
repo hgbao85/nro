@@ -7,7 +7,7 @@
 | `PROTOCOL_VERSION` | `1` |
 | Phạm vi | Toàn bộ giao thức Giai đoạn 1 (Socket.IO + REST) và danh mục event dự kiến GĐ2–GĐ8 |
 | Mã nguồn tương ứng | `packages/shared/src/protocol/` (`events.ts`, `payloads.ts`, `schemas.ts`, `codes.ts`, `chat-text.ts`), `packages/shared/src/constants/` (`game.ts`, `net.ts`); server `apps/server/src/modules/{session,movement,world,chat,auth,character,server-status,health}/`; client `apps/client/src/net/` |
-| Quyết định áp dụng | [DECISIONS.md](DECISIONS.md): D-01, D-02, D-03, D-05, D-06, D-08…D-20, D-22, D-25, D-26…D-32, D-35, D-36, D-37, D-38 |
+| Quyết định áp dụng | [DECISIONS.md](DECISIONS.md): D-01, D-02, D-03, D-05, D-06, D-08…D-20, D-22, D-25, D-26…D-32, D-35, D-36, D-37, D-38, D-39, D-40, D-42, D-43 |
 | Tài liệu liên quan | [ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE.md](DATABASE.md) · [MASTER_SPEC.md](MASTER_SPEC.md) · [ROADMAP.md](ROADMAP.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [ASSETS.md](ASSETS.md) · [LEGAL.md](LEGAL.md) |
 
 Tài liệu này là **hợp đồng** giữa `@dw/client` và `@dw/server`: tên event, tên trường, hằng số, mã lỗi và thứ tự xử lý ở đây phải khớp từng ký tự với code GĐ1. Khi mâu thuẫn với [DECISIONS.md](DECISIONS.md) thì DECISIONS.md đúng. Quy tắc bản quyền (tên gọi, nội dung, asset) xem [LEGAL.md](LEGAL.md) (D-22); nguồn gốc asset tải theo map chỉ ghi ở [ASSETS.md](ASSETS.md) (D-25).
@@ -154,7 +154,7 @@ Lỗi do middleware từ chối thì Socket.IO client **không tự kết nối 
 
 ### 2.4 `auth` là hàm (reconnect luôn có token mới)
 
-Socket.IO gọi hàm `auth` ở **mỗi** lần thử kết nối, kể cả tự kết nối lại, nên client luôn gửi access token còn hạn. Token hết hạn giữa phiên **không** làm đứt socket đang mở; chỉ lần kết nối sau mới cần token mới (D-10).
+Socket.IO gọi hàm `auth` ở **mỗi** lần thử kết nối, kể cả tự kết nối lại, nên client luôn gửi access token còn hạn. Token hết hạn giữa phiên **không** làm đứt socket đang mở; chỉ lần kết nối sau mới cần token mới (D-10). Nếu lần refresh trong `getAccessToken` trả 503 `MAINTENANCE` hoặc 403 `ACCOUNT_BANNED`, client dừng kết nối (`socket.disconnect()`) và xử lý như `connect_error` cùng mã (§2.3); cookie `dw_rt` vẫn giữ token cũ còn hiệu lực vì refresh bị từ chối không xoay token (D-43, §10.5). Chỉ 401 `REFRESH_INVALID` mới bị coi là mất phiên (xoá token trong RAM, màn Login); 403 `ACCOUNT_BANNED` về màn Login kèm thông báo theo §2.3; 503 `MAINTENANCE` về màn bảo trì, cookie giữ nguyên.
 
 ```ts
 // apps/client/src/net/game-socket.ts
@@ -284,7 +284,7 @@ export type HandshakeErrorCode = Extract<ErrorCode,
 | `RATE_LIMITED` | connect_error, ack, `error` | Có (với event) | vượt ngưỡng §9; kèm `retryAfterMs` |
 | `INTERNAL` | connect_error, ack, `error` | Không | lỗi không lường trước; chi tiết chỉ ở log server |
 | `INVALID_PAYLOAD` | ack, `error` | Có | payload trượt zod |
-| `PAYLOAD_TOO_LARGE` | chỉ log (transport bị đóng, §3.6) | Có | message > 1024 byte |
+| `PAYLOAD_TOO_LARGE` | chỉ log (transport bị đóng, §3.6) | Không (transport đóng; vòng lặp chặn bằng D-28) | message > 1024 byte |
 | `UNKNOWN_EVENT` | `error` | Có | tên event ngoài 4 event C→S của GĐ1 |
 | `NOT_IN_GAME` | ack, `error` | Có | event game khác `move:input`, `map:ready`, `time:ping` (ví dụ `chat:send`) gửi khi chưa ở trong map (`readyReceived = false`: chưa nhận `map:ready` cho `map:enter` gần nhất, gồm trước `map:ready` đầu tiên của kết nối và lúc đang `LOADING`; §3.4, D-29). `move:input` lúc đó bị bỏ lặng lẽ, không có mã này |
 | `SEQ_INVALID` | `error` | Có | seq cũ hoặc trùng |
@@ -313,7 +313,7 @@ Luật viết schema: object luôn `.strict()` (thừa khoá như `x`, `hp`, `__
 ### 3.5 Đếm vi phạm và ngưỡng kick (D-08)
 
 - Mỗi socket có `ViolationTracker` (vòng đệm thời điểm). Đủ `VIOLATION_KICK_COUNT` = 10 vi phạm trong `VIOLATION_WINDOW_MS` = 10 000 ms → `kicked { reason: 'PROTOCOL_VIOLATION' }`, ghi `audit_logs` (action `session.kick`, metadata `{ reason, counts }`), `socket.disconnect(true)`, lưu và gỡ entity ngay (không grace).
-- Chống phạt oan khi mạng dồn gói: vi phạm `RATE_LIMITED` và `INPUT_OVER_BUDGET` của **cùng một event** chỉ tính tối đa 1 lần mỗi 1000 ms (gói vẫn bị bỏ như thường, chỉ bộ đếm vi phạm được gộp). Các mã khác tính từng lần.
+- Chống phạt oan khi mạng dồn gói: vi phạm `RATE_LIMITED` và `INPUT_OVER_BUDGET` của **cùng một event** chỉ tính tối đa 1 lần mỗi 1000 ms (gói vẫn bị bỏ như thường, chỉ bộ đếm vi phạm được gộp). Trần này **riêng cho từng mã** (D-35 tách hai lớp; `INPUT_OVER_BUDGET` có mốc `lastBudgetViolationAt` riêng, §7.2): trong cùng 1000 ms một event có thể bị tính 1 vi phạm `RATE_LIMITED` và 1 vi phạm `INPUT_OVER_BUDGET`. Ví dụ flood 1000 `move:input`/giây ngay sau ack `map:ready` với ngưỡng mặc định: `RATE_LIMITED` tính ở giây ≈ 0, 1, 2, 3, 4, 5; `INPUT_OVER_BUDGET` bắt đầu khoảng giây 2–3 (ngân sách cạn sau vài tick, rồi chuỗi vượt ngân sách phải kéo dài quá `INPUT_OVER_BUDGET_GRACE_MS`) và tính mỗi giây sau đó; vi phạm thứ 10 và `kicked PROTOCOL_VIOLATION` tới vào **khoảng giây 5–6** (NT1-28). Bị kick khoảng giây 9 nghĩa là đang cài nhầm thành trần chung. Các mã khác tính từng lần.
 - Mỗi vi phạm ghi log pino mức `warn`: `{ msg: 'protocol_violation', code, socketId, accountId, characterId, event }` (D-08).
 - Event `error` gửi về client tối đa 1 lần mỗi mã mỗi 1000 ms (`ERROR_EMIT_MIN_INTERVAL_MS`) để flood không bị khuếch đại thành flood ngược.
 - Bộ đếm thuộc socket: kết nối mới bắt đầu lại từ 0; kẻ cố tình kết nối lại liên tục bị chặn bởi giới hạn kết nối (D-28).
@@ -321,7 +321,7 @@ Luật viết schema: object luôn `.strict()` (thừa khoá như `x`, `hp`, `__
 ### 3.6 Giới hạn kích thước payload
 
 - `maxHttpBufferSize = SOCKET_MAX_PAYLOAD_BYTES = 1024` byte (D-08) áp dụng cho từng message engine.io (với polling: từng thân HTTP POST, có thể gộp nhiều packet).
-- engine.io **không thể bỏ riêng** một message quá cỡ: WebSocket bị đóng với mã 1009 (polling trả HTTP 413). Server nhận `disconnect` lý do `transport error`/`transport close`, ghi log vi phạm `PAYLOAD_TOO_LARGE` khi nhận diện được, entity sang `LINKDEAD` như mất mạng thường; vòng lặp kết nối lại rồi gửi quá cỡ bị chặn bởi giới hạn kết nối D-28 (TC-P1-AC-04).
+- engine.io **không thể bỏ riêng** một message quá cỡ: WebSocket bị đóng với mã 1009 (polling trả HTTP 413). Server nhận `disconnect` lý do `transport error`/`transport close`, ghi log `PAYLOAD_TOO_LARGE` khi nhận diện được (không tính vi phạm: transport đã đóng và bộ đếm thuộc socket, §3.3, §3.5), entity sang `LINKDEAD` như mất mạng thường; vòng lặp kết nối lại rồi gửi quá cỡ bị chặn bởi giới hạn kết nối D-28 (TC-P1-AC-04).
 
 | Event C→S | Kích thước hợp lệ lớn nhất (cả khung `42/game,[…]`) | Ghi chú |
 |---|---|---|
@@ -411,7 +411,8 @@ export const AOI_CELL_SIZE = 512;
 // packages/shared/src/protocol/payloads.ts — kiểu dùng chung
 export type Race = 'HUMAN' | 'SPIRIT' | 'BLOOD';
 export type AccountRole = 'PLAYER' | 'MODERATOR' | 'GM' | 'ADMIN';
-export interface Appearance { hairStyle: number; hairColor: number; outfitColor: number } // 0..3, 0..3, 0..2
+export type Gender = 'MALE' | 'FEMALE';          // nhãn UI "Nam"/"Nữ"; chỉ là ngoại hình, không ảnh hưởng chỉ số (D-40)
+export interface Appearance { gender: Gender; hairStyle: number; hairColor: number; outfitColor: number } // gender bắt buộc; 0..3, 0..3, 0..2
 export type Facing = 'left' | 'right';
 ```
 
@@ -559,13 +560,13 @@ export interface SessionWelcomePayload {
 }
 // { "protocolVersion": 1, "serverTime": 1795770000123, "tick": 48211.46, "tickRate": 20, "snapshotEveryNTicks": 1,
 //   "resumed": false, "you": { "eid": 17, "characterId": "5b0c…", "name": "Lâm_Phong", "race": "HUMAN", "level": 1,
-//   "appearance": { "hairStyle": 1, "hairColor": 2, "outfitColor": 0 } },
+//   "appearance": { "gender": "MALE", "hairStyle": 1, "hairColor": 2, "outfitColor": 0 } },
 //   "limits": { "chatMaxLen": 200, "chatRateCount": 5, "chatRateWindowMs": 10000, "inputMaxPerSec": 30 } }
 ```
 
 ### 5.8 `map:enter` (S→C)
 
-- **Khi nào:** sau `session:welcome` (`login` hoặc `resume`), khi server phát hiện chạm portal (`portal`), khi rơi khỏi đáy map hoặc hồi sinh (`respawn`, cùng map thì `mapId` giữ nguyên).
+- **Khi nào:** sau `session:welcome` (`login` hoặc `resume`), khi server phát hiện chạm portal (`portal`), khi rơi khỏi đáy map hoặc hồi sinh (`respawn`, cùng map thì `mapId` giữ nguyên; rơi khỏi đáy map thì vẫn ở khu đang ở, D-38).
 - **Client xử lý:** ngừng gửi `move:input` và `chat:send` cho tới khi `map:ready` được ack `{ ok: true }` (D-29), fade-out 300 ms (bỏ qua khi `resume` và scene còn đúng map), xoá entity khác và buffer pending, đặt nhân vật tại `spawn` (`vx = vy = 0`), tải phần asset còn thiếu theo `map-asset-manifest.ts`, so `mapVersion` với thuộc tính `version` của file `.tmj` đã bundle → lệch thì tải lại trang (client cũ), dựng scene, gửi `map:ready`; fade-in sau `world:snapshot` đầu tiên. Sau khi nhận `map:enter`, client nhận và lưu vào registry mọi `entity:spawn`, `entity:despawn`, `player:stats` và `world:snapshot` tới sau đó (kể cả khi scene chưa dựng xong hoặc ack `map:ready` chưa về) rồi áp dụng khi scene sẵn sàng; không chờ promise ack, vì với polling, ack và các event sau có thể tới trong cùng một payload và được dispatch trước khi `await emitWithAck('map:ready')` chạy tiếp. Riêng `move:input` và `chat:send` chỉ gửi lại sau khi ack `{ ok: true }` về (D-29).
 
 ```ts
@@ -593,7 +594,7 @@ export interface EntitySpawn {
 }
 export interface EntitySpawnPayload { tick: number; entities: EntitySpawn[] }
 // { "tick": 48212, "entities": [ { "eid": 7, "kind": "player", "name": "Mây_Bạc", "race": "SPIRIT", "level": 3,
-//   "appearance": { "hairStyle": 2, "hairColor": 1, "outfitColor": 2 }, "x": 1610, "y": 576, "anim": 0, "flags": 3 } ] }
+//   "appearance": { "gender": "FEMALE", "hairStyle": 2, "hairColor": 1, "outfitColor": 2 }, "x": 1610, "y": 576, "anim": 0, "flags": 3 } ] }
 ```
 
 ### 5.10 `entity:despawn` (S→C)
@@ -672,7 +673,7 @@ export interface KickedPayload { reason: KickReason; message: string }
 | `PROTOCOL_VIOLATION` | 10 vi phạm / 10 s (D-08) | lưu + gỡ ngay | thông báo, về CharacterSelect |
 | `SERVER_SHUTDOWN` | SIGINT/SIGTERM | đã flush lưu (D-02) | `reconnect-overlay`, tự `socket.connect()` với backoff `RECONNECT_DELAY_MS` → `RECONNECT_DELAY_MAX_MS` (§1.4) |
 | `IDLE_TIMEOUT` | 30 phút (`IDLE_TIMEOUT_MS`) không có `move:input` nào với `buttons ≠ 0` và không chat | lưu + gỡ | thông báo, nút "Vào lại" |
-| `SESSION_REVOKED` | đăng xuất / đặt lại mật khẩu thu hồi phiên (D-30) | lưu + gỡ | xoá token RAM, màn Login |
+| `SESSION_REVOKED` | đăng xuất / đặt lại mật khẩu / phát hiện dùng lại refresh token (`TOKEN_REUSE`, D-43) thu hồi phiên (D-30) | lưu + gỡ | xoá token RAM, màn Login |
 | `CHARACTER_DELETED` | nhân vật đang online bị xoá ở tab khác | lưu + gỡ trước khi xoá mềm | về CharacterSelect |
 
 ### 5.16 `error` và `time:pong` (S→C)
@@ -787,7 +788,7 @@ Kích thước một snapshot (KB = 1024 byte):
 | 50 người (đầy instance), 30% di chuyển | 15 + 1.75 keyframe | ≈ 418 | ≈ 8.2 KB/s |
 | 50 người, tất cả di chuyển liên tục (xấu nhất) | 50 | ≈ 1 083 | ≈ 21.2 KB/s |
 
-Phép tính 50 entity xấu nhất: `(83 + 50 × 20) × 20 = 21 660 B/s ≈ 21.2 KB/s`. Cộng thêm: `entity:spawn` khi vào map ≈ 170 B/entity (50 entity ≈ 8.3 KB, một lần), `time:pong` ≈ 95 B mỗi 2 s, chat xấu nhất 50 người × 5 tin/10 s × ≈ 600 B ≈ 14.6 KB/s (thực tế thấp hơn nhiều). Chiều lên: `move:input` 33 B + 6 B header WebSocket có mask = 39 B × 20 = 780 B/s, `time:ping` ≈ 26 B/s → ≈ 0.8 KB/s, dưới ngân sách 3 KB/s lên do đội dev đặt ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-34). Nếu đo thực tế ở GĐ9 vượt ngân sách: gửi bitmask trường thay đổi thay vì cả tuple, hoặc tăng `SNAPSHOT_EVERY_N_TICKS` kèm tăng độ trễ nội suy (phải duyệt lại D-01). Byte đã gửi được đếm qua `socket.conn.on('packetCreate')` cho metrics dev (D-19).
+Phép tính 50 entity xấu nhất: `(83 + 50 × 20) × 20 = 21 660 B/s ≈ 21.2 KB/s`. Cộng thêm: `entity:spawn` khi vào map ≈ 190 B/entity (gồm `appearance.gender`, D-40; 50 entity ≈ 9.3 KB, một lần), `time:pong` ≈ 95 B mỗi 2 s, chat xấu nhất 50 người × 5 tin/10 s × ≈ 600 B ≈ 14.6 KB/s (thực tế thấp hơn nhiều). Chiều lên: `move:input` 33 B + 6 B header WebSocket có mask = 39 B × 20 = 780 B/s, `time:ping` ≈ 26 B/s → ≈ 0.8 KB/s, dưới ngân sách 3 KB/s lên do đội dev đặt ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-34). Nếu đo thực tế ở GĐ9 vượt ngân sách: gửi bitmask trường thay đổi thay vì cả tuple, hoặc tăng `SNAPSHOT_EVERY_N_TICKS` kèm tăng độ trễ nội suy (phải duyệt lại D-01). Byte đã gửi được đếm qua `socket.conn.on('packetCreate')` cho metrics dev (D-19).
 
 ---
 
@@ -898,7 +899,7 @@ function onSkip(p: PlayerEntity, skippedTicks: number): void {   // scheduler b�
   - Nghẽn lâu hơn 1 s: hàng đợi chỉ giữ 20 input mới nhất, phần cũ hơn bị bỏ khi tới (không vi phạm).
 - **Tab ẩn:** client ngừng gửi input; sau 10 tick server chạy bước trung tính (nhân vật rơi xuống nếu đang trên không rồi đứng yên). Quay lại tab, client gửi đều 1 input/tick và mọi input được step bình thường.
 - **Server bỏ tick** ([ARCHITECTURE.md](ARCHITECTURE.md) mục 8.3, AR-24): `tick` vẫn cộng k và `onSkip` cộng k ngân sách (trần 25) cho mọi entity `ACTIVE` có `readyReceived = true`, nên input dồn trong lúc server treo được step bù tối đa 3 bước/tick; tổng số bước vẫn ≤ số tick đồng hồ + 5.
-- **Ngoại lệ (D-35, D-36):** entity `LINKDEAD` (mất socket trong grace D-10, hoặc vừa gắn socket mới khi resume/đăng nhập đè) và entity `ACTIVE` có `readyReceived = false` (server đã tự kích hoạt sau `MAP_READY_TIMEOUT_MS`) chạy `stepUnbudgeted` mỗi tick: input trung tính, không tính ngân sách, không đọc hàng đợi. Entity `LOADING` không được mô phỏng (vòng tick chỉ duyệt `ACTIVE`/`LINKDEAD`, [ARCHITECTURE.md](ARCHITECTURE.md) mục 8.2): đứng yên tại `spawn` đã gửi trong `map:enter`, `vx = vy = 0`, khớp §5.8; vì vậy vế "chưa nhận `map:ready`" của D-35 chỉ áp dụng cho entity đã `ACTIVE` do hết `MAP_READY_TIMEOUT_MS` (D-36). Entity `LINKDEAD` không xét portal; rơi khỏi đáy map thì được đặt lại ngay về spawn `default` của khu hiện tại (`vx = vy = 0`), vẫn `LINKDEAD`, không qua `LOADING`, không gửi `map:enter`; vị trí mới tới client qua `map:enter { reason: 'resume' }` khi nối lại hoặc `world:snapshot` đầu tiên sau khi kích hoạt ([ARCHITECTURE.md](ARCHITECTURE.md) mục 8.2).
+- **Ngoại lệ (D-35, D-36):** entity `LINKDEAD` (mất socket trong grace D-10, hoặc vừa gắn socket mới khi resume/đăng nhập đè) và entity `ACTIVE` có `readyReceived = false` (server đã tự kích hoạt sau `MAP_READY_TIMEOUT_MS`) chạy `stepUnbudgeted` mỗi tick: input trung tính, không tính ngân sách, không đọc hàng đợi. Entity `LOADING` không được mô phỏng (vòng tick chỉ duyệt `ACTIVE`/`LINKDEAD`, [ARCHITECTURE.md](ARCHITECTURE.md) mục 8.2): đứng yên tại `spawn` đã gửi trong `map:enter`, `vx = vy = 0`, khớp §5.8; vì vậy vế "chưa nhận `map:ready`" của D-35 chỉ áp dụng cho entity đã `ACTIVE` do hết `MAP_READY_TIMEOUT_MS` (D-36). Theo D-39, entity `LINKDEAD` không xét portal; rơi khỏi đáy map thì được đặt lại ngay về spawn `default` của khu hiện tại (`vx = vy = 0`), vẫn `LINKDEAD`, không qua `LOADING`, không gửi `map:enter`; vị trí mới tới client qua `map:enter { reason: 'resume' }` khi nối lại hoặc `world:snapshot` đầu tiên sau khi kích hoạt ([ARCHITECTURE.md](ARCHITECTURE.md) mục 8.2).
 - **Đồng hồ client chạy nhanh hơn server vài phần triệu:** thỉnh thoảng một input vượt ngân sách bị bỏ (client sửa 1 bước, ≈ 11 px); khoảng cách giữa hai lần bỏ lớn hơn 1000 ms nên không thành chuỗi và không tính vi phạm. Metric `inputQueueDepthP95` > 1 trên localhost với mạng ổn định là lỗi.
 - **Đặt lại trạng thái:** mỗi lần gắn socket (§7.1): `tokens = INPUT_BUCKET_CAPACITY`, `tokensAt = now`, `queue = []`, `lastAcceptedSeq = lastProcessedSeq = 0`, `budget = INPUT_BUDGET_START`, `stallTicks = 0`, `overBudgetSince = null`, `lastOverBudgetAt = lastBudgetViolationAt = 0`. Khi entity vào `LOADING` (portal, respawn): `queue = []`, `budget = INPUT_BUDGET_START`, `stallTicks = 0`, `overBudgetSince = null`, `readyReceived = false`, `mapEnterSentAt = now`; bucket giữ nguyên (thuộc socket, không thuộc map). Ngân sách chỉ bắt đầu cộng từ tick sau `map:ready`. Input đang bay lúc `LOADING` bị cổng §3.4 bỏ lặng lẽ (D-29) và không cập nhật `lastAcceptedSeq`. Client đã xoá buffer pending khi nhận `map:enter` và vẫn tăng `nextSeq` tiếp (không đặt lại), nên input đầu tiên sau ack `map:ready` luôn có seq > `lastAcceptedSeq`.
 
@@ -1184,7 +1185,7 @@ sequenceDiagram
     participant DB as PostgreSQL
     participant R as Redis
     participant GW as Game Gateway
-    T2->>API: POST /api/auth/logout hoặc /api/auth/reset-password
+    T2->>API: POST /api/auth/logout, /api/auth/reset-password, hoặc /api/auth/refresh bằng token thế hệ cũ (TOKEN_REUSE, D-43)
     API->>DB: Đánh dấu auth_sessions bị thu hồi
     API->>R: SET auth:revoked:sid cho từng sid, TTL cố định 905 s bằng ACCESS_TOKEN_TTL_SEC cộng 5 s
     API->>GW: Sự kiện nội bộ SessionRevoked kèm danh sách sid
@@ -1297,13 +1298,13 @@ export interface ApiError { error: { code: ApiErrorCode; message: string; detail
 | 400 | `VALIDATION_FAILED` | body/params trượt zod (kèm `details.fields`); mật khẩu > 128 ký tự bị chặn **trước** khi hash |
 | 400 | `INVALID_JSON` | body không phải JSON hợp lệ |
 | 400 | `TERMS_NOT_ACCEPTED` | `acceptTerms` thiếu hoặc khác `true`: mọi lỗi zod có ở trường `acceptTerms` trả mã này thay cho `VALIDATION_FAILED` (kèm `details.fields` như `VALIDATION_FAILED`) |
-| 400 | `NAME_INVALID`, `NAME_RESERVED` | tên nhân vật sai luật hoặc nằm trong danh sách tên cấm (D-15) |
+| 400 | `NAME_INVALID`, `NAME_RESERVED` | `NAME_INVALID`: tên nhân vật sai luật D-15 (3–16 code point sau NFC + trim, ngoài bộ chữ, hoặc sai sau lowercase); `NAME_RESERVED`: tên cấm D-42 (khớp nguyên tên dành riêng sau khi gấp, hoặc chứa từ Danh sách A của [LEGAL.md](LEGAL.md)). Cả hai do `toCharacterName` trả ([DATABASE.md](DATABASE.md) mục 11.5) |
 | 400 | `CONFIRM_NAME_MISMATCH` | `confirmName` không khớp tên nhân vật |
 | 400 | `RESET_TOKEN_INVALID` | token đặt lại mật khẩu sai, hết hạn hoặc đã dùng |
 | 401 | `AUTH_INVALID` | thiếu/sai Bearer, `sid` đã thu hồi |
 | 401 | `AUTH_EXPIRED` | access token hết hạn → client refresh rồi gọi lại đúng 1 lần |
 | 401 | `INVALID_CREDENTIALS` | "Sai tài khoản hoặc mật khẩu" (giống nhau cho tài khoản không tồn tại) |
-| 401 | `REFRESH_INVALID` | cookie thiếu, sai, hết hạn, bị thu hồi hoặc bị dùng lại (kèm xoá cookie) |
+| 401 | `REFRESH_INVALID` | cookie thiếu, sai định dạng hoặc MAC sai (không thu hồi gì); phiên hết hạn hoặc đã thu hồi; token thế hệ cũ bị dùng lại (thu hồi cả phiên, D-43). Luôn kèm xoá cookie |
 | 403 | `ACCOUNT_BANNED` | tài khoản `BANNED` (chỉ trả khi mật khẩu đúng hoặc phiên hợp lệ) |
 | 403 | `ORIGIN_FORBIDDEN` | `Origin` không hợp lệ ở endpoint dùng cookie (§11.5) |
 | 403 | `FORBIDDEN` | đúng phiên nhưng thiếu quyền |
@@ -1317,7 +1318,7 @@ export interface ApiError { error: { code: ApiErrorCode; message: string; detail
 | 429 | `RATE_LIMITED` | vượt rate limit IP/tài khoản/email; header `Retry-After` (giây) |
 | 429 | `TOO_MANY_ATTEMPTS` | tài khoản đang bị khoá đăng nhập (D-13); thông báo chung "Thử lại sau ít phút" + `Retry-After` |
 | 500 | `INTERNAL` | lỗi không lường trước |
-| 503 | `MAINTENANCE` | `MAINTENANCE_MODE=true` và không phải `ADMIN` (D-14) |
+| 503 | `MAINTENANCE` | `MAINTENANCE_MODE=true` và không phải `ADMIN` (D-14): `register` (luôn bị chặn vì tài khoản mới là `PLAYER`), `login`, `refresh` (không xoay token, không `Set-Cookie`, D-43) |
 | 503 | `SERVICE_UNAVAILABLE` | Redis hoặc PostgreSQL không sẵn sàng ở route cần chúng (fail-closed, [ARCHITECTURE.md](ARCHITECTURE.md) mục 11.3, AR-12); client hiện "Máy chủ đang bận, thử lại sau" và không tự đăng xuất |
 
 Để khoá tài khoản không thành kênh dò tài khoản, đăng nhập sai với tên/email **không tồn tại** cũng được đếm vào bộ đếm giả lập `auth:fail:acc:nx:{sha256(loginKey)}` (`loginKey` = chuỗi đăng nhập đã trim + lowercase); đủ `LOGIN_MAX_FAILS` lần thì đặt `auth:lock:acc:nx:{sha256(loginKey)}` trong `LOGIN_LOCK_MIN` phút và trả 429 `TOO_MANY_ATTEMPTS` kèm `Retry-After` y như tài khoản thật ([DATABASE.md](DATABASE.md) mục 10.1).
@@ -1335,12 +1336,24 @@ export interface AnnouncementDto { id: string; kind: 'MAINTENANCE' | 'EVENT'; ti
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Giá trị | 256 bit ngẫu nhiên, base64url (43 ký tự); DB chỉ lưu SHA-256 |
+| Giá trị | `v1.{sid}.{gen}.{nonce}.{mac}` (D-43, định dạng ở bảng dưới), 129–138 ký tự ASCII; DB chỉ lưu SHA-256 hex của cả chuỗi (`refreshTokenHash`) và `currentGen` |
 | Cờ | `HttpOnly`; `SameSite=Strict`; `Secure` khi `COOKIE_SECURE=true` (bắt buộc ở production); `Path=/api/auth` |
-| "Ghi nhớ đăng nhập" | `Max-Age` = `REFRESH_TTL_REMEMBER_DAYS` × 86 400 (30 ngày) |
+| "Ghi nhớ đăng nhập" | `Max-Age` = thời gian còn lại của phiên, `floor((expiresAt − now) / 1000)` giây: lúc đăng nhập bằng `REFRESH_TTL_REMEMBER_DAYS` × 86 400 (30 ngày), các lần xoay sau nhỏ dần vì `expiresAt` là hạn tuyệt đối, không gia hạn ([DATABASE.md](DATABASE.md) mục 4.1) |
 | Không ghi nhớ | cookie phiên (không `Max-Age`/`Expires`); server tự hết hạn sau `REFRESH_TTL_SESSION_HOURS` = 12 giờ |
-| Xoay vòng | mỗi lần refresh cấp cookie mới cùng kiểu bền/phiên với phiên gốc; hash cũ giữ ở `prevTokenHash` |
+| Xoay vòng | mỗi lần refresh **thành công** cấp cookie mới cùng kiểu bền/phiên với phiên gốc, `gen` tăng 1; DB chỉ giữ `currentGen` và hash của token hiện hành (D-43). Refresh trả 403/503 không có `Set-Cookie`, token cũ vẫn dùng được |
 | Xoá | `dw_rt=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Strict` |
+
+Định dạng `dw_rt` (D-43): 5 phần nối bằng dấu chấm, `v1.{sid}.{gen}.{nonce}.{mac}`.
+
+| Phần | Quy định |
+|---|---|
+| `v1` | Tiền tố phiên bản định dạng. Đổi định dạng thì tăng số; tiền tố lạ bị từ chối như MAC sai |
+| `sid` | `auth_sessions.id` (cũng là claim `sid` của JWT), UUID chữ thường 36 ký tự có gạch nối |
+| `gen` | Thế hệ: số nguyên thập phân 0..2147483647, không có số 0 thừa ở đầu. Token cấp lúc đăng ký/đăng nhập có `gen = 0`, mỗi lần xoay tăng 1 |
+| `nonce` | 32 byte ngẫu nhiên (`crypto.randomBytes`), base64url không padding, 43 ký tự |
+| `mac` | `HMAC-SHA256(REFRESH_TOKEN_SECRET, sid + '\|' + gen + '\|' + nonce)` trên chuỗi UTF-8 (`gen` viết đúng như trong token), base64url không padding, 43 ký tự; server so bằng `crypto.timingSafeEqual` |
+
+Server kiểm định dạng và MAC **trước** khi đọc DB. Regex, hàm cấp và hàm kiểm: [DATABASE.md](DATABASE.md) mục 4.1.
 
 ### 10.5 Endpoint
 
@@ -1349,7 +1362,7 @@ export interface AnnouncementDto { id: string; kind: 'MAINTENANCE' | 'EVENT'; ti
 ```ts
 export interface RegisterRequest { username: string; email: string; password: string; acceptTerms: true; termsVersion: string }
 export const RegisterRequestSchema = z.object({
-  username: z.string().regex(/^[a-z0-9_]{4,20}$/),               // MASTER_SPEC Phần 3: 4–20 ký tự [a-z0-9_]; lưu username + username_normalized unique (cột ở DATABASE.md)
+  username: z.string().regex(/^[a-z0-9_]{4,20}$/),               // MASTER_SPEC Phần 3: 4–20 ký tự [a-z0-9_], luôn chữ thường (chữ hoa → VALIDATION_FAILED, không tự đổi); username_normalized = username, unique (DATABASE.md mục 4.1)
   email: z.string().trim().toLowerCase().email().max(254),
   password: z.string().min(8).max(128),
   acceptTerms: z.literal(true),
@@ -1374,11 +1387,22 @@ Thứ tự: rate limit IP → đang khoá? (429 `TOO_MANY_ATTEMPTS`) → argon2i
 export type RefreshResponse = AuthResponse;   // trả cả account để tab phát hiện tài khoản đã đổi (D-27)
 ```
 
-→ 200 + cookie mới (rotation). Token khớp `prevTokenHash` (bất kể thời điểm) → coi là đánh cắp (D-12): thu hồi cả phiên (họ token = một `sid`, `revokeReason = TOKEN_REUSE`), đặt `auth:revoked:sid`, kick socket (`SESSION_REVOKED`), 401 `REFRESH_INVALID`. Không có khoảng ân hạn; client tuần tự hoá refresh giữa các tab bằng `navigator.locks` + promise single-flight trong mỗi tab nên không bao giờ gửi cùng một token hai lần. Hạn chế đã biết: nếu phản hồi refresh bị mất trên đường (server đã xoay nhưng trình duyệt chưa nhận cookie mới), lần refresh sau bị coi là dùng lại và người chơi phải đăng nhập lại. Lỗi khác: 403 `ORIGIN_FORBIDDEN`/`ACCOUNT_BANNED`, 429, 503 `MAINTENANCE` (giữ nguyên phiên để dùng lại sau bảo trì).
+→ 200 `AuthResponse` + `Set-Cookie dw_rt` mới (rotation). Server xử lý đúng thứ tự sau (D-43; giả mã: [DATABASE.md](DATABASE.md) mục 4.1):
 
-**`POST /api/auth/logout`** — cookie `dw_rt` (Bearer tuỳ chọn); `Origin` bắt buộc; không giới hạn riêng (lưới 300/phút/IP). Thu hồi phiên hiện tại, `auth:revoked:sid:{sid}` (TTL = `ACCESS_TOKEN_TTL_SEC` + 5 s = 905 s, cố định — luôn ≥ thời hạn còn lại của mọi access token đã cấp cho `sid`, kể cả token cấp ở lần refresh gần nhất và lệch đồng hồ 5 s; không tính từ token gửi kèm), kick socket còn mở của `sid` (D-30), xoá cookie → luôn `204` (idempotent, kể cả cookie đã hỏng).
+1. Rate limit IP (429 `RATE_LIMITED`), kiểm `Origin` (403 `ORIGIN_FORBIDDEN`).
+2. Thiếu cookie, sai định dạng §10.4 hoặc MAC sai → 401 `REFRESH_INVALID`, xoá cookie, **không** thu hồi phiên nào (để kẻ thứ ba không giả token mà đá phiên của người khác).
+3. Đọc `auth_sessions` theo `sid`: không có, đã thu hồi hoặc đã quá `expiresAt` → 401 `REFRESH_INVALID`, xoá cookie.
+4. `gen < currentGen`, tức token của phiên đã bị xoay qua (cách bao nhiêu thế hệ cũng vậy) bị trình lại → coi là đánh cắp (D-12, D-43): thu hồi cả phiên (họ token = một `sid`, `revokeReason = TOKEN_REUSE`), ghi audit `auth.refresh.reuse_detected`, đặt `auth:revoked:sid:{sid}` (TTL cố định 905 s), kick socket của `sid` (`SESSION_REVOKED`, D-30), 401 `REFRESH_INVALID`, xoá cookie. Từ đó token mới nhất của phiên cũng nhận 401.
+5. `gen > currentGen`, hoặc SHA-256 của token khác `refreshTokenHash` (chỉ xảy ra khi lộ `REFRESH_TOKEN_SECRET`) → 401 `REFRESH_INVALID`, xoá cookie, không thu hồi, log `warn`.
+6. Tài khoản `BANNED` → 403 `ACCOUNT_BANNED`; `MAINTENANCE_MODE=true` và role khác `ADMIN` → 503 `MAINTENANCE` (cùng thứ tự với login). Hai nhánh này **không** xoay token và không có `Set-Cookie`: hết bảo trì hoặc được gỡ cấm thì chính token đó vẫn refresh được (D-43). Theo cách hiểu đang dùng, "khoá tài khoản" của D-43 là `BANNED`; khoá tạm đăng nhập `auth:lock:acc` (D-13) không chặn refresh ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-128 ý 4, chờ trưởng dự án trả lời Q-17).
+7. Compare-and-swap `currentGen` → `currentGen + 1` cùng hash của token mới; thua (một request khác mang đúng token này đã xoay trước) → xử lý như bước 4.
+8. 200 + `Set-Cookie dw_rt` mang `gen` mới; `Max-Age` theo §10.4 (thời gian còn lại của phiên).
 
-**`POST /api/auth/forgot-password`** — `{ email: string }`; 3/giờ/email, 10/giờ/IP → **luôn** `200 { "ok": true }` dù email có tồn tại hay không. Có tài khoản thì tạo token 256 bit (DB lưu SHA-256, hạn `RESET_TOKEN_TTL_MIN` = 30 phút, dùng 1 lần — D-13) và gửi mail chứa `${PUBLIC_APP_URL}/reset-password?token=…` (Mailpit ở dev). Phản hồi `200 { ok: true }` được trả ngay sau bước rate limit; việc tra tài khoản, tạo token và gửi SMTP chạy nền (không `await` trong request) để thời gian phản hồi như nhau dù email có tồn tại hay không.
+Không có khoảng ân hạn; client tuần tự hoá refresh giữa các tab bằng `navigator.locks` + promise single-flight trong mỗi tab nên không bao giờ gửi cùng một token hai lần. Hạn chế đã biết: nếu phản hồi refresh bị mất trên đường (server đã xoay nhưng trình duyệt chưa nhận cookie mới), lần refresh sau bị coi là dùng lại và người chơi phải đăng nhập lại. Lỗi hạ tầng: 503 `SERVICE_UNAVAILABLE` (§10.2).
+
+**`POST /api/auth/logout`** — cookie `dw_rt` (Bearer tuỳ chọn); `Origin` bắt buộc; không giới hạn riêng (lưới 300/phút/IP). Thu hồi phiên hiện tại (lấy `sid` từ cookie sau khi kiểm MAC; MAC sai thì không thu hồi gì, D-43), `auth:revoked:sid:{sid}` (TTL = `ACCESS_TOKEN_TTL_SEC` + 5 s = 905 s, cố định — luôn ≥ thời hạn còn lại của mọi access token đã cấp cho `sid`, kể cả token cấp ở lần refresh gần nhất và lệch đồng hồ 5 s; không tính từ token gửi kèm), kick socket còn mở của `sid` (D-30), xoá cookie → luôn `204` (idempotent, kể cả cookie đã hỏng).
+
+**`POST /api/auth/forgot-password`** — `{ email: string }`; 3/giờ/email, 10/giờ/IP → **luôn** `200 { "ok": true }` dù email có tồn tại hay không. Có tài khoản thì tạo token 256 bit (DB lưu SHA-256, hạn `RESET_TOKEN_TTL_MIN` = 30 phút, dùng 1 lần — D-13) và gửi mail chứa `${PUBLIC_APP_URL}/reset-password?token=…` (Mailpit ở dev). Mỗi yêu cầu mới vô hiệu mọi token chưa dùng trước đó của cùng tài khoản (đặt `usedAt = now()`), nên chỉ link trong email mới nhất còn dùng được; link cũ trả 400 `RESET_TOKEN_INVALID` ([DATABASE.md](DATABASE.md) mục 4.1). Phản hồi `200 { ok: true }` được trả ngay sau bước rate limit; việc tra tài khoản, tạo token và gửi SMTP chạy nền (không `await` trong request) để thời gian phản hồi như nhau dù email có tồn tại hay không.
 
 **`POST /api/auth/reset-password`** — `{ token: string (43 ký tự base64url), newPassword: string (8–128) }`; 10/giờ/IP → `200 { "ok": true }`, đánh dấu token đã dùng, thu hồi **mọi** phiên của tài khoản (mỗi `sid` một key `auth:revoked:sid:{sid}`, TTL cố định 905 s như logout) và kick mọi socket (`SESSION_REVOKED`, D-30). Lỗi: 400 `RESET_TOKEN_INVALID`/`VALIDATION_FAILED`, 429.
 
@@ -1405,15 +1429,16 @@ export interface PublicStatusResponse {
 ```ts
 export interface CreateCharacterRequest { name: string; race: Race; appearance: Appearance }
 export const CreateCharacterRequestSchema = z.object({
-  name: z.string().transform((s) => s.normalize('NFC').trim()).pipe(z.string().min(3).max(16).regex(/^[\p{L}\p{N}_]+$/u)),
+  name: z.string(), // chỉ kiểm kiểu; NFC + trim, độ dài 3–16 code point, bộ chữ và tên cấm ở toCharacterName → NAME_INVALID / NAME_RESERVED (DATABASE.md mục 11.5, D-15, D-42)
   race: z.enum(['HUMAN', 'SPIRIT', 'BLOOD']),
-  appearance: z.object({ hairStyle: z.number().int().min(0).max(3), hairColor: z.number().int().min(0).max(3),
+  appearance: z.object({ gender: z.enum(['MALE', 'FEMALE']), // bắt buộc, thiếu hoặc sai → 400 VALIDATION_FAILED (D-40)
+                         hairStyle: z.number().int().min(0).max(3), hairColor: z.number().int().min(0).max(3),
                          outfitColor: z.number().int().min(0).max(2) }).strict(),
 }).strict();
 // → 201 { character: CharacterSummary }; chỉ số khởi đầu do server cấp từ race/races.ts (D-15)
 ```
 
-Lỗi: 400 `VALIDATION_FAILED`/`NAME_INVALID`/`NAME_RESERVED`, 409 `NAME_TAKEN`/`CHARACTER_LIMIT` (kiểm trong transaction nên request song song không vượt 3), 429.
+Sau zod, route gọi `toCharacterName(body.name)` và dùng `value.name`, `value.nameNormalized` khi tạo. Lỗi: 400 `VALIDATION_FAILED` (body sai kiểu, thiếu hoặc thừa trường)/`NAME_INVALID`/`NAME_RESERVED` (theo `code` của `toCharacterName`), 409 `NAME_TAKEN`/`CHARACTER_LIMIT` (kiểm trong transaction nên request song song không vượt 3), 429.
 
 **`DELETE /api/characters/:id`** — Bearer; 10/giờ/tài khoản; body `{ confirmName: string }` so khớp chính xác với tên sau NFC + trim. Nếu nhân vật đang online: `kicked CHARACTER_DELETED`, lưu, gỡ entity, rồi xoá mềm (`deletedAt`, giải phóng tên ngay, D-15), ghi audit → `204`. Lỗi: 404 `CHARACTER_NOT_FOUND`, 400 `CONFIRM_NAME_MISMATCH`, 429.
 
@@ -1452,7 +1477,7 @@ export interface DevMetricsResponse {
 ### 11.1 Chống replay
 
 - Input: seq tăng dần theo từng kết nối, seq cũ/trùng bị bỏ (§7.1); đặt lại khi kết nối lại nên không dùng lại được input của kết nối trước.
-- Refresh token: xoay vòng mỗi lần dùng; token cũ bị dùng lại → thu hồi cả họ token và kick socket (D-12), không có khoảng ân hạn (§10.5). Token đặt lại mật khẩu dùng một lần, hạn 30 phút (D-13).
+- Refresh token: xoay vòng mỗi lần dùng; token có MAC đúng thuộc bất kỳ thế hệ cũ nào (`gen < currentGen`) bị trình lại → thu hồi cả họ token và kick socket (D-12, D-43), không có khoảng ân hạn; MAC sai chỉ trả 401, không thu hồi (§10.5). Token đặt lại mật khẩu dùng một lần, hạn 30 phút (D-13).
 - Thao tác vật phẩm/tiền tệ từ GĐ3 mang `requestId` (UUID v4) lưu Redis `idem:{requestId}` 5 phút: lặp lại thì trả nguyên kết quả cũ, không thực hiện lại (chi tiết [DATABASE.md](DATABASE.md)).
 
 ### 11.2 Server là nguồn sự thật duy nhất
@@ -1462,6 +1487,7 @@ Server không bao giờ nhận vị trí, vận tốc, sát thương, kết qu�
 ### 11.3 Danh tính & phân quyền
 
 - JWT cố định `HS256`, từ chối `alg: none` và thuật toán khác; production thiếu `JWT_ACCESS_SECRET` thì server từ chối khởi động (D-03).
+- Refresh token ký HMAC-SHA256 bằng `REFRESH_TOKEN_SECRET`, khoá riêng không dùng chung với `JWT_ACCESS_SECRET`; production thiếu thì server từ chối khởi động (D-17, D-43). MAC được so bằng `timingSafeEqual` trước mọi truy vấn DB (§10.4).
 - Role cho quyết định quan trọng (bảo trì, ADMIN) đọc lại từ DB ở handshake, không dựa vào claim có thể cũ 15 phút.
 - `socket.data` (`accountId`, `characterId`, `eid`) chỉ được gán bởi middleware handshake; handler không bao giờ đọc định danh từ payload.
 

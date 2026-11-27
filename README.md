@@ -5,7 +5,7 @@ Kiến trúc client–server, server authoritative. Stack: React + Vite + Phaser
 
 ## Trạng thái
 
-**Giai đoạn 0, đã xong phần tài liệu.** Chưa có mã nguồn. Hướng dẫn chạy sẽ có ở Giai đoạn 1 theo quy trình 4 lệnh ([D-03, D-33](docs/DECISIONS.md)):
+**Giai đoạn 0 (tài liệu) đã hoàn tất và sửa theo báo cáo QA GĐ0; trưởng dự án đã cho bắt đầu Giai đoạn 1 ngay sau commit sửa lỗi này.** Commit này chưa có mã nguồn. Hướng dẫn chạy sẽ có ở Giai đoạn 1 theo quy trình 4 lệnh ([D-03, D-33](docs/DECISIONS.md)):
 
 ```powershell
 docker compose up -d

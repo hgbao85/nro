@@ -4,7 +4,7 @@
 |---|---|
 | Phiên bản | 1.0 |
 | Ngày | 2026-11-27 |
-| Căn cứ | [MASTER_SPEC.md](MASTER_SPEC.md) mục "Điều chỉnh so với bản yêu cầu gốc", điểm 6 (chính sách asset); D-22, D-23, D-25 trong [DECISIONS.md](DECISIONS.md) |
+| Căn cứ | [MASTER_SPEC.md](MASTER_SPEC.md) mục "Điều chỉnh so với bản yêu cầu gốc", điểm 6 (chính sách asset); D-07, D-22, D-23, D-25, D-40, D-41 trong [DECISIONS.md](DECISIONS.md) |
 | Người soạn | Đội dev (session Code) |
 | Liên quan | [LEGAL.md](LEGAL.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [MASTER_SPEC.md](MASTER_SPEC.md) · [ARCHITECTURE.md](ARCHITECTURE.md) |
 
@@ -91,7 +91,7 @@
 
 | ID | Tệp/thư mục | Loại | Nguồn | Tác giả | Giấy phép | Link | Ngày thêm | Ghi chú |
 |---|---|---|---|---|---|---|---|---|
-| AS-001 | `apps/client/src/game/assets/procedural/` (bộ sinh nhân vật) | Sprite sheet nhân vật, sinh lúc chạy | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-26) | — | chờ GĐ1 | Key `char_{race}_body`, `char_{race}_hair_{n}_back`, `char_{race}_hair_{n}_front`, `char_{race}_h{n}_c{n}_o{n}`. GĐ1 chỉ sinh 5 trạng thái `idle`…`fall`. Theo mục 4.2–4.7. |
+| AS-001 | `apps/client/src/game/assets/procedural/` (bộ sinh nhân vật) | Sprite sheet nhân vật, sinh lúc chạy | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-26) | — | chờ GĐ1 | Key `char_{race}_body_g{g}`, `char_{race}_hair_{n}_back_g{g}`, `char_{race}_hair_{n}_front_g{g}`, `char_{race}_h{n}_c{n}_o{n}_g{g}`; 2 dáng theo giới tính, sinh lười khi cần (D-40). GĐ1 chỉ sinh 5 trạng thái `idle`…`fall`. Theo mục 4.2–4.7. |
 | AS-002 | `apps/client/src/game/assets/procedural/` (bộ sinh tileset); bản PNG xuất để chỉnh trong Tiled ở `packages/shared/content/maps/tilesets/` | Tileset ô 32×32 (art 16 px ×2) | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | `tiles_village`, `tiles_meadow`, `tiles_collision`. PNG xuất là bản sao của cùng asset, client GĐ1 không tải. Theo mục 4.8. |
 | AS-003 | `apps/client/src/game/assets/procedural/` (bộ sinh parallax) | Nền parallax 2 lớp | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | `bg_village_far`, `bg_village_near`, `bg_meadow_far`, `bg_meadow_near`. Cặp `bg_village_*` cũng là hình nền màn đăng nhập (theo `bgTheme` của `dawn_village`, [MASTER_SPEC.md](MASTER_SPEC.md) Phần 3). Theo mục 4.9. |
 | AS-004 | `apps/client/src/game/assets/procedural/` (bộ sinh decor và hiệu ứng) | Sprite decor, hiệu ứng cổng | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | `decor_tree`, `decor_house`, `decor_sign`, `decor_rock`, `fx_portal`. Theo mục 4.10. |
@@ -123,7 +123,7 @@ Toàn bộ mục này là chuẩn cho cả placeholder procedural (GĐ1) và art
 | Mật độ | 1 pixel art = 2 px thế giới (hằng client `ART_SCALE = 2`) |
 | Tile | Vẽ 16×16 pixel art, hiển thị 32×32 px thế giới = `TILE_SIZE` |
 | Lọc ảnh | Phaser `pixelArt: true` (nearest), `roundPixels`; không mipmap |
-| Camera | zoom = clamp(chiều cao viewport / 640, 1, 3) (theo [ARCHITECTURE.md](ARCHITECTURE.md)) |
+| Camera | zoom = clamp(chiều cao viewport CSS / 640, 1, 3) × DPR ([ARCHITECTURE.md](ARCHITECTURE.md) mục 6.4, 18) |
 | Texture tileset | Đã phóng sẵn ×2 (ô 32×32 trong texture) vì ô của map Tiled là 32×32 |
 | Texture sprite, nền | Giữ độ phân giải 1×, hiển thị bằng `setScale(ART_SCALE)` hoặc `tileScale = ART_SCALE` (tiết kiệm bộ nhớ GPU 4 lần) |
 
@@ -141,7 +141,8 @@ Quy trình art thật (sau GĐ1): vẽ ở 1× → tileset xuất PNG đã phón
 | Phần vượt hitbox | Tóc, sừng, vạt áo được vượt hitbox nhưng phải nằm trong frame |
 | Khoảng trống ngang | Khoảng 11 pixel art mỗi bên thân, dành cho tư thế đánh và kỹ năng (GĐ2+) |
 | Hướng | Vẽ quay phải; quay trái bằng `flipX` khi cờ `FACING_LEFT` bật. Thiết kế phải đọc đúng khi lật (không có chữ hay ký hiệu chỉ ở một bên) |
-| Nhận diện | Mỗi tộc phải nhận ra được chỉ bằng bóng đen (silhouette) ở 1× |
+| Nhận diện | Mỗi tộc phải nhận ra được chỉ bằng bóng đen (silhouette) ở 1×, ở cả hai dáng |
+| Giới tính (D-40) | Mỗi tộc có 2 dáng: nam (`MALE`, `g` = 0) và nữ (`FEMALE`, `g` = 1). Dáng nữ vai hẹp hơn dáng nam cùng tộc, tỉ lệ đầu và tóc khác. Hai dáng dùng chung kích thước frame, gốc, đường chân, chiều cao thân 22 pixel art, hitbox 20×44 và bảng animation mục 4.3; giới tính chỉ là ngoại hình, không đổi chỉ số hay vật lý |
 
 ### 4.3 Animation theo trạng thái
 
@@ -171,11 +172,13 @@ Thứ tự hàng trong sprite sheet trùng `AnimId` (dùng chung với `deriveAn
 
 **Lớp ghép** (cùng bố cục frame, vẽ bằng màu khoá):
 
-1. `char_{race}_hair_{n}_back` — phần tóc phía sau thân (tóc dài, đuôi tóc).
-2. `char_{race}_body` — thân, mặt, trang phục và các chi tiết cố định của tộc.
-3. `char_{race}_hair_{n}_front` — phần tóc phía trước (mái, tóc mai, trang sức trên tóc).
+1. `char_{race}_hair_{n}_back_g{g}` — phần tóc phía sau thân (tóc dài, đuôi tóc).
+2. `char_{race}_body_g{g}` — thân, mặt, trang phục và các chi tiết cố định của tộc.
+3. `char_{race}_hair_{n}_front_g{g}` — phần tóc phía trước (mái, tóc mai, trang sức trên tóc).
 
-**Phối màu:** khi một nhân vật cần hiển thị, client ghép 3 lớp theo thứ tự ở trên, sau đó thay **đúng từng màu khoá** (so khớp RGB chính xác, giữ alpha) bằng màu trong bảng màu của tộc ở `packages/shared/src/race/races.ts`, tạo texture `char_{race}_h{hairStyle}_c{hairColor}_o{outfitColor}`. Texture được giữ khi còn entity dùng và giải phóng sau 30 giây không còn entity nào dùng (tránh tạo lại liên tục khi entity ra vào biên AOI).
+`g` là giới tính (0 = `MALE`, 1 = `FEMALE`, D-40). Lớp thân và lớp tóc đều vẽ riêng cho từng dáng vì vai, đầu và tóc khác tỉ lệ (mục 4.2); cả 4 kiểu tóc có ở cả hai dáng.
+
+**Phối màu:** khi một nhân vật cần hiển thị, client ghép 3 lớp theo thứ tự ở trên, sau đó thay **đúng từng màu khoá** (so khớp RGB chính xác, giữ alpha) bằng màu trong bảng màu của tộc ở `packages/shared/src/race/races.ts`, tạo texture `char_{race}_h{hairStyle}_c{hairColor}_o{outfitColor}_g{g}`. Texture nhân vật được **sinh lười** (D-40): không sinh trước mọi tổ hợp lúc khởi động; lớp của một bộ (tộc, giới tính, kiểu tóc) sinh lần đầu có texture phối màu cần tới rồi giữ theo key; texture phối màu sinh khi có entity trong AOI hoặc preview ở màn tạo nhân vật cần. Texture phối màu được giữ khi còn entity dùng và giải phóng sau 30 giây không còn entity nào dùng (tránh tạo lại liên tục khi entity ra vào biên AOI).
 
 | Vùng | Màu khoá sáng | Màu khoá gốc | Màu khoá tối |
 |---|---|---|---|
@@ -197,35 +200,52 @@ export const ANIM_STATES = [
 ] as const; // chỉ số trong mảng = AnimId
 export type AnimStateName = (typeof ANIM_STATES)[number];
 
-export function charTextureKey(race: string, a: { hairStyle: number; hairColor: number; outfitColor: number }): string {
-  return `char_${race.toLowerCase()}_h${a.hairStyle}_c${a.hairColor}_o${a.outfitColor}`;
+export const GENDER_INDEX = { MALE: 0, FEMALE: 1 } as const; // hậu tố _g{0|1} (D-40)
+
+export function charTextureKey(
+  race: string,
+  a: { gender: 'MALE' | 'FEMALE'; hairStyle: number; hairColor: number; outfitColor: number },
+): string {
+  return `char_${race.toLowerCase()}_h${a.hairStyle}_c${a.hairColor}_o${a.outfitColor}_g${GENDER_INDEX[a.gender]}`;
+}
+
+export function charLayerKeys(
+  race: string, gender: 'MALE' | 'FEMALE', hairStyle: number,
+): { hairBack: string; body: string; hairFront: string } { // thứ tự ghép theo mục 4.4
+  const r = race.toLowerCase();
+  const g = GENDER_INDEX[gender];
+  return {
+    hairBack: `char_${r}_hair_${hairStyle}_back_g${g}`,
+    body: `char_${r}_body_g${g}`,
+    hairFront: `char_${r}_hair_${hairStyle}_front_g${g}`,
+  };
 }
 
 export function charAnimKey(textureKey: string, state: AnimStateName): string {
-  return `${textureKey}_${state}`; // ví dụ char_blood_h1_c3_o0_run
+  return `${textureKey}_${state}`; // ví dụ char_blood_h1_c3_o0_g1_run
 }
 ```
 
 ### 4.5 Đặt tên texture key và atlas
 
-Quy tắc chung: chữ thường, ASCII, `snake_case`, không dấu, không chứa tên thương hiệu hay từ cấm ([LEGAL.md](LEGAL.md)), không dùng chữ viết tắt trùng tên thư mục repo (D-23). `{race}` là id tộc viết thường: `human`, `spirit`, `blood`. `{theme}` là chủ đề map: `village` (`dawn_village`), `meadow` (`windy_meadow`), trùng thuộc tính map `bgTheme`.
+Quy tắc chung: chữ thường, ASCII, `snake_case`, không dấu, không chứa tên thương hiệu hay từ cấm ([LEGAL.md](LEGAL.md)), không dùng chữ viết tắt trùng tên thư mục repo (D-23). `{race}` là id tộc viết thường: `human`, `spirit`, `blood`. `{g}` là giới tính: `0` = `MALE` (nam), `1` = `FEMALE` (nữ) (D-40). `{theme}` là chủ đề map: `village` (`dawn_village`), `meadow` (`windy_meadow`), trùng thuộc tính map `bgTheme`.
 
 | Loại | Mẫu key | Ví dụ | Ghi chú |
 |---|---|---|---|
-| Lớp thân nhân vật | `char_{race}_body` | `char_spirit_body` | Vẽ bằng màu khoá |
-| Lớp tóc | `char_{race}_hair_{n}_back`, `char_{race}_hair_{n}_front` | `char_human_hair_2_front` | `n` = `hairStyle` 0..3 |
-| Texture nhân vật đã phối màu | `char_{race}_h{hairStyle}_c{hairColor}_o{outfitColor}` | `char_blood_h1_c3_o0` | Sinh lúc chạy, tối đa 3×4×4×3 = 144 tổ hợp |
+| Lớp thân nhân vật | `char_{race}_body_g{g}` | `char_spirit_body_g1` | Vẽ bằng màu khoá; 3 tộc × 2 dáng = 6 lớp |
+| Lớp tóc | `char_{race}_hair_{n}_back_g{g}`, `char_{race}_hair_{n}_front_g{g}` | `char_human_hair_2_front_g0` | `n` = `hairStyle` 0..3, cả 4 kiểu cho cả hai dáng; 3 × 2 × 4 × 2 = 48 lớp |
+| Texture nhân vật đã phối màu | `char_{race}_h{hairStyle}_c{hairColor}_o{outfitColor}_g{g}` | `char_blood_h1_c3_o0_g1` | Sinh lười lúc chạy khi cần (D-40), tối đa 3×2×4×4×3 = 288 tổ hợp |
 | Frame trong sheet | `{state}_{i}` | `run_0` … `run_5` | `state` theo mục 4.3, `i` từ 0 |
-| Animation Phaser | `{textureKey}_{state}` | `char_blood_h1_c3_o0_run` | |
+| Animation Phaser | `{textureKey}_{state}` | `char_blood_h1_c3_o0_g1_run` | |
 | Tileset | `tiles_{theme}` | `tiles_village` | Trùng tên tileset trong `.tmj` |
 | Tileset collision | `tiles_collision` | `tiles_collision` | Chỉ dùng trong Tiled và lớp debug ở dev |
-| Nền parallax | `bg_{theme}_far`, `bg_{theme}_near` | `bg_meadow_near` | Là giá trị thuộc tính map `parallaxFar`, `parallaxNear` |
+| Nền parallax | `bg_{theme}_far`, `bg_{theme}_near` | `bg_meadow_near` | Là giá trị (kiểu `string`) của thuộc tính map `parallaxFar`, `parallaxNear`; hệ số cuộn không nằm trong map mà theo mục 4.9 ([MASTER_SPEC.md](MASTER_SPEC.md) Phần 5.1) |
 | Decor | `decor_{kind}` hoặc `decor_{kind}_{variant}` | `decor_tree`, `decor_tree_2` | `kind` = thuộc tính `kind` của object layer `decor` |
 | Hiệu ứng | `fx_{name}` | `fx_portal` | Được phép bán trong suốt |
 | UI vẽ trong canvas Phaser | `ui_{name}` | `ui_nameplate_bg` | GĐ1 chưa cần (UI GĐ1 là CSS) |
 | Nhạc nền | `bgm_{theme}` | `bgm_village` | Giá trị thuộc tính map `music` |
 | Tiếng hiệu ứng | `sfx_{name}` | `sfx_jump`, `sfx_ui_click` | Dùng chung mọi map |
-| Tệp atlas thật | `apps/client/public/atlas/{key}.png` + `{key}.json` | `char_human_body.png` | JSON dạng hash mà Phaser đọc được |
+| Tệp atlas thật | `apps/client/public/atlas/{key}.png` + `{key}.json` | `char_human_body_g0.png` | JSON dạng hash mà Phaser đọc được |
 
 ### 4.6 Quy tắc bảng màu
 
@@ -237,6 +257,7 @@ Quy tắc chung: chữ thường, ASCII, `snake_case`, không dấu, không ch�
 - Không vẽ chữ vào texture; chữ hiển thị đi qua i18n ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-15).
 - Mỗi màu là một hằng có tên trong code, không rải mã hex trong code vẽ.
 - Không dùng tổ hợp màu hay trang phục gợi nhớ nhân vật nổi tiếng của tài sản trí tuệ của bên thứ ba; khi phân vân thì hỏi trưởng dự án và đối chiếu [LEGAL.md](LEGAL.md) mục 4.
+- Mọi tộc: không phối võ phục màu cam với áo lót, đai hoặc cổ tay màu xanh lam (D-41, [LEGAL.md](LEGAL.md) mục 4).
 
 ### 4.7 Ba chủng tộc
 
@@ -247,9 +268,9 @@ Giá trị dưới đây là **đề xuất ban đầu**; giá trị chuẩn n�
 - **Dáng:** cân đối, vóc người bình thường, bóng dáng gọn; đai vải buộc ngang hông là điểm nhận diện.
 - **Da:** tông người tự nhiên.
 - **Tóc:** kiểu thường ngày — ngắn gọn gàng, buộc đuôi ngựa, rối tự nhiên, búi tròn sau gáy.
-- **Ràng buộc nguyên bản:** kiểu `hairStyle` 2 "rối tự nhiên" là tóc ngắn lòa xòa rủ xuống trán và tai, không có chỏm nhọn dựng ngược lên trên; không preset nào phối võ phục chính màu cam với áo lót, đai hoặc cổ tay màu xanh lam; võ phục cam (`outfitColor` 1) chỉ đi với đai be `#d8c6a0` ([LEGAL.md](LEGAL.md) mục 4).
+- **Ràng buộc nguyên bản:** kiểu `hairStyle` 2 "rối tự nhiên" là tóc ngắn lòa xòa rủ xuống trán và tai, không có chỏm nhọn dựng ngược lên trên; trang phục Nhân Tộc không dùng màu cam ở bất kỳ chỗ nào: màu chính, đai và viền (D-41; quy tắc chung cho mọi tộc ở mục 4.6, [LEGAL.md](LEGAL.md) mục 4).
 - **Trang phục:** võ phục vải mộc, tay áo xắn, quần ống rộng bó ở cổ chân, giày vải, đai vải thắt nút.
-- **Màu chủ đạo:** xanh lam và cam đất.
+- **Màu chủ đạo:** xanh lam và xanh rêu; không có màu cam (D-41).
 - **Chuyển động:** nhanh nhẹn, dứt khoát, tư thế đứng thẳng.
 
 #### Linh Tộc (`SPIRIT`) — KI cao, hồi phục và hỗ trợ
@@ -282,6 +303,8 @@ Giá trị dưới đây là **đề xuất ban đầu**; giá trị chuẩn n�
 | 2 | Rối tự nhiên | Tết dài một bên | Buộc đuôi thấp |
 | 3 | Búi tròn sau gáy | Buộc nửa đầu, vòng pha lê | Tết hai bên |
 
+Cả 4 kiểu tóc dùng được cho cả nam và nữ ở mọi tộc (D-40). Lớp tóc vẽ riêng cho từng dáng (mục 4.4) nên cùng một kiểu tóc ôm theo tỉ lệ đầu của dáng đó. Đặc điểm nhận diện của tộc (đai vải, rune, áo choàng dài, sừng, vân đỏ, giáp tấm) giữ nguyên ở cả hai dáng.
+
 #### Bảng màu đề xuất (màu gốc)
 
 | Thành phần | Nhân Tộc | Linh Tộc | Huyết Tộc |
@@ -293,8 +316,8 @@ Giá trị dưới đây là **đề xuất ban đầu**; giá trị chuẩn n�
 | `hairColor` 1 | Nâu hạt dẻ `#6b4529` | Tím nhạt `#b7a2e0` | Đỏ thẫm `#6e1620` |
 | `hairColor` 2 | Nâu đỏ `#8e4a2e` | Ngọc lam nhạt `#8fd3cc` | Xám bạc `#8e8e96` |
 | `hairColor` 3 | Nâu khói `#7d6a5a` | Lam đêm `#4c5490` | Nâu đồng `#6a3a24` |
-| `outfitColor` 0 (chính / viền) | Xanh lam `#3f6db0` / đai cam đất `#b86a3a` | Trắng ngà `#eeeaf5` / viền ngọc lam `#3fb8aa` | Đen sắt `#302c35` / viền đỏ thẫm `#8a1c22` |
-| `outfitColor` 1 (chính / viền) | Cam đất `#b8673a` / đai be `#d8c6a0` | Ngọc lam `#3fa9a0` / viền trắng ngà `#eeeaf5` | Xám thép `#4b4e57` / viền đỏ thẫm `#8a1c22` |
+| `outfitColor` 0 (chính / viền) | Xanh lam `#3f6db0` / đai nâu da `#7a5233` (D-41) | Trắng ngà `#eeeaf5` / viền ngọc lam `#3fb8aa` | Đen sắt `#302c35` / viền đỏ thẫm `#8a1c22` |
+| `outfitColor` 1 (chính / viền) | Xanh rêu `#3f7a4a` / đai be `#d8c6a0` (D-41) | Ngọc lam `#3fa9a0` / viền trắng ngà `#eeeaf5` | Xám thép `#4b4e57` / viền đỏ thẫm `#8a1c22` |
 | `outfitColor` 2 (chính / viền) | Lam chàm `#2f4a7a` / đai nâu da `#7a5233` | Tím nhạt `#a796d6` / viền bạc `#c9cbd6` | Đồng sẫm `#5b3b2b` / viền đỏ sẫm `#a1262b` |
 
 ### 4.8 Tileset và bản đồ
@@ -376,12 +399,12 @@ Giá trị dưới đây là **đề xuất ban đầu**; giá trị chuẩn n�
 | `dawn_village` | `tiles_village`, `bg_village_far`, `bg_village_near`, `decor_house`, `decor_sign`, `decor_tree`, `fx_portal` | `decor_tree`, `fx_portal` |
 | `windy_meadow` | `tiles_meadow`, `bg_meadow_far`, `bg_meadow_near`, `decor_rock`, `decor_tree`, `fx_portal` | `decor_tree`, `fx_portal` |
 
-- Texture nhân vật không thuộc manifest map; tạo theo entity trong AOI (mục 4.4).
+- Texture nhân vật không thuộc manifest map; sinh lười theo entity trong AOI và preview (mục 4.4, D-40).
 - Nhạc nền `bgm_{theme}` sinh khi vào map theo thuộc tính `music` và giải phóng khi rời map; tiếng hiệu ứng `sfx_*` dùng chung mọi map, sinh một lần (mục 3, "Âm thanh GĐ1").
 - Ngân sách bộ nhớ GPU (RGBA): texture của một map (không tính nhân vật) ≤ 2 MB; mỗi texture nhân vật đã phối màu ≤ 300 KB.
 
 ### 4.13 Duyệt mỹ thuật
 
-- Cuối GĐ1: chụp màn hình 3 tộc ở đủ 5 trạng thái GĐ1 trên cả hai map, kèm bảng màu mục 4.7, gửi trưởng dự án duyệt ([ASSUMPTIONS.md](ASSUMPTIONS.md) Q-04).
-- Duyệt riêng preset Nhân Tộc `char_human_h2_c0_o1` (tóc rối tự nhiên, đen than, võ phục cam đất) trước khi chốt, đối chiếu ràng buộc nguyên bản ở mục 4.7.
+- Cuối GĐ1: chụp màn hình 3 tộc × 2 dáng (nam, nữ, D-40) ở đủ 5 trạng thái GĐ1 trên cả hai map, kèm bảng màu mục 4.7, gửi trưởng dự án duyệt ([ASSUMPTIONS.md](ASSUMPTIONS.md) Q-04).
+- Rủi ro preset Nhân Tộc tóc rối tự nhiên (`hairStyle` 2) + đen than + võ phục cam (QA-P0-19) đã xử lý bằng D-41: bảng màu trang phục Nhân Tộc không còn màu cam. Khi duyệt cuối GĐ1 (Q-04) vẫn xem riêng các preset Nhân Tộc `hairStyle` 2 và đối chiếu ràng buộc nguyên bản ở mục 4.7 cùng [LEGAL.md](LEGAL.md) mục 4.
 - Khi chưa duyệt, placeholder vẫn dùng cho dev và test; mọi thay đổi bảng màu hay kích thước khung sau khi duyệt phải cập nhật file này.

@@ -5,8 +5,8 @@
 | Phiên bản | 1.0 |
 | Ngày | 2026-11-27 |
 | Trạng thái | Đã áp dụng điều chỉnh của trưởng dự án |
-| Giai đoạn hiện tại | GĐ0 — chỉ tài liệu, chưa có mã nguồn |
-| Căn cứ | Yêu cầu GĐ0 của trưởng dự án (bản gốc không lưu trong repo; file này giữ đủ Phần 1–24) + điều chỉnh của trưởng dự án + [DECISIONS.md](DECISIONS.md) (D-01..D-38) |
+| Giai đoạn hiện tại | GĐ0 (tài liệu) đã hoàn tất và sửa theo báo cáo QA GĐ0; trưởng dự án đã cho bắt đầu GĐ1 ngay sau commit sửa lỗi |
+| Căn cứ | Yêu cầu GĐ0 của trưởng dự án (bản gốc không lưu trong repo; file này giữ đủ Phần 1–24) + điều chỉnh của trưởng dự án + [DECISIONS.md](DECISIONS.md) (D-01..D-43) |
 | Quy tắc bản quyền | [LEGAL.md](LEGAL.md) (D-22) |
 
 ## Cách đọc tài liệu
@@ -15,14 +15,14 @@ File này là **đặc tả chính thức** của Dragon World: giữ đủ mọ
 
 Ký hiệu dùng trong file:
 - **GĐx**: giai đoạn x trong [ROADMAP.md](ROADMAP.md) (GĐ0 tài liệu → GĐ9 tối ưu và vận hành).
-- **(D-xx)**: quyết định đã chốt trong [DECISIONS.md](DECISIONS.md). **(D-26..D-38)**: quyết định bổ sung đã được trưởng dự án duyệt, ghi ở mục 7 của DECISIONS.md.
+- **(D-xx)**: quyết định đã chốt trong [DECISIONS.md](DECISIONS.md). **(D-26..D-43)**: quyết định bổ sung đã được trưởng dự án duyệt, ghi ở mục 7 của DECISIONS.md.
 - **Nháp**: giá trị thiết kế sơ bộ, chốt lại ở giai đoạn ghi kèm; khi chốt phải cập nhật file này.
 
 Thứ tự ưu tiên khi các tài liệu mâu thuẫn: (1) [DECISIONS.md](DECISIONS.md); (2) [LEGAL.md](LEGAL.md) cho mọi vấn đề bản quyền; (3) file này (phạm vi) và các tài liệu chuyên đề (chi tiết). Mâu thuẫn giữa nhóm (3) phải báo trưởng dự án, không tự chọn một bên.
 
 | Tài liệu | Nội dung | Ai đọc trước khi làm |
 |---|---|---|
-| [DECISIONS.md](DECISIONS.md) | Toàn văn D-01..D-38 | Mọi người |
+| [DECISIONS.md](DECISIONS.md) | Toàn văn D-01..D-43 | Mọi người |
 | [LEGAL.md](LEGAL.md) | Quy tắc bản quyền, danh sách từ cấm (file duy nhất được ghi các từ đó) | Mọi người, nhất là họa sĩ và người viết nội dung |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Sơ đồ tổng thể, module FE/BE, game loop, room/AOI, Postgres/Redis, scale, reconnect, biến môi trường | Dev |
 | [PROTOCOL.md](PROTOCOL.md) | Toàn bộ event Socket.IO và REST, payload TypeScript, rate limit, snapshot, đồng bộ tick | Dev client/server, QA |
@@ -31,7 +31,7 @@ Thứ tự ưu tiên khi các tài liệu mâu thuẫn: (1) [DECISIONS.md](DECIS
 | [ASSUMPTIONS.md](ASSUMPTIONS.md) | Mọi giả định đã đưa ra | Mọi người |
 | [ASSETS.md](ASSETS.md) | Nơi duy nhất ghi nguồn gốc và giấy phép asset (D-25) | Họa sĩ, dev client |
 | [qa/TEST_PLAN.md](qa/TEST_PLAN.md) | Kế hoạch kiểm thử (QA sở hữu, đội dev chỉ đọc — D-21) | Dev, QA |
-| `CLAUDE.md` ở gốc repo | Hướng dẫn ngắn cho dev và agent (session chính đặt vào repo sau khi người dùng duyệt) | Dev, agent |
+| `CLAUDE.md` ở gốc repo | Hướng dẫn ngắn cho dev và agent (đã có trong repo; session chính cập nhật) | Dev, agent |
 
 ## Điều chỉnh so với bản yêu cầu gốc
 
@@ -44,7 +44,7 @@ Thứ tự ưu tiên khi các tài liệu mâu thuẫn: (1) [DECISIONS.md](DECIS
 7. **Công cụ kiểm thử.** Vitest cho unit/integration, Playwright cho e2e; tách `pnpm test:unit` và `pnpm test:e2e`, `pnpm test` chạy cả hai (D-04); có bot tải `tools/load-bot` và công cụ dev phục vụ kiểm thử (D-16, D-18, D-19, D-20).
 8. **Tài liệu trước (GĐ0).** Giai đoạn đầu chỉ viết tài liệu, không viết code, không tạo `package.json` hay cấu hình. Code bắt đầu từ GĐ1 sau khi bộ tài liệu được duyệt (Phần 24).
 9. **Siết quy tắc "không có nút giả".** Không hiển thị bất kỳ phần tử nào của tính năng chưa có logic, kể cả dạng disabled hay "sắp ra mắt" (D-07).
-10. **Phạm vi GĐ1 thu hẹp có chủ đích.** GĐ1 chưa có giới tính nhân vật (giả định, xem [ASSUMPTIONS.md](ASSUMPTIONS.md)); chuyển bản đồ chỉ bằng cổng; HUD rút gọn; chỉ có chat bản đồ; bảo trì bật bằng biến môi trường `MAINTENANCE_MODE` (D-14).
+10. **Phạm vi GĐ1 thu hẹp có chủ đích.** Giới tính nhân vật có từ GĐ1 nhưng chỉ là ngoại hình (D-40); chuyển bản đồ chỉ bằng cổng; HUD rút gọn; chỉ có chat bản đồ; bảo trì bật bằng biến môi trường `MAINTENANCE_MODE` (D-14).
 11. **Lộ trình 10 giai đoạn** GĐ0 → GĐ9, mỗi giai đoạn có tiêu chí nghiệm thu đo được ([ROADMAP.md](ROADMAP.md): GĐ0 ở mục 2.1, GĐ1–GĐ9 ở mục 3).
 12. **Quyền sở hữu của QA.** `qa/` và `docs/qa/` do QA sở hữu; đội dev không sửa, xoá hay commit thay đổi ở đó (D-21).
 
@@ -176,7 +176,7 @@ Luồng màn hình client: Boot → Login → CharacterSelect → Game (router t
 | Logo game | Chữ "Dragon World" dựng bằng font có giấy phép mở (nguồn ở [ASSETS.md](ASSETS.md)), không dùng biểu tượng gợi tác phẩm khác | — |
 | Hình nền thế giới | Phong cảnh parallax sinh bằng code theo `bgTheme` của `dawn_village` | — |
 | Đăng nhập | Ô `login` (username hoặc email), mật khẩu, "Ghi nhớ đăng nhập" → `POST /api/auth/login` | `login-username`, `login-password`, `login-remember`, `login-submit` |
-| Đăng ký | Username 4–20 ký tự `[a-z0-9_]`, email, mật khẩu 8–128 ký tự, bắt buộc tick chấp nhận điều khoản → `POST /api/auth/register` với `acceptTerms: true`, `termsVersion` | `register-submit` |
+| Đăng ký | Username 4–20 ký tự `[a-z0-9_]` (chỉ chữ thường, chữ hoa bị từ chối), email, mật khẩu 8–128 ký tự, bắt buộc tick chấp nhận điều khoản → `POST /api/auth/register` với `acceptTerms: true`, `termsVersion` | `register-submit` |
 | Quên mật khẩu | Nhập email → `POST /api/auth/forgot-password`, luôn trả 200 (không lộ tài khoản tồn tại); mail chứa link `${PUBLIC_APP_URL}/reset-password?token=...`; trang đặt lại gọi `POST /api/auth/reset-password` | `forgot-email` |
 | Ghi nhớ tài khoản | Có ghi nhớ → cookie refresh `dw_rt` bền 30 ngày; không ghi nhớ → cookie phiên, server đặt hạn tối đa 12 giờ (D-12). Client không lưu mật khẩu hay token vào localStorage | `login-remember` |
 | Thông báo bảo trì | Lấy từ `GET /api/public/status` (`maintenance`); khi `MAINTENANCE_MODE=true` đăng nhập trả lỗi `MAINTENANCE` cho mọi role trừ `ADMIN` (D-14) | `system-notice` |
@@ -186,7 +186,7 @@ Luồng màn hình client: Boot → Login → CharacterSelect → Game (router t
 Yêu cầu:
 - **Đẹp và cổ điển:** khung cửa sổ pixel, bảng màu thống nhất với HUD; toàn bộ chuỗi tiếng Việt nằm trong `apps/client/src/i18n/vi.ts`.
 - **Hỗ trợ PC và mobile:** màn đăng nhập, đăng ký và chọn nhân vật dùng được cả màn hình dọc lẫn ngang (từ 360 px chiều rộng); chỉ màn Game bắt buộc màn hình ngang (Phần 18).
-- **Xác thực qua backend:** mọi thao tác đi qua REST `/api/auth/*`; access token JWT 15 phút giữ trong RAM client, tự refresh qua `POST /api/auth/refresh` (rotation, phát hiện dùng lại thì thu hồi cả họ token — D-12).
+- **Xác thực qua backend:** mọi thao tác đi qua REST `/api/auth/*`; access token JWT 15 phút giữ trong RAM client, tự refresh qua `POST /api/auth/refresh` (rotation, phát hiện dùng lại token ở bất kỳ thế hệ cũ nào thì thu hồi cả họ token — D-12, D-43).
 - **Hash mật khẩu an toàn:** argon2id `memoryCost=19456 KiB, timeCost=2, parallelism=1`.
 - **Giới hạn đăng nhập sai:** 5 lần sai trong 15 phút trên một tài khoản → khoá 15 phút, đăng nhập đúng thì reset bộ đếm; rate limit theo IP cho từng route auth, ngưỡng cấu hình bằng env; thông báo lỗi chung "Sai tài khoản hoặc mật khẩu" / "Thử lại sau ít phút" (D-13).
 - **Không lưu mật khẩu dạng văn bản:** DB chỉ lưu hash; refresh token và token đặt lại mật khẩu chỉ lưu SHA-256; log `pino` che (redact) các trường `password`, `newPassword`, `token` và cookie.
@@ -213,11 +213,11 @@ Chỉ số gốc cấp 1 đặt trong config `packages/shared/src/race/races.ts`
 
 | id | Màu da | Kiểu tóc (`hairStyle` 0..3, chuẩn ở [ASSETS.md](ASSETS.md) mục 4.7) | Trang phục | Màu chủ đạo | Ràng buộc |
 |---|---|---|---|---|---|
-| `HUMAN` | Tông da người đa dạng | 0 ngắn gọn gàng, 1 buộc đuôi ngựa, 2 rối tự nhiên, 3 búi tròn sau gáy | Võ phục vải + đai | Xanh lam / cam đất | Tóc thường, không hiệu ứng phát sáng |
+| `HUMAN` | Tông da người đa dạng | 0 ngắn gọn gàng, 1 buộc đuôi ngựa, 2 rối tự nhiên, 3 búi tròn sau gáy | Võ phục vải + đai | Xanh lam / xanh rêu (D-41) | Tóc thường, không hiệu ứng phát sáng; trang phục không dùng màu cam, kể cả đai và viền (D-41) |
 | `SPIRIT` | Bạc nhạt / oải hương, phát sáng nhẹ; hoa văn rune phát quang trên trán và tay | 0 dài thẳng kẹp pha lê, 1 dài gợn sóng chuỗi hạt pha lê, 2 tết dài một bên, 3 buộc nửa đầu vòng pha lê; tóc dài bồng bềnh điểm trang sức pha lê | Áo choàng dài nhiều lớp | Trắng / ngọc lam / tím nhạt | Không dùng da xanh lá, không râu ăng-ten |
 | `BLOOD` | Xám tro / đồng sẫm; vân đỏ như mạch máu chạy dọc tay và cổ; mắt đỏ; hai sừng ngắn cong | 0 cắt sát, 1 dài vuốt ra sau giữa hai sừng, 2 buộc đuôi thấp, 3 tết hai bên | Giáp tấm sẫm màu viền đỏ thẫm | Đen / đỏ thẫm | Không có đuôi, không tóc vàng dựng đứng, không thiết bị đo sức mạnh đeo ở mắt |
 
-Mỗi tộc có bảng màu riêng cho `hairColor` (4 màu) và `outfitColor` (3 màu), mã màu chốt trong `races.ts`. GĐ1 mỗi tộc dùng một tông da mặc định; tuỳ chọn tông da (nhất là cho Nhân Tộc) thêm sau bằng trường mới trong `appearance`. Nguồn và giấy phép của mọi sprite/placeholder ghi ở [ASSETS.md](ASSETS.md) (D-25); các thiết kế phải tránh liệt kê ở [LEGAL.md](LEGAL.md) mục 4.
+Mỗi tộc có bảng màu riêng cho `hairColor` (4 màu) và `outfitColor` (3 màu), mã màu chốt trong `races.ts`; không tộc nào phối võ phục màu cam với áo lót, đai hoặc cổ tay màu xanh lam (D-41). GĐ1 mỗi tộc dùng một tông da mặc định; tuỳ chọn tông da (nhất là cho Nhân Tộc) thêm sau bằng trường mới trong `appearance`. Nguồn và giấy phép của mọi sprite/placeholder ghi ở [ASSETS.md](ASSETS.md) (D-25); các thiết kế phải tránh liệt kê ở [LEGAL.md](LEGAL.md) mục 4.
 
 ### 4.3 Bộ kỹ năng riêng (nháp — kỹ năng khởi đầu GĐ2 là `HUMAN_COMBO_STRIKE`, `SPIRIT_RUNE_BOLT`, `BLOOD_REND`; cả bộ chốt ở GĐ5 trong `skill_templates`)
 
@@ -246,17 +246,17 @@ Mỗi tộc có bảng màu riêng cho `hairColor` (4 màu) và `outfitColor` (3
 
 | Hạng mục | Quy tắc |
 |---|---|
-| Tên nhân vật | 3–16 ký tự, chuẩn hoá NFC, regex `^[\p{L}\p{N}_]+$` (chữ có dấu tiếng Việt, số, `_`, không khoảng trắng); không trùng, không phân biệt hoa thường (so trên dạng lowercase NFC lưu ở một cột unique, tên cột ở [DATABASE.md](DATABASE.md)); có danh sách tên cấm (admin, gm, system, moderator, hệ thống, quản trị...) (D-15) |
-| Ngoại hình | `appearance` JSON `{ hairStyle: 0..3, hairColor: 0..3, outfitColor: 0..2 }`, là JSON có version để mở rộng mà không đổi schema (chi tiết ở [DATABASE.md](DATABASE.md)) |
-| Giới tính | GĐ1 **không có** lựa chọn giới tính (giả định, xem [ASSUMPTIONS.md](ASSUMPTIONS.md)); có thể thêm `bodyType` vào `appearance` sau này. Không hiển thị ô chọn giới tính cho tới khi có logic (D-07) |
-| Xem trước | Preview dùng chung bộ sinh texture với trong game (`apps/client/src/game/assets/procedural/`) nên ngoại hình trong game khớp preview; đổi tộc/tóc/màu thì preview đổi ngay |
+| Tên nhân vật | 3–16 ký tự (đếm code point sau chuẩn hoá NFC và trim) gồm chữ Latin, chữ có dấu tiếng Việt, chữ số `0–9` và `_`, không khoảng trắng, không nhận chữ của hệ chữ khác (regex ở [DATABASE.md](DATABASE.md) mục 11.5); không trùng, không phân biệt hoa thường (so trên dạng lowercase NFC lưu ở một cột unique, tên cột ở [DATABASE.md](DATABASE.md)); tên cấm 2 lớp trong `packages/shared/src/character/reserved-names.ts`: tên dành riêng (admin, gm, system, moderator, `bot` + chữ số...) so khớp nguyên tên và từ Danh sách A của [LEGAL.md](LEGAL.md) so chuỗi con, cả hai trả `NAME_RESERVED`; lọc từ thô tục từ GĐ6 (D-15, D-42) |
+| Ngoại hình | `appearance` JSON `{ gender: 'MALE' \| 'FEMALE', hairStyle: 0..3, hairColor: 0..3, outfitColor: 0..2 }` (D-40), là JSON có version để mở rộng mà không đổi schema (chi tiết ở [DATABASE.md](DATABASE.md)) |
+| Giới tính | GĐ1 **có** chọn giới tính (D-40): hai nút "Nam" (`MALE`) và "Nữ" (`FEMALE`), nhãn lấy từ `i18n/vi.ts`; bắt buộc khi tạo (thiếu hoặc sai giá trị → 400 `VALIDATION_FAILED`); form chọn sẵn "Nam" ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-124). Chỉ là ngoại hình: không ảnh hưởng chỉ số, hitbox hay vật lý. Placeholder có 2 dáng (nữ vai hẹp hơn, tỉ lệ đầu và tóc khác), cả 4 kiểu tóc dùng được cho cả hai giới ([ASSETS.md](ASSETS.md) mục 4.2, 4.7). `data-testid`: `char-create-gender-male`, `char-create-gender-female` |
+| Xem trước | Preview dùng chung bộ sinh texture với trong game (`apps/client/src/game/assets/procedural/`) nên ngoại hình trong game khớp preview; đổi tộc/giới tính/tóc/màu thì preview đổi ngay |
 | Tạo | `POST /api/characters` `{ name, race, appearance }`, 10 lần/giờ/tài khoản; server cấp chỉ số gốc theo `races.ts`, không nhận chỉ số từ client. `data-testid`: `char-create-name`, `char-create-race-human` (tương tự cho `spirit`, `blood`) |
 | Giới hạn | Tối đa `MAX_CHARACTERS_PER_ACCOUNT=3` nhân vật còn sống (không tính đã xoá), cấu hình bằng env (D-15, D-17) |
 | Danh sách và chọn | `GET /api/characters`; chọn nhân vật rồi bấm vào game → kết nối socket với `characterId` (`char-list-item`, `char-play`) |
 | Xoá | `DELETE /api/characters/:id` `{ confirmName }`: phải gõ lại đúng tên; xoá mềm (`deletedAt`), giải phóng tên ngay (cột tên chuẩn hoá unique đặt về `NULL`), ghi audit (`char-delete-confirm`) (D-15) |
 | Điểm xuất hiện | GĐ1 mọi tộc xuất hiện ở `dawn_village` spawn `default`; bản đồ khởi đầu riêng theo tộc ở GĐ4 |
 
-**Giai đoạn triển khai: GĐ1** (tạo/xem trước/danh sách/chọn/xoá, chỉ số gốc, ngoại hình); GĐ2 (1 kỹ năng khởi đầu mỗi tộc); GĐ5 (bộ kỹ năng riêng đầy đủ, Huyết Nộ); GĐ4 (bản đồ theo tộc).
+**Giai đoạn triển khai: GĐ1** (tạo/xem trước/danh sách/chọn/xoá, chỉ số gốc, ngoại hình gồm giới tính); GĐ2 (1 kỹ năng khởi đầu mỗi tộc); GĐ5 (bộ kỹ năng riêng đầy đủ, Huyết Nộ); GĐ4 (bản đồ theo tộc).
 
 ## PHẦN 5. Hệ thống game world
 
@@ -266,7 +266,7 @@ Thế giới 2D gồm nhiều khu vực; mỗi bản đồ có cấu hình dữ 
 
 | Thành phần (bản gốc) | Cách thể hiện | GĐ |
 |---|---|---|
-| Background, nền trước và nền sau | Parallax `far` (scrollFactor 0.15, trời/núi), `near` (0.45, đồi/cây); tile layer `background_decor`, `foreground_decor` | GĐ1 |
+| Background, nền trước và nền sau | Parallax lớp xa `far` (`scrollFactor` 0.15, trời/núi) và lớp gần `near` (0.45, đồi/cây): hệ số cuộn cố định trong code client theo [ASSETS.md](ASSETS.md) mục 4.9, texture của từng lớp lấy từ thuộc tính map `parallaxFar`/`parallaxNear`; tile layer `background_decor`, `foreground_decor` | GĐ1 |
 | Tilemap, địa hình, mặt đất | Tile layer `ground` (hiển thị) + `collision` (ẩn: 1 = rắn, 2 = platform một chiều) | GĐ1 |
 | Cây cối, nhà cửa | Object layer `decor` (point, property `kind`: tree/house/sign/rock...) | GĐ1 |
 | Điểm xuất hiện | Object layer `spawns` (point, `name`); mọi map có spawn `default` | GĐ1 |
@@ -275,7 +275,7 @@ Thế giới 2D gồm nhiều khu vực; mỗi bản đồ có cấu hình dữ 
 | Quái vật | Bảng `map_spawns` (DB), spawn qua `entity:spawn` với `kind: 'monster'` | GĐ2 |
 | NPC | Bảng `npc_placements` (DB) | GĐ4 |
 
-Map properties bắt buộc: `displayName`, `bgTheme`, `parallaxFar`, `parallaxNear`, `music`, `version` (int).
+Map properties bắt buộc (kèm kiểu thuộc tính Tiled để validator dùng chung ở mục 5.3 kiểm cả kiểu): `displayName` (`string`), `bgTheme` (`string`, chủ đề map: `village`, `meadow`), `parallaxFar`, `parallaxNear` (`string`: **texture key** `bg_{theme}_far`, `bg_{theme}_near` theo [ASSETS.md](ASSETS.md) mục 4.5, không phải hệ số cuộn), `music` (`string`: key `bgm_{theme}`), `version` (`int`).
 
 ### 5.2 Bản đồ GĐ1
 
@@ -287,19 +287,19 @@ Map properties bắt buộc: `displayName`, `bgTheme`, `parallaxFar`, `parallaxN
 ### 5.3 Yêu cầu kỹ thuật
 
 - **Tilemap:** Tiled JSON (`.tmj`), orthogonal, tile 32×32, tileset placeholder sinh bằng code.
-- **Camera:** follow nhân vật với deadzone nhỏ; giới hạn camera (bounds) đúng kích thước map; `roundPixels`; zoom = clamp(chiều cao viewport / 640, 1, 3).
-- **Collision, gravity, physics:** theo `stepPlayer` dùng chung (Phần 2.4); va chạm tách trục X trước rồi Y, quét mọi tile hitbox đi qua trong một bước; platform một chiều chỉ đỡ khi đang rơi và đáy chân bước trước ≤ mặt platform; tường vô hình hai bên mép map; rơi khỏi đáy map → về spawn `default`. Rơi xuyên platform (DOWN+JUMP) để sau.
+- **Camera:** follow nhân vật với deadzone nhỏ; giới hạn camera (bounds) đúng kích thước map; `roundPixels`; zoom = clamp(chiều cao viewport CSS / 640, 1, 3) × DPR, với DPR = `min(devicePixelRatio, 2)` vì canvas vẽ theo pixel thiết bị ([ARCHITECTURE.md](ARCHITECTURE.md) mục 6.4, 18).
+- **Collision, gravity, physics:** theo `stepPlayer` dùng chung (Phần 2.4); va chạm tách trục X trước rồi Y, quét mọi tile hitbox đi qua trong một bước; platform một chiều chỉ đỡ khi đang rơi và đáy chân bước trước ≤ mặt platform; tường vô hình hai bên mép map; rơi khỏi đáy map → về spawn `default` của chính khu đang ở (respawn giữ nguyên khu, D-38; entity `LINKDEAD` theo D-39). Rơi xuyên platform (DOWN+JUMP) để sau.
 - **Parallax:** 2 lớp như bảng 5.1.
 - **Animation nhân vật:** `IDLE`, `WALK`, `RUN`, `JUMP`, `FALL` ở GĐ1 (Phần 6), server suy ra bằng `deriveAnim(state)` dùng chung.
 - **Tải tài nguyên theo bản đồ:** `apps/client/src/game/assets/map-asset-manifest.ts` khai báo texture cần cho từng map; vào map mới chỉ tải phần còn thiếu; rời map giải phóng texture không dùng chung; client lấy URL map bằng `import url from '@dw/shared/content/maps/x.tmj?url'` và tải lười. Không tải toàn bộ tài nguyên game cùng một lúc.
-- **Validator dùng chung** `packages/shared/src/map/validate-map.ts` (chạy trong test CI): mọi portal trỏ tới map/spawn tồn tại; có spawn `default`; spawn không nằm trong tile rắn và không chồng lên portal; kích thước layer khớp map.
+- **Validator dùng chung** `packages/shared/src/map/validate-map.ts` (chạy trong test CI): mọi portal trỏ tới map/spawn tồn tại; có spawn `default`; spawn không nằm trong tile rắn và không chồng lên portal; kích thước layer khớp map; có đủ map properties bắt buộc và đúng kiểu (mục 5.1).
 
 ### 5.4 Chuyển bản đồ
 
 | Cách chuyển | Đặc tả | GĐ |
 |---|---|---|
-| Cổng dịch chuyển | Server tự phát hiện hitbox chồng lên portal mỗi tick; trạng thái `LOADING` → `map:enter` → client tải asset, dựng scene → `map:ready` → `ACTIVE`; quá `MAP_READY_TIMEOUT_MS` (15 s) server vẫn kích hoạt; `PORTAL_COOLDOWN_MS` = 1000 | GĐ1 |
-| Kiểm tra điều kiện vào bản đồ | Kiểm `minLevel` trước khi chuyển; không đạt → đẩy người chơi lùi khỏi portal + `system:notice` | GĐ1 |
+| Cổng dịch chuyển | Server tự phát hiện hitbox chồng lên portal mỗi tick; trạng thái `LOADING` → `map:enter` → client tải asset, dựng scene → `map:ready` → `ACTIVE`; quá `MAP_READY_TIMEOUT_MS` (15 s) server vẫn kích hoạt; `PORTAL_COOLDOWN_MS` = 1000: trong khoảng này sau mỗi `map:enter`, chạm portal không có tác dụng gì (không đẩy lùi, không thông báo) (D-38) | GĐ1 |
+| Kiểm tra điều kiện vào bản đồ | Kiểm `minLevel` và sức chứa map đích trước khi chuyển. Chưa đạt `minLevel`, hoặc map đích đã có đủ `MAX_INSTANCES_PER_MAP` (10) khu và khu nào cũng đầy (`MAP_INSTANCE_CAPACITY` = 50) → đẩy người chơi lùi ra sát ngoài portal (`vx = 0`) + `system:notice` mức `warning` tối đa 1 lần mỗi `PORTAL_COOLDOWN_MS`; không bao giờ cho vượt sức chứa khu (D-38) | GĐ1 |
 | Hiệu ứng chuyển cảnh | Fade-out 300 ms khi nhận `map:enter`, fade-in sau snapshot đầu tiên ở map mới (`transition-scene.ts`) | GĐ1 |
 | NPC dịch chuyển | Chức năng "Dịch chuyển" của NPC (Phần 13), server kiểm điều kiện như portal | GĐ4 |
 | Phương tiện di chuyển | Trạm phương tiện do NPC quản lý, chuyển giữa các bản đồ xa kèm hoạt cảnh; về mặt server là một dạng dịch chuyển có điều kiện và phí | GĐ4 |
@@ -339,7 +339,7 @@ Cờ trạng thái trong `flags`: `FACING_LEFT=1`, `GROUNDED=2`, `LINKDEAD=4`.
 
 | Hệ thống | Đặc tả | GĐ |
 |---|---|---|
-| Thông tin nhân vật | Cửa sổ chỉ đọc: tên, tộc, cấp, HP, KI, EXP, Sức mạnh, Tiềm năng, vàng (từ `player:stats`) và ATK/DEF/CRIT/DODGE gốc của tộc (từ `races.ts`, GĐ1 chưa có trang bị nên chưa đổi) | GĐ1 |
+| Thông tin nhân vật | Cửa sổ chỉ đọc: tên, tộc, cấp, HP, KI, EXP, Sức mạnh, Tiềm năng, vàng (từ `player:stats`, GĐ1 luôn 0, D-34) và ATK/DEF/CRIT/DODGE gốc của tộc (từ `races.ts`, GĐ1 chưa có trang bị nên chưa đổi) | GĐ1 |
 | Tăng cấp, tăng chỉ số | Server cộng EXP, tính cấp theo bảng EXP, đẩy `player:exp` và `player:stats` | GĐ2 |
 | Phân phối tiềm năng | Người chơi tiêu `potential` để tăng HP/KI/ATK/DEF; server kiểm đủ điểm, ghi DB | GĐ2 |
 | Hồi HP, hồi KI | Hồi theo thời gian khi ngoài trạng thái chiến đấu; Linh Tộc hồi KI +50%; tốc độ hồi chốt trong `character/stats.ts` | GĐ2 |
@@ -524,14 +524,14 @@ Kiến trúc multiplayer (chi tiết ở [PROTOCOL.md](PROTOCOL.md) và [ARCHITE
 - **Socket.IO:** namespace `/game`, path `/socket.io`, ưu tiên transport `websocket`; `auth` là hàm trả `{ token, characterId, protocolVersion: 1, clientVersion }` để mỗi lần reconnect lấy access token mới. Lỗi handshake: `AUTH_INVALID`, `AUTH_EXPIRED`, `CHARACTER_NOT_FOUND`, `ACCOUNT_BANNED`, `MAINTENANCE`, `PROTOCOL_MISMATCH`, `SERVER_FULL`, `RATE_LIMITED` (D-28), `INTERNAL` (Redis/PostgreSQL lỗi, fail-closed).
 - **Quản lý kết nối:** giới hạn 10 lần kết nối/phút/tài khoản và 60 lần/phút/IP (D-28); idle 30 phút không có `move:input` nào với `buttons ≠ 0` và không chat → `kicked` lý do `IDLE_TIMEOUT` ([PROTOCOL.md](PROTOCOL.md) mục 5.15).
 - **Quản lý session:** mỗi tài khoản chỉ một socket game và một nhân vật online (presence Redis `presence:acc:{accountId}`); đăng nhập nơi thứ hai đá phiên cũ bằng `kicked` `{ reason: 'LOGGED_IN_ELSEWHERE', message }` (D-10). Phiên bị thu hồi (đăng xuất, đặt lại mật khẩu, ban) thì socket bị kick ngay; access token hết hạn tự nhiên thì socket vẫn sống (D-10, D-30).
-- **Room theo bản đồ:** `map:{mapId}:{instanceNo}`; vào map thì xếp vào instance đầu tiên chưa đầy (50), đầy hết thì tạo instance mới. Đổi khu thủ công (`zone:switch`) ở GĐ6.
+- **Room theo bản đồ:** `map:{mapId}:{instanceNo}`; vào map thì xếp vào instance đầu tiên chưa đầy (`MAP_INSTANCE_CAPACITY` = 50); đầy hết thì tạo instance mới, nhưng mỗi map tối đa `MAX_INSTANCES_PER_MAP` = 10 khu. Đủ 10 khu mà khu nào cũng đầy thì không bao giờ cho vượt sức chứa: handshake trả `SERVER_FULL`; qua portal thì bị đẩy lùi ra sát ngoài portal (`vx = 0`) + `system:notice` mức `warning` tối đa 1 lần mỗi `PORTAL_COOLDOWN_MS`. Trong `PORTAL_COOLDOWN_MS` sau mỗi `map:enter`, chạm portal không làm gì; respawn (rơi khỏi đáy map) giữ nguyên khu (D-38). Đổi khu thủ công (`zone:switch`) ở GĐ6.
 - **Đồng bộ trạng thái định kỳ:** snapshot mỗi tick, delta + keyframe 1 lần/giây (D-09); `player:stats` khi vào map và khi thay đổi.
 - **Interpolation ở client:** 100 ms cho thực thể khác; prediction + reconciliation cho nhân vật mình (Phần 2.4); tiêu chí mượt D-01.
-- **Kiểm tra dữ liệu ở server:** zod, 1 KB, token bucket 30 input/giây (D-35), vi phạm có cấu trúc, 10 vi phạm/10 giây → `kicked` `PROTOCOL_VIOLATION` (D-08); event lỗi chuẩn S→C `error { code, message }`; khi chưa ở trong map (chưa nhận `map:ready` cho `map:enter` gần nhất: trước `map:ready` đầu tiên của kết nối hoặc đang `LOADING`, định nghĩa đầy đủ ở [PROTOCOL.md](PROTOCOL.md) mục 3.4): `move:input` bị bỏ lặng lẽ, không tính vi phạm, không gửi `error`; event game khác (ví dụ `chat:send`) bị bỏ, trả `NOT_IN_GAME` (ack `{ ok: false, code: 'NOT_IN_GAME' }` hoặc `error`) và tính vi phạm; `time:ping`, `map:ready` luôn được nhận; client ngừng gửi `move:input` từ lúc nhận `map:enter` tới khi `map:ready` được ack `{ ok: true }` và xoá bộ đệm dự đoán khi bắt đầu chuyển map (D-29).
+- **Kiểm tra dữ liệu ở server:** zod, 1 KB, token bucket 30 input/giây (D-35), vi phạm có cấu trúc, 10 vi phạm/10 giây → `kicked` `PROTOCOL_VIOLATION` (D-08); event lỗi chuẩn S→C `error { code, message }`; khi chưa ở trong map (chưa nhận `map:ready` cho `map:enter` gần nhất: trước `map:ready` đầu tiên của kết nối, đang `LOADING`, hoặc server đã tự kích hoạt sau `MAP_READY_TIMEOUT_MS` mà chưa nhận `map:ready` (`readyReceived = false`, D-36); định nghĩa đầy đủ ở [PROTOCOL.md](PROTOCOL.md) mục 3.4): `move:input` bị bỏ lặng lẽ, không tính vi phạm, không gửi `error`; event game khác (ví dụ `chat:send`) bị bỏ, trả `NOT_IN_GAME` (ack `{ ok: false, code: 'NOT_IN_GAME' }` hoặc `error`) và tính vi phạm; `time:ping`, `map:ready` luôn được nhận; client ngừng gửi `move:input` và `chat:send` từ lúc nhận `map:enter` tới khi `map:ready` được ack `{ ok: true }` và xoá bộ đệm dự đoán khi bắt đầu chuyển map (D-29).
 - **Tự động reconnect và xử lý mất kết nối:** mất kết nối → thực thể chuyển `LINKDEAD`, ở lại trong map với input trung tính (rơi xuống nếu đang trên không rồi đứng yên, D-35), giữ 10 giây (`RECONNECT_GRACE_MS=10000`, D-10); client hiện lớp phủ `reconnect-overlay` và tự kết nối lại. Ngắt chủ động (`client namespace disconnect` khi đăng xuất hoặc `pagehide`) thì lưu và gỡ thực thể ngay (D-26).
 - **Khôi phục trạng thái người chơi:** kết nối lại trong thời gian grace → gắn socket mới vào thực thể cũ, `session:welcome` với `resumed: true`, spawn lại AOI; hết grace → lưu DB, xoá thực thể và presence. Server restart: tắt bình thường lệch ≤ 1 tile, sập lệch ≤ quãng đường của 1 chu kỳ lưu 10 giây (D-02).
 - **Không broadcast toàn bộ:** chỉ gửi dữ liệu trong phạm vi bản đồ và AOI (vào tầm khi |dx| ≤ 1000 và |dy| ≤ 700, ra tầm khi |dx| > 1200 hoặc |dy| > 900); chat bản đồ gửi cả instance. Snapshot và spawn chỉ chứa trường công khai: `eid` runtime, tên, tộc, cấp, ngoại hình, vị trí, anim, flags — không email, accountId hay characterId của người khác (D-32).
-- **Chat bản đồ:** 1–200 ký tự sau trim, tối đa 5 tin/10 giây/socket, lọc ký tự điều khiển, không lưu lịch sử ở GĐ1, client render text thuần (escape HTML) (D-11).
+- **Chat bản đồ:** 1–200 ký tự sau trim, tối đa 5 tin/10 giây mỗi nhân vật (bộ đếm gắn với `PlayerEntity`, không đặt lại khi reconnect/resume, [PROTOCOL.md](PROTOCOL.md) mục 5.5), lọc ký tự điều khiển, không lưu lịch sử ở GĐ1, client render text thuần (escape HTML) (D-11).
 - **Kiểm thử "2 trình duyệt":** 2 trình duyệt, 2 profile, hoặc `localhost` và `127.0.0.1`; dev cho phép CORS cả hai origin (D-06).
 
 **Giai đoạn triển khai: GĐ1** (nền tảng multiplayer + chat bản đồ); GĐ2 (đồng bộ chiến đấu); GĐ6 (chat đầy đủ, tổ đội, bang hội, đổi khu); GĐ7 (PK, giao dịch); GĐ9 (nhiều game server, sharding theo map).
@@ -644,7 +644,7 @@ Hỗ trợ chuột: từ GĐ1 mọi nút, cửa sổ và ô chat dùng được 
 | Nút mở giao diện | Nút menu mở các cửa sổ GĐ1 | GĐ1 | — |
 | Nút đánh, các nút kỹ năng | Bên phải, quanh nút nhảy | GĐ2 (nút đánh + 1 nút kỹ năng khởi đầu) / GĐ5 (đủ nút kỹ năng) | — |
 | Màn hình ngang | Màn hình dọc → lớp phủ "Xoay ngang thiết bị" và tạm dừng điều khiển | GĐ1 | `rotate-device-overlay` |
-| Nhiều kích thước màn hình | Zoom theo chiều cao viewport; hỗ trợ safe-area (tai thỏ); nút toàn màn hình | GĐ1 | — |
+| Nhiều kích thước màn hình | Zoom theo chiều cao viewport; hỗ trợ safe-area (tai thỏ); nút toàn màn hình, chỉ hiện khi `document.fullscreenEnabled` là `true` (Safari trên iPhone không hỗ trợ; không có nút giả, D-07, A-92) | GĐ1 | — |
 | Không phụ thuộc hover | Mọi thông tin hiển thị bằng chạm/bấm, không có tooltip chỉ hiện khi hover | GĐ1 | — |
 | Không để trình duyệt chiếm thao tác | `touch-action: none`; chặn pinch-zoom, double-tap zoom, kéo trang, menu chuột phải | GĐ1 | — |
 | Kích thước nút | Tối thiểu 48×48 CSS px | GĐ1 | — |
@@ -680,7 +680,7 @@ Mọi thao tác admin ghi `audit_logs`. Trước GĐ8: bảo trì bật bằng `
 | Tài khoản | `accounts`, `auth_sessions`, `password_reset_tokens` | GĐ1 |
 | Nhân vật, chỉ số, EXP | `characters` (giá trị lớn dùng BigInt) | GĐ1 |
 | Vật phẩm, trang bị | `item_templates`, `item_instances`, `item_ledger` | GĐ3 |
-| Tiền tệ | `characters.gold` (BigInt), `gems` (Int), `currency_ledger` | GĐ1 (vàng hiển thị), GĐ3 (ledger) |
+| Tiền tệ | `characters.gold` (BigInt), `gems` (Int), `currency_ledger` | GĐ1 (vàng hiển thị, D-34), GĐ3 (ledger) |
 | Kỹ năng | `skill_templates`, `character_skills` | GĐ5 |
 | Nhiệm vụ | `quest_templates`, `character_quests` | GĐ4 |
 | Giao dịch | `trade_logs`, `trade_log_items` | GĐ7 |
@@ -690,16 +690,16 @@ Mọi thao tác admin ghi `audit_logs`. Trước GĐ8: bảo trì bật bằng `
 | Yêu cầu | Cách đáp ứng |
 |---|---|
 | Database transaction | `prisma.$transaction`; Serializable cho giao dịch và nâng cấp, retry tối đa 3 lần (GĐ3+) |
-| Backup dữ liệu | Dev: `pnpm db:backup` (pg_dump). Production: pg_dump hằng ngày giữ 14 bản + WAL archiving/PITR, thử khôi phục hằng tháng; log audit giữ 180 ngày, ledger giữ vĩnh viễn |
+| Backup dữ liệu | Dev: `pnpm db:backup` (pg_dump), có từ GĐ3 ([ROADMAP.md](ROADMAP.md) NT3-10). Production: pg_dump hằng ngày giữ 14 bản + WAL archiving/PITR, thử khôi phục hằng tháng; log audit giữ 180 ngày, ledger giữ vĩnh viễn |
 | Migration | Prisma Migrate (`pnpm db:migrate`, `pnpm db:reset`); ràng buộc CHECK viết bằng SQL thô trong migration |
 | Phân quyền | Role `PLAYER`, `MODERATOR`, `GM`, `ADMIN`; guard JWT + guard role ở `apps/server/src/common/` |
-| Rate limiting | Redis cửa sổ trượt `rl:{scope}:{key}`; ngưỡng REST và socket cấu hình bằng env (D-13, D-17) |
+| Rate limiting | REST và kết nối socket (handshake): cửa sổ trượt trên Redis `rl:{scope}:{key}` (D-13, D-28). Event socket (`move:input`, `chat:send`, `time:ping`, `map:ready`): bộ đếm trong RAM của server game (token bucket hoặc vòng đệm), không gọi Redis mỗi message; `move:input` theo D-35. Mọi ngưỡng cấu hình bằng env (D-17); bảng đầy đủ ở [PROTOCOL.md](PROTOCOL.md) mục 9 |
 | Validate input | zod schema dùng chung (`ZodValidationPipe` cho REST, validate mọi event socket) (D-08) |
 | Chống spam | Chat 5 tin/10 giây (D-11); 10 vi phạm/10 giây → kick (D-08); idle 30 phút → `IDLE_TIMEOUT` |
-| Chống replay request | `seq` tăng dần cho `move:input`; refresh token xoay vòng, dùng lại → thu hồi cả họ (D-12); token đặt lại mật khẩu dùng một lần (D-13); `requestId` idempotency `idem:{requestId}` 5 phút (GĐ3+) |
+| Chống replay request | `seq` tăng dần cho `move:input`; refresh token xoay vòng, dùng lại ở mọi thế hệ → thu hồi cả họ (D-12, D-43); token đặt lại mật khẩu dùng một lần (D-13); `requestId` idempotency `idem:{requestId}` 5 phút (GĐ3+) |
 | Kiểm tra quyền sở hữu vật phẩm | Mọi thao tác kiểm `ownerCharacterId` trong transaction có khoá dòng; hàng đợi thao tác tuần tự theo nhân vật (GĐ3+) |
 | Ghi log hoạt động quan trọng | `audit_logs`: đăng nhập thành công/thất bại, xoá nhân vật, kick vi phạm, `dev.stats.set`, thao tác admin |
-| Không để bí mật ở frontend | Client chỉ có biến `VITE_*` công khai; access token chỉ trong RAM; refresh token trong cookie httpOnly `dw_rt` (`SameSite=Strict`, `Path=/api/auth`, `Secure` ở production); `.env` không commit; ở production thiếu `JWT_ACCESS_SECRET` thì server từ chối khởi động (D-03) |
+| Không để bí mật ở frontend | Client chỉ có biến `VITE_*` công khai; access token chỉ trong RAM; refresh token trong cookie httpOnly `dw_rt` (`SameSite=Strict`, `Path=/api/auth`, `Secure` ở production); `.env` không commit; ở production thiếu `JWT_ACCESS_SECRET` hoặc `REFRESH_TOKEN_SECRET` thì server từ chối khởi động (D-03, D-17) |
 
 Bổ sung: `helmet`; CORS theo danh sách `CORS_ORIGINS`; endpoint dùng cookie kiểm header `Origin`; thu hồi sớm access token bằng `auth:revoked:sid:{sid}`; công cụ dev (`/api/dev/*`) trả 404 khi không phải `NODE_ENV=development` + `DEV_TOOLS=true` (D-16, D-19).
 
@@ -811,7 +811,7 @@ Mỗi giai đoạn phải: có code thực tế; chạy được; kiểm tra đ�
 ## Quy trình bắt đầu
 
 1. **Đọc tài liệu theo thứ tự:** [DECISIONS.md](DECISIONS.md) → [LEGAL.md](LEGAL.md) → file này → [ARCHITECTURE.md](ARCHITECTURE.md) → [PROTOCOL.md](PROTOCOL.md) → [DATABASE.md](DATABASE.md) → [ROADMAP.md](ROADMAP.md) → [ASSUMPTIONS.md](ASSUMPTIONS.md) → [ASSETS.md](ASSETS.md) → [qa/TEST_PLAN.md](qa/TEST_PLAN.md) (chỉ đọc).
-2. **Kết thúc GĐ0:** trưởng dự án duyệt bộ tài liệu; session chính đặt `CLAUDE.md` vào gốc repo. Chưa có quyết định duyệt thì không viết code.
+2. **Kết thúc GĐ0:** trưởng dự án duyệt bộ tài liệu, kể cả các sửa theo báo cáo QA GĐ0 (D-39..D-43); `CLAUDE.md` đã có ở gốc repo và do session chính cập nhật. Chưa có quyết định duyệt thì không viết code. *(Đã xong: trưởng dự án giao danh sách sửa theo báo cáo QA GĐ0 kèm lệnh bắt đầu GĐ1 ngay sau commit sửa lỗi; QA kiểm lại bản sửa song song.)*
 3. **Mở đầu GĐ1 — dựng khung:** `pnpm-workspace.yaml` gồm `apps/*`, `packages/*`, `qa` (D-21); `package.json` gốc với `packageManager` pnpm 9.15 và `engines` Node >= 22.12; `tsconfig.base.json` strict; `eslint.config.js`, `.prettierrc`; `docker-compose.yml` (postgres, redis, mailpit, volume có tên, init script tạo DB `dragonworld_test`); `apps/server/.env.example`; script quét bản quyền trong bước lint theo [LEGAL.md](LEGAL.md) mục 5.
 4. **Thứ tự xây dựng GĐ1** (task chi tiết và tiêu chí ở [ROADMAP.md](ROADMAP.md)): (a) `@dw/shared` — hằng số, `stepPlayer`, collision grid, parse/validate map, schema giao thức, `races.ts`, luật tên, kèm unit test; (b) server hạ tầng + auth + nhân vật + bảo trì/thông báo + health; (c) client màn Boot/Login/CharacterSelect; (d) world: MapInstance, game loop 20 Hz, movement, AOI, portal, session/presence/reconnect; (e) client game: scene, prediction/reconciliation, interpolation, camera, parallax, tải asset theo map; (f) chat bản đồ, HUD, công cụ dev (D-16, D-18, D-19); (g) điều khiển mobile; (h) `pnpm seed:bots` (tài khoản `bot001`…, số lượng `SEED_BOT_COUNT`, mật khẩu từ `SEED_BOT_PASSWORD` — D-20), `tools/load-bot`, đo theo D-05.
 5. **Lệnh khởi động chuẩn (D-03, D-33):** `docker compose up -d` → `pnpm install` → `pnpm bootstrap` → `pnpm dev` (server :3000, client :5173). Test (D-04): `pnpm test:unit` (không cần Docker), `pnpm test:e2e` (cần Docker), `pnpm test` chạy cả hai.

@@ -5,7 +5,7 @@
 | Phiên bản | 1.0 |
 | Ngày | 2026-11-27 |
 | Giai đoạn | GĐ0 (chỉ tài liệu) — kiến trúc áp dụng từ GĐ1 |
-| Căn cứ | [DECISIONS.md](DECISIONS.md) (D-01..D-38). Khi mâu thuẫn, DECISIONS.md đúng |
+| Căn cứ | [DECISIONS.md](DECISIONS.md) (D-01..D-43). Khi mâu thuẫn, DECISIONS.md đúng |
 | Liên quan | [MASTER_SPEC.md](MASTER_SPEC.md) · [PROTOCOL.md](PROTOCOL.md) · [DATABASE.md](DATABASE.md) · [ROADMAP.md](ROADMAP.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [ASSETS.md](ASSETS.md) · [LEGAL.md](LEGAL.md) |
 
 Cách đọc:
@@ -131,7 +131,7 @@ D:\nro
 │  │  └─ vite.config.ts        # không có thư mục tests/ riêng: unit test client `*.spec.ts` đặt cạnh code
 │  ├─ server/                  # @dw/server — NestJS 11
 │  │  ├─ prisma/               # schema.prisma, migrations/, seed.ts (xem DATABASE.md)
-│  │  ├─ test/                 # *.int-spec.ts — integration với DB dragonworld_test + Redis DB 1
+│  │  ├─ test/                 # *.int-spec.ts — integration với DB dragonworld_test + Redis DB 1; global-setup.ts, support/reset-test-data.ts (resetTestData, dùng chung với Playwright)
 │  │  └─ src/
 │  │     ├─ main.ts, app.module.ts
 │  │     ├─ infra/             # config/ (zod env), prisma/, redis/, mail/, logger/
@@ -147,12 +147,12 @@ D:\nro
 │     │  ├─ map/               # tiled-types.ts, parse-tiled-map.ts, map-registry.ts, validate-map.ts
 │     │  ├─ race/              # races.ts — 3 tộc HUMAN/SPIRIT/BLOOD, chỉ số gốc, bảng màu ngoại hình
 │     │  ├─ config/            # progression.ts — bảng EXP tạm `expThreshold`, cấp tối đa `MAX_LEVEL` (D-37), server và HUD dùng chung
-│     │  ├─ character/         # name-rules.ts, stats.ts (chỉ số dẫn xuất; level/expToNext đọc từ config/progression.ts)
+│     │  ├─ character/         # name-rules.ts (toCharacterName), reserved-names.ts (tên cấm 2 lớp, D-42), stats.ts (chỉ số dẫn xuất; level/expToNext đọc từ config/progression.ts)
 │     │  └─ index.ts
 │     └─ content/
 │        ├─ maps/              # dawn_village.tmj, windy_meadow.tmj (Tiled JSON)
 │        └─ seed/              # JSON seed cho template (GĐ2+)
-├─ e2e/                        # Playwright (playwright.config.ts ở gốc)
+├─ e2e/                        # Playwright (playwright.config.ts ở gốc), global-setup.ts gọi resetTestData (DATABASE.md mục 8.6)
 ├─ tools/                      # bootstrap/ (pnpm bootstrap), load-bot/ (bot tải), copyright-scan/
 ├─ qa/                         # package của QA trong workspace (D-21) — dev KHÔNG sửa
 ├─ docker/
@@ -194,12 +194,12 @@ Mỗi module có dạng `modules/<x>/{<x>.module.ts, <x>.service.ts, <x>.control
 | — hỗ trợ | `common/` | `JwtAuthGuard`, `RolesGuard`, `ZodValidationPipe`, `RateLimitGuard` + `@RateLimit()`, `AllExceptionsFilter`, `AccessTokenVerifier`, `DomainEventBus` | config, redis | 1 |
 | AuthModule | `modules/auth` | register, login, refresh (rotation + phát hiện dùng lại), logout, forgot/reset, me; khoá tài khoản (D-12, D-13); phát `SessionRevoked` | account, server-status, mail, audit, prisma, redis, common | 1 |
 | — hỗ trợ | `modules/account` | Tra cứu/tạo tài khoản, role (`PLAYER`/`MODERATOR`/`GM`/`ADMIN`), trạng thái `ACTIVE`/`BANNED` | prisma, audit | 1 |
-| CharacterModule | `modules/character` | REST `/api/characters`, luật tên NFC (D-15), giới hạn `MAX_CHARACTERS_PER_ACCOUNT`, xoá mềm; `CharacterRepository.loadForPlay`; `character-persistence.service.ts` `saveRuntimeState` (lệnh `updateMany` do `PersistenceService` gọi, [DATABASE.md](DATABASE.md) mục 11.4) | prisma, audit, common | 1 |
+| CharacterModule | `modules/character` | REST `/api/characters`, luật tên `toCharacterName` (D-15) và tên cấm (D-42), giới hạn `MAX_CHARACTERS_PER_ACCOUNT`, xoá mềm; `CharacterRepository.loadForPlay`; `character-persistence.service.ts` `saveRuntimeState` (lệnh `updateMany` do `PersistenceService` gọi, [DATABASE.md](DATABASE.md) mục 11.4) | prisma, audit, common | 1 |
 | WorldModule | `modules/world` | `GameLoopService`, `MapInstanceManager`, `AoiService`, `SnapshotBuilder`, `PersistenceService`, `WorldTransport` (AR-07), `MetricsService` (AR-05) | map, movement, character | 1 |
 | MapModule | `modules/map` | Đọc `.tmj` lúc khởi động, `parse-tiled-map` + `validate-map` (lỗi thì không khởi động), dựng `CollisionGrid`, portal, spawn, zone | config | 1 |
 | MovementModule | `modules/movement` | `input-processor.ts`: nhận input vào hàng đợi, token bucket và ngân sách di chuyển (D-35), gọi `stepPlayer`, `deriveAnim` (mục 9.1) | map | 1 |
 | ChatModule | `modules/chat` | `chat:send` kênh `map` (D-11), `normalizeChatText`; interface `ChatBus` với `LocalChatBus` (GĐ1), `RedisChatBus` (GĐ6/9) | world | 1 (bản đồ), 6 (đầy đủ) |
-| — hỗ trợ | `modules/session` | `GameGateway` `/game`: handshake, presence, kick đăng nhập trùng, LINKDEAD/grace, định tuyến event, `ViolationTracker`, rate limit theo socket trong RAM | common, world, movement, chat, character, server-status, redis, audit | 1 |
+| — hỗ trợ | `modules/session` | `GameGateway` `/game`: handshake, presence, kick đăng nhập trùng, LINKDEAD/grace, định tuyến event, `ViolationTracker`, rate limit trong RAM (theo socket; chat theo `PlayerEntity`) | common, world, movement, chat, character, server-status, redis, audit | 1 |
 | — hỗ trợ | `modules/server-status` | `MAINTENANCE_MODE` (D-14), `announcements`, điều khoản trong `server_settings`; `GET /api/public/status`, `GET /api/public/terms` | prisma, config | 1 |
 | — hỗ trợ | `modules/audit` | `AuditService.record({ action, actorAccountId, targetId, ip, meta })` ghi `audit_logs` bất đồng bộ | prisma | 1 |
 | — hỗ trợ | `modules/health` | `GET /health` (D-19) | prisma, redis | 1 |
@@ -290,7 +290,8 @@ Một thư mục `features/<x>` chỉ được tạo khi module BE tương ứng
 stateDiagram-v2
   [*] --> Boot
   Boot --> CharacterSelect: refresh im lặng thành công
-  Boot --> Login: không có phiên hợp lệ
+  Boot --> Login: không có phiên hợp lệ (refresh 401) hoặc refresh 403 ACCOUNT_BANNED
+  Boot --> Maintenance: refresh 503 MAINTENANCE
   Boot --> ResetPassword: URL reset-password có token
   Login --> Register: bấm Đăng ký
   Register --> CharacterSelect: đăng ký xong (đăng nhập luôn)
@@ -304,8 +305,8 @@ stateDiagram-v2
   CharacterSelect --> Game: bấm Vào game
   Game --> CharacterSelect: kicked LOGGED_IN_ELSEWHERE, PROTOCOL_VIOLATION, IDLE_TIMEOUT hoặc CHARACTER_DELETED
   Game --> CharacterSelect: connect_error SERVER_FULL hoặc CHARACTER_NOT_FOUND, kể cả khi nối lại
-  Game --> Login: đăng xuất, refresh thất bại, ban, phiên bị thu hồi
-  Game --> Maintenance: MAINTENANCE
+  Game --> Login: đăng xuất, refresh 401, ban (kể cả refresh 403), phiên bị thu hồi
+  Game --> Maintenance: MAINTENANCE, kể cả refresh 503
   Maintenance --> CharacterSelect: hết bảo trì
   CharacterSelect --> Login: đăng xuất
 ```
@@ -358,7 +359,7 @@ Cấu hình game: `type: Phaser.AUTO`, `pixelArt: true`, `roundPixels: true`, `d
 
 | Scene | Vai trò |
 |---|---|
-| `boot-scene.ts` | Sinh texture placeholder dùng chung (3 tộc × ngoại hình, UI canvas) bằng `procedural/`, đăng ký đúng key mà atlas thật sẽ dùng |
+| `boot-scene.ts` | Sinh texture placeholder dùng chung (UI canvas) bằng `procedural/`, đăng ký đúng key mà atlas thật sẽ dùng. Texture nhân vật (3 tộc × 2 giới tính × ngoại hình) **không** sinh trước ở đây mà sinh lười lần đầu có entity hoặc preview cần, key có hậu tố `_g{0\|1}` (D-40, [ASSETS.md](ASSETS.md) mục 4.4, 4.5) |
 | `world-scene.ts` | Tilemap + 4 layer, decor, entity, chạy các system theo thứ tự bên dưới |
 | `transition-scene.ts` | Lớp phủ trên cùng: fade-out 300 ms, thanh tiến độ tải, fade-in 300 ms |
 
@@ -366,17 +367,17 @@ Thứ tự trong `WorldScene.update(time, deltaMs)`:
 1. `prediction-system`: cộng dồn `deltaMs`; nếu vượt `CLIENT_MAX_STEPS_PER_FRAME × TICK_MS` (200 ms) thì đặt lại về 50 ms (tab vừa hiện lại, không gửi dồn). Khi đang `ACTIVE` và còn ≥ 50 ms: `input-system.sample()` → gửi `move:input` → `stepPlayer` cục bộ.
 2. `interpolation-system.update(now)` cho thực thể khác.
 3. Vị trí vẽ nhân vật mình = nội suy giữa 2 trạng thái dự đoán gần nhất (`alpha = accumulator / 50`) + offset làm mượt.
-4. `camera-system` (follow, deadzone nhỏ, bounds = map, zoom = clamp(chiều cao viewport CSS / 640, 1, 3)), sau đó `parallax-system` (`far` 0.15, `near` 0.45).
+4. `camera-system` (follow, deadzone nhỏ, bounds = map, zoom = clamp(chiều cao viewport CSS / 640, 1, 3) × DPR như mục 18), sau đó `parallax-system` (`far` 0.15, `near` 0.45).
 5. Đồng bộ nameplate; cập nhật trạng thái `__DW_DEBUG__` mỗi frame (chỉ khi dev; số đo D-01 tính theo từng frame, mục 16.3); phát `minimap:update` (4 Hz).
 
 ### 6.5 Vòng đời asset theo map
 
 `map-asset-manifest.ts` khai báo `Record<MapId, { tilemapUrl: string; textures: TextureKey[] }>`. URL `.tmj` lấy bằng `import url from '@dw/shared/content/maps/dawn_village.tmj?url'`.
 
-1. Nhận `map:enter` → ngừng gửi `move:input` (D-29), `TransitionScene` fade-out 300 ms (bỏ qua khi `resume` và scene vẫn đúng map), xoá entity khác và buffer pending, đặt nhân vật tại `spawn`.
+1. Nhận `map:enter` → ngừng gửi `move:input` và `chat:send` (D-29, D-36; ô `chat-input` vẫn giữ chữ đang gõ), `TransitionScene` fade-out 300 ms (bỏ qua khi `resume` và scene vẫn đúng map), xoá entity khác và buffer pending, đặt nhân vật tại `spawn`.
 2. `needed = manifest[mapId].textures`; chỉ tải hoặc sinh phần chưa có trong `textures`. Mỗi key có bộ đếm tham chiếu `refCount`.
 3. Dựng tilemap và layer, so `mapVersion` trong `map:enter` với thuộc tính `version` của file `.tmj` đã bundle; lệch thì tải lại trang vì client đã cũ ([PROTOCOL.md](PROTOCOL.md) mục 5).
-4. Gửi `map:ready`; không gửi lại `move:input` trước khi nhận ack `{ ok: true }` (D-29); fade-in 300 ms sau `world:snapshot` đầu tiên.
+4. Gửi `map:ready`; không gửi lại `move:input` hay `chat:send` trước khi nhận ack `{ ok: true }`; nhận ack thì `connection` sang `active` và gửi lại ngay, không chờ snapshot (D-29, mục 13.1); fade-in 300 ms sau `world:snapshot` đầu tiên.
 5. Sau fade-in, giảm `refCount` các key của map cũ. Key về 0 và không nằm trong `SHARED_TEXTURE_KEYS` (nhân vật, UI) thì `textures.remove(key)`, đồng thời `cache.tilemap.remove(oldMapKey)`.
 
 ## 7. Luồng dữ liệu
@@ -398,11 +399,11 @@ sequenceDiagram
   C->>A: POST /api/auth/refresh, cookie dw_rt, giữ Web Lock dw-auth-refresh
   alt cookie hợp lệ
     A->>R: rate limit refresh theo IP
-    A->>P: tìm auth_sessions theo SHA-256, xoay vòng token
-    A-->>C: 200 accessToken và Set-Cookie dw_rt mới
-    C->>A: GET /api/auth/me với Bearer
-    A-->>C: account, chuyển sang CharacterSelect
-  else không có cookie hoặc hết hạn
+    A->>A: kiểm định dạng và MAC HMAC-SHA256 của token, D-43
+    A->>P: đọc auth_sessions theo sid, so gen với currentGen, kiểm ban và bảo trì, rồi xoay vòng bằng compare-and-swap
+    A-->>C: 200 accessToken, account và Set-Cookie dw_rt mới
+    C->>C: chuyển sang CharacterSelect
+  else không có cookie, MAC sai, phiên hết hạn hoặc bị thu hồi
     A-->>C: 401 REFRESH_INVALID, chuyển sang Login
     U->>C: nhập login, password, rememberMe
     C->>A: POST /api/auth/login
@@ -425,7 +426,7 @@ sequenceDiagram
   end
 ```
 
-JWT sống 15 phút. Cookie `dw_rt`: có "ghi nhớ" thì 30 ngày, không thì là cookie phiên, server giới hạn 12 giờ (D-12). Mọi lệnh refresh của mọi tab được tuần tự hoá bằng Web Locks API (`navigator.locks.request('dw-auth-refresh', ...)`) cộng một promise single-flight trong mỗi tab. Server không có khoảng ân hạn: token cũ bị dùng lại là thu hồi cả `sid` ngay (D-12); việc tuần tự hoá giữa các tab hoàn toàn do client đảm nhận. Tài khoản đang khoá trả 429 `TOO_MANY_ATTEMPTS` với câu chung "Thử lại sau ít phút" (D-13).
+JWT sống 15 phút. Cookie `dw_rt`: có "ghi nhớ" thì `Max-Age` bằng thời gian còn lại của phiên (30 ngày lúc đăng nhập, không gia hạn khi xoay), không thì là cookie phiên, server giới hạn 12 giờ (D-12). Mọi lệnh refresh của mọi tab được tuần tự hoá bằng Web Locks API (`navigator.locks.request('dw-auth-refresh', ...)`) cộng một promise single-flight trong mỗi tab. Server không có khoảng ân hạn: token có MAC đúng nhưng thuộc thế hệ cũ (`gen < currentGen`, cách bao nhiêu vòng cũng vậy) là thu hồi cả `sid` ngay; MAC sai chỉ trả 401, không thu hồi; refresh bị từ chối vì `BANNED` (403) hay bảo trì (503) không xoay token nên token cũ vẫn dùng được (D-12, D-43, [PROTOCOL.md](PROTOCOL.md) mục 10.5); việc tuần tự hoá giữa các tab hoàn toàn do client đảm nhận. Tài khoản đang khoá trả 429 `TOO_MANY_ATTEMPTS` với câu chung "Thử lại sau ít phút" (D-13).
 
 ### 7.b Chọn nhân vật → vào map → snapshot
 
@@ -450,9 +451,9 @@ sequenceDiagram
     G-->>C: map:enter dawn_village, reason login
     Note over C: fade-out, tải asset, dựng WorldScene
     C->>G: map:ready mapId, instanceId (ack)
-    G->>W: ACTIVE ngay trong handler, socket vào room map:dawn_village:1, đặt lại view
+    G->>W: ACTIVE và readyReceived true ngay trong handler, socket vào room map:dawn_village:1, đặt lại view
     G-->>C: ack ok true (PROTOCOL.md mục 5.4)
-    Note over C: từ đây mới gửi lại move:input (D-29)
+    Note over C: connection sang active ngay khi nhận ack, từ đây mới gửi lại move:input và chat:send (D-29)
     Note over W: spawn, stats, notice đi ở bước 4b của tick kế tiếp
     W-->>C: entity:spawn toàn bộ AOI
     W-->>C: player:stats
@@ -584,7 +585,7 @@ Một socket game cho mỗi tài khoản (D-10). Mọi kết nối của một t
 | Tiêu chí GĐ1 | 20 bot/1 map → 20 ± 1 Hz, p99 ≤ 25 ms; không tick nào > 50 ms vì ghi DB | D-05, TC-P1-PERF-06 |
 | Bắt kịp | tối đa `MAX_CATCH_UP_TICKS=3` tick dồn; chậm hơn thì bỏ tick, tăng `tick.skipped`, `tick` vẫn cộng số tick bị bỏ và entity `ACTIVE` có `readyReceived = true` được cộng ngân sách di chuyển tương ứng (trần 25, D-35) | AR-24, AR-33 |
 
-Mọi việc tốn thời gian đều chạy **ngoài** tick: query Prisma (async), Redis, argon2 (chỉ dùng `hash`/`verify` async của `@node-rs/argon2`, chạy trên thread pool, cấm bản `*Sync`), gửi mail. Handler `move:input` chỉ validate rồi đẩy vào hàng đợi; handler `map:ready` chỉ đổi vòng đời sang `ACTIVE`, cho socket vào room, đặt lại `view` và bật `activationPending` rồi ack; `entity:spawn` và `player:stats` đi ở bước 4b của tick kế tiếp (mục 7.b, [PROTOCOL.md](PROTOCOL.md) mục 5.4); không handler nào sửa trạng thái vật lý.
+Mọi việc tốn thời gian đều chạy **ngoài** tick: query Prisma (async), Redis, argon2 (chỉ dùng `hash`/`verify` async của `@node-rs/argon2`, chạy trên thread pool, cấm bản `*Sync`), gửi mail. Handler `move:input` chỉ validate rồi đẩy vào hàng đợi; handler `map:ready` chỉ đổi vòng đời sang `ACTIVE`, tắt cờ `LINKDEAD`, cho socket vào room, đặt lại `view`, bật `activationPending` và đặt `readyReceived = true` rồi ack (entity đã `ACTIVE` vì server tự kích hoạt hoặc gửi trùng thì chỉ đặt `readyReceived = true` rồi ack, D-36); `entity:spawn` và `player:stats` đi ở bước 4b của tick kế tiếp (mục 7.b, [PROTOCOL.md](PROTOCOL.md) mục 5.4); không handler nào sửa trạng thái vật lý.
 
 ### 8.2 Thứ tự thao tác mỗi tick
 
@@ -597,11 +598,11 @@ runTick(tick, now):
                    gỡ entity LINKDEAD hết grace (linkdeadUntil < now); gỡ entity đã đánh dấu rời game
   2. Với mỗi MapInstance (theo instanceId), với mỗi entity ACTIVE/LINKDEAD (theo eid tăng dần):
        2a. Movement : processInputsForTick(p) — ngân sách, input, stepPlayer (mục 9.1); LINKDEAD hoặc readyReceived = false chạy input trung tính, không tính ngân sách (D-35); entity LOADING không được duyệt, đứng yên tại spawn của map:enter (PROTOCOL.md 7.2)
-       2b. Biên map : rơi khỏi đáy → ACTIVE: đưa vào danh sách chuyển tới chính map đó, spawn `default`, `map:enter { reason: 'respawn' }` (A-81, PROTOCOL.md 5.8);
-                      LINKDEAD: đặt lại ngay về spawn `default` của khu hiện tại, vx = vy = 0, đặt dirty, giữ LINKDEAD, không qua
+       2b. Biên map : rơi khỏi đáy → ACTIVE: đưa vào danh sách chuyển tới chính khu đó (giữ nguyên khu, D-38), spawn `default`, `map:enter { reason: 'respawn' }` (A-81, PROTOCOL.md 5.8);
+                      LINKDEAD (D-39): đặt lại ngay về spawn `default` của khu hiện tại, vx = vy = 0, đặt dirty, giữ LINKDEAD, không qua
                       LOADING, không gửi map:enter; client nhận vị trí mới qua map:enter { reason: 'resume' } khi nối lại hoặc
                       world:snapshot đầu tiên sau khi kích hoạt (snap, PROTOCOL.md 7.6)
-       2c. Portal   : chỉ xét entity ACTIVE; LINKDEAD chồng portal thì bỏ qua (không chuyển, không đẩy lùi, không thông báo).
+       2c. Portal   : chỉ xét entity ACTIVE; LINKDEAD chồng portal thì bỏ qua (không chuyển, không đẩy lùi, không thông báo, D-39).
                       ACTIVE: hitbox chồng portal → còn trong PORTAL_COOLDOWN_MS (portalCooldownUntil = now + 1000, đặt mỗi lần
                       gửi map:enter) thì bỏ qua, không đẩy lùi, không thông báo; cấp < minLevel thì đẩy lùi (đặt x
                       sát ngoài hình chữ nhật portal ở phía x đầu tick, vx = 0) + system:notice warning tối đa 1 lần
@@ -721,7 +722,7 @@ Nguồn sự thật: [PROTOCOL.md](PROTOCOL.md) mục 7.1–7.2 (`modules/moveme
 
 | Pha | Chạy ở | Việc làm |
 |---|---|---|
-| Nhận | Handler `move:input` (`session` → `movement`) | Middleware theo [PROTOCOL.md](PROTOCOL.md) mục 3.4: allowlist → cổng trạng thái → token bucket 30/s, sức chứa 60 (D-35) → zod → luật nghiệp vụ. **Chưa ở trong map** (server chưa nhận `map:ready` cho `map:enter` hiện hành: trước `map:ready` đầu tiên của kết nối hoặc đang `LOADING`): `move:input` bị bỏ lặng lẽ ngay tại cổng trạng thái, không qua rate limit hay zod, không xếp hàng, không cập nhật `lastAcceptedSeq`, không tính vi phạm, không gửi `error` (D-29). **Đang `ACTIVE`**: hợp lệ khi `seq > lastAcceptedSeq` (tăng ngặt, không giới hạn bước nhảy); seq cũ/trùng → `SEQ_INVALID` (tính vi phạm, chống replay), không cập nhật `lastAcceptedSeq`; xếp hàng tối đa `INPUT_QUEUE_MAX` = 20, đầy thì bỏ input cũ nhất, không báo lỗi, không tính vi phạm (D-35); lọc nút theo mặt nạ GĐ1 `LEFT\|RIGHT\|JUMP\|WALK` = 15; nút khác 0 thì cập nhật `lastActiveAt` (cho `IDLE_TIMEOUT`). Handler không mô phỏng |
+| Nhận | Handler `move:input` (`session` → `movement`) | Middleware theo [PROTOCOL.md](PROTOCOL.md) mục 3.4: allowlist → cổng trạng thái → token bucket 30/s, sức chứa 60 (D-35) → zod → luật nghiệp vụ. **Chưa ở trong map** (`readyReceived = false`, D-36: server chưa nhận `map:ready` cho `map:enter` gần nhất, gồm trước `map:ready` đầu tiên của kết nối, đang `LOADING`, và cả khi server đã tự kích hoạt entity sau `MAP_READY_TIMEOUT_MS` nhưng chưa nhận `map:ready`): `move:input` bị bỏ lặng lẽ ngay tại cổng trạng thái, không qua rate limit hay zod, không xếp hàng, không cập nhật `lastAcceptedSeq`, không tính vi phạm, không gửi `error` (D-29, D-36). **Đã ở trong map** (`readyReceived = true`): hợp lệ khi `seq > lastAcceptedSeq` (tăng ngặt, không giới hạn bước nhảy); seq cũ/trùng → `SEQ_INVALID` (tính vi phạm, chống replay), không cập nhật `lastAcceptedSeq`; xếp hàng tối đa `INPUT_QUEUE_MAX` = 20, đầy thì bỏ input cũ nhất, không báo lỗi, không tính vi phạm (D-35); lọc nút theo mặt nạ GĐ1 `LEFT\|RIGHT\|JUMP\|WALK` = 15; nút khác 0 thì cập nhật `lastActiveAt` (cho `IDLE_TIMEOUT`). Handler không mô phỏng |
 | Mô phỏng | Bước 2a của tick (mục 8.2) | ngân sách +1 (trần `INPUT_BUDGET_MAX` = 25, vào map bắt đầu `INPUT_BUDGET_START` = 5); xử lý tối đa `MAX_INPUTS_PER_TICK` = 3 input, mỗi input `lastProcessedSeq = seq` (được ack); còn ngân sách thì `stepPlayer` và −1, hết ngân sách thì bỏ input; tick không có input thì không step tối đa `INPUT_STALL_MAX_TICKS` = 10 tick, từ tick thứ 11 chạy input trung tính và vẫn −1 ngân sách; vượt ngân sách liên tục quá 2 s → vi phạm `INPUT_OVER_BUDGET`; entity `LINKDEAD` hoặc `readyReceived = false` chạy input trung tính, không tính ngân sách (D-35, D-36) |
 
 Event game khác gửi khi chưa ở trong map (ví dụ `chat:send`) → `NOT_IN_GAME` và tính vi phạm; `time:ping`, `map:ready` luôn được nhận (D-29).
@@ -821,7 +822,7 @@ export interface PlayerEntity {
 ```
 
 - Sức chứa `MAP_INSTANCE_CAPACITY=50`, tính cả LOADING và LINKDEAD (chỗ được giữ trong lúc grace).
-- Xếp khu tự động: duyệt `instanceNo` tăng dần, chọn khu đầu tiên còn chỗ. Hết chỗ thì tạo khu mới với số nhỏ nhất chưa dùng, tối đa `MAX_INSTANCES_PER_MAP=10`; đã đủ 10 khu đầy thì handshake trả `SERVER_FULL` ([PROTOCOL.md](PROTOCOL.md) mục 2.2); portal tới map như vậy bị huỷ, người chơi bị đẩy lùi và nhận `system:notice warning` (mục 8.2 bước 3, [PROTOCOL.md](PROTOCOL.md) mục 5.14). Respawn giữ nguyên khu hiện tại, không xếp khu lại. Đổi khu thủ công (`zone:switch`) để GĐ6.
+- Xếp khu tự động: duyệt `instanceNo` tăng dần, chọn khu đầu tiên còn chỗ. Hết chỗ thì tạo khu mới với số nhỏ nhất chưa dùng, tối đa `MAX_INSTANCES_PER_MAP=10`; đã đủ 10 khu đầy thì handshake trả `SERVER_FULL` ([PROTOCOL.md](PROTOCOL.md) mục 2.2); portal tới map như vậy bị huỷ, người chơi bị đẩy lùi và nhận `system:notice warning` tối đa 1 lần mỗi `PORTAL_COOLDOWN_MS` (D-38, mục 8.2 bước 3, [PROTOCOL.md](PROTOCOL.md) mục 5.14). Respawn giữ nguyên khu hiện tại, không xếp khu lại (D-38). Đổi khu thủ công (`zone:switch`) để GĐ6.
 - Khu 1 của mỗi map được tạo lúc khởi động và không bao giờ bị huỷ (từ GĐ2 còn giữ quái và boss). Khu từ 2 trở lên bị huỷ sau 60 s trống (AR-11).
 - Socket vào room `map:{mapId}:{instanceNo}` khi entity chuyển ACTIVE, rời room khi bị gỡ khỏi khu (portal, rời game, LINKDEAD). HUD hiển thị "Khu {instanceNo}".
 
@@ -875,18 +876,18 @@ Vùng đệm 200 px ngăn thực thể đứng ngay mép tầm bị spawn rồi 
 
 | Key | Kiểu | TTL | Ghi bởi |
 |---|---|---|---|
-| `auth:fail:acc:{accountId}` | string (INCR) | 15 phút (`LOGIN_FAIL_WINDOW_MIN`), đặt ở lần sai đầu | auth |
+| `auth:fail:acc:{accountId}` | string (INCR) | 15 phút (`LOGIN_FAIL_WINDOW_MIN`), cửa sổ cố định: TTL chỉ đặt ở lần sai đầu (`SET {key} 0 EX {cửa sổ} NX` rồi `INCR` trong một `MULTI`), các lần sai sau không gia hạn | auth |
 | `auth:fail:acc:nx:{sha256(loginKey)}` | string (INCR) | như trên; khoá giả lập cho tên/email không tồn tại | auth ([PROTOCOL.md](PROTOCOL.md) mục 10.2) |
 | `auth:lock:acc:{accountId}` | string | 15 phút (`LOGIN_LOCK_MIN`) | auth (D-13) |
 | `auth:lock:acc:nx:{sha256(loginKey)}` | string | 15 phút (`LOGIN_LOCK_MIN`); khoá giả lập cho tên/email không tồn tại, trả `TOO_MANY_ATTEMPTS` như tài khoản thật | auth ([PROTOCOL.md](PROTOCOL.md) mục 10.2) |
 | `auth:revoked:sid:{sid}` | string | `ACCESS_TOKEN_TTL_SEC` + 5 s (905 s), cố định — ≥ thời hạn còn lại của mọi access token của `sid` (cộng 5 s lệch đồng hồ cho phép khi xác minh JWT) | auth |
-| `rl:{scope}:{key}` | sorted set (cửa sổ trượt, Lua: ZREMRANGEBYSCORE + ZCARD + ZADD) | bằng độ dài cửa sổ | common/rate-limit |
+| `rl:{scope}:{key}` | sorted set (cửa sổ trượt, Lua: ZREMRANGEBYSCORE + ZCARD + ZADD + PEXPIRE) | bằng độ dài cửa sổ | common/rate-limit |
 | `presence:acc:{accountId}` | hash `{ instanceId, socketId, characterId, mapId, since }`; `instanceId` = `GAME_INSTANCE_ID` (AR-10) | 60 s, làm mới mỗi 20 s | session |
 | `online:chars` | sorted set, member `characterId`, score = lastSeen (ms) | không TTL; mỗi 20 s xoá member có score < now − 60 s | session |
 | `idem:{requestId}` | string | 5 phút | item/inventory (GĐ3) |
 | `shard:map:{mapId}` | string → `GAME_INSTANCE_ID` | không TTL (quản lý khi triển khai) | GĐ9 |
 | `transfer:{ticket}` | string JSON (account, nhân vật, map/spawn đích, instance nguồn) | 30 s, dùng một lần bằng GETDEL (AR-29) | GĐ9 |
-| Pub/sub `chat:world`, `chat:pm:{characterId}`, `content:reload`, `admin:broadcast` | kênh | — | GĐ6–GĐ9 |
+| Pub/sub `chat:world`, `chat:pm:{characterId}`, `content:reload`, `admin:broadcast`, `admin:kick` (GĐ8, D-30) | kênh | — | GĐ6–GĐ9 |
 
 Tên `scope:key` của rate limit theo [PROTOCOL.md](PROTOCOL.md) mục 9, ví dụ `rl:socket_ip:{ip}`, `rl:socket_acc:{accountId}`, `rl:auth_login_ip:{ip}`, `rl:auth_forgot_email:{sha256(email)}` (không đặt email thô trong key), `rl:char_create_acc:{accountId}`, `rl:api_ip:{ip}`. Mỗi tiến trình dùng DB index theo `REDIS_URL`: `/0` khi dev, `/1` khi test (D-17).
 
@@ -930,7 +931,7 @@ stateDiagram-v2
   Connecting --> LoadingMap: nhận session welcome và map enter
   Connecting --> Reconnecting: lỗi tạm thời hoặc mất mạng
   Connecting --> Failed: connect_error mã dừng
-  LoadingMap --> Active: đã gửi map ready và nhận snapshot đầu
+  LoadingMap --> Active: nhận ack map ready ok true theo D-29
   Active --> LoadingMap: map enter do portal hoặc resume
   Active --> Reconnecting: transport close hoặc ping timeout
   LoadingMap --> Reconnecting: transport close
@@ -973,7 +974,7 @@ export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(SOC
 });
 ```
 
-- `auth` là hàm nên mỗi lần thử kết nối đều lấy token mới: `authClient.getAccessToken({ minValidityMs: 30_000 })` tự refresh khi token còn < 30 s, dưới Web Lock `dw-auth-refresh`. Token hết hạn giữa phiên không làm đứt socket đang mở (D-10). Refresh thất bại thì gửi token rỗng, server trả `AUTH_INVALID` ở bước 2 ([PROTOCOL.md](PROTOCOL.md) mục 2.2), client về màn Login.
+- `auth` là hàm nên mỗi lần thử kết nối đều lấy token mới: `authClient.getAccessToken({ minValidityMs: 30_000 })` tự refresh khi token còn < 30 s, dưới Web Lock `dw-auth-refresh`. Token hết hạn giữa phiên không làm đứt socket đang mở (D-10). Refresh thất bại với 401 thì gửi token rỗng, server trả `AUTH_INVALID` ở bước 2 ([PROTOCOL.md](PROTOCOL.md) mục 2.2), client về màn Login. Refresh bị từ chối 503 `MAINTENANCE` hoặc 403 `ACCOUNT_BANNED` thì `GameSocket` dừng kết nối và xử lý như mã cùng tên ở bảng 13.4; cookie giữ nguyên vì token chưa bị xoay (D-43, [PROTOCOL.md](PROTOCOL.md) mục 2.4).
 - Backoff: lũy thừa 2 từ `RECONNECT_DELAY_MS` tới trần `RECONNECT_DELAY_MAX_MS`, ngẫu nhiên hoá theo `RECONNECT_RANDOMIZATION_FACTOR`, thử vô hạn; giá trị chỉ ghi ở [PROTOCOL.md](PROTOCOL.md) mục 1.4 và 4. Sau 60 s ở `reconnecting`, overlay hiện nút "Thử lại" (`reconnect-retry`) để gọi `socket.disconnect().connect()` ngay; vòng tự động vẫn chạy tiếp (AR-16).
 - **AR-31 (đã đóng):** hằng `RECONNECT_DELAY_MS`/`RECONNECT_DELAY_MAX_MS`/`RECONNECT_RANDOMIZATION_FACTOR` trong `@dw/shared/constants/net.ts`, giá trị ở [PROTOCOL.md](PROTOCOL.md) mục 1.4 (TC-P1-NET-08).
 - Socket.IO **không** tự nối lại trong 2 trường hợp: server từ chối ở middleware (`connect_error` với `socket.active === false`) và server chủ động ngắt (`io server disconnect`, tức sau `kicked`). Lớp `GameSocket` xử lý theo bảng 13.4.
@@ -986,7 +987,7 @@ export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(SOC
 | `client namespace disconnect` (client gọi `socket.disconnect()` khi đăng xuất hoặc trong `pagehide`) | Lưu và gỡ entity **ngay**, không chờ grace (D-26) |
 | Kết nối lại trong grace (cùng account + nhân vật) | Huỷ hẹn gỡ (`linkdeadUntil = null`), gắn socket, đặt lại trạng thái input theo [PROTOCOL.md](PROTOCOL.md) mục 7.1 (seq về 0, A-42), `readyReceived = false`, `mapEnterSentAt = now`, gửi `session:welcome { resumed: true }`, `map:enter { reason: 'resume' }`. Entity giữ `LINKDEAD` (ở lại khu và trong AOI của người khác, cờ `LINKDEAD` vẫn bật, chạy input trung tính) tới `map:ready` hoặc hết `MAP_READY_TIMEOUT_MS`; khi đó chuyển `ACTIVE`, bỏ cờ, socket vào room và tick kế tiếp gửi spawn toàn AOI cho người này ([PROTOCOL.md](PROTOCOL.md) mục 5.4) |
 | Hết grace | Lưu DB → xoá entity → despawn → `DEL presence:acc`, `ZREM online:chars` |
-| Phiên bị thu hồi (đăng xuất ở nơi khác, đặt lại mật khẩu) | `auth` phát `SessionRevoked { sids }` qua `DomainEventBus`; `session` tìm socket theo `sid` và gửi `kicked SESSION_REVOKED` **ngay**, sau đó lưu và gỡ entity (D-30). Ban lúc đang chơi (GĐ8) dùng `ACCOUNT_BANNED` |
+| Phiên bị thu hồi (đăng xuất ở nơi khác, đặt lại mật khẩu, phát hiện dùng lại refresh token `TOKEN_REUSE` theo D-43) | `auth` phát `SessionRevoked { sids }` qua `DomainEventBus`; `session` tìm socket theo `sid` và gửi `kicked SESSION_REVOKED` **ngay**, sau đó lưu và gỡ entity (D-30). Ban lúc đang chơi (GĐ8) dùng `ACCOUNT_BANNED` |
 | Access token hết hạn tự nhiên | Không làm gì; socket vẫn sống (D-10) |
 | Socket cũ bị thay (7.f) | Đánh dấu `superseded`; handler `disconnect` và mọi handler event của socket đó không động tới entity. Cùng nhân vật: gắn socket mới, đặt lại trạng thái input theo [PROTOCOL.md](PROTOCOL.md) mục 7.1, `readyReceived = false`, `mapEnterSentAt = now`, entity chuyển `LINKDEAD` (bật cờ, `linkdeadUntil = null`, không despawn) tới `map:ready` của socket mới hoặc hết `MAP_READY_TIMEOUT_MS`, giống dòng "Kết nối lại trong grace" |
 | Server khởi động lại hoặc sập | Không còn entity trong RAM → nạp từ DB, `resumed: false`. Lệch ≤ 1 tile khi tắt êm, ≤ 1 chu kỳ lưu khi sập (D-02) |
@@ -998,7 +999,7 @@ Theo [PROTOCOL.md](PROTOCOL.md) mục 2.3 và 5.15:
 | Mã / lý do | Hành động client | Tự nối lại? |
 |---|---|---|
 | `AUTH_EXPIRED` (connect_error) | `POST /api/auth/refresh` rồi `socket.connect()`; refresh 401 thì về Login | Có (1 lần sau refresh) |
-| `AUTH_INVALID` | Refresh đúng 1 lần rồi thử lại; vẫn lỗi thì xoá token, về Login | Không |
+| `AUTH_INVALID` | Refresh đúng 1 lần rồi `socket.connect()`; refresh 401 hoặc vẫn lỗi thì xoá token trong RAM, về Login ([PROTOCOL.md](PROTOCOL.md) mục 2.3) | Có (1 lần sau refresh) |
 | `RATE_LIMITED` | Chờ `retryAfterMs` + ngẫu nhiên 0–500 ms rồi `socket.connect()` | Có |
 | `INTERNAL` | Thử lại với backoff theo [PROTOCOL.md](PROTOCOL.md) mục 2.3, tối đa 5 lần, sau đó màn báo lỗi | Có, có giới hạn |
 | `SERVER_FULL` | Về CharacterSelect, có nút "Thử lại" | Không |
@@ -1017,7 +1018,7 @@ Theo [PROTOCOL.md](PROTOCOL.md) mục 2.3 và 5.15:
 ### 13.5 Overlay, khoá input, tab và tài khoản
 
 - Mất kết nối: ngừng gửi `move:input`, xoá `socket.sendBuffer` (Socket.IO client đệm emit trong lúc ngắt; không xoá thì lúc nối lại sẽ xả cả loạt input cũ của kết nối trước; server bỏ lặng lẽ tại cổng trạng thái vì `readyReceived = false` (D-29, D-36, [PROTOCOL.md](PROTOCOL.md) mục 3.4), không tính vi phạm nhưng tốn băng thông vô ích, AR-08), xoá `pending`, đóng băng nhân vật mình ở vị trí dự đoán cuối; thực thể khác ngoại suy tối đa 100 ms rồi đứng yên. Chưa nối lại sau 1 s thì hiện `reconnect-overlay` kèm số lần thử, để mạng chập chờn rất ngắn không làm nháy overlay (AR-16). Ô chat không gửi được trong lúc này.
-- Nhận `session:welcome`: `resumed: true` và cùng map thì giữ scene, xoá entity-registry, chờ spawn mới. `resumed: false` thì reset toàn bộ (registry, prediction, `ClockSync`) và lấy vị trí từ `map:enter.spawn`. Cả hai trường hợp seq bắt đầu lại từ 1.
+- Nhận `session:welcome`: cả hai trường hợp đều xoá entity-registry và `pending`, **luôn khởi tạo lại `ClockSync`** (server có thể vừa khởi động lại nên tick bắt đầu lại từ 0, mục 9.4, [PROTOCOL.md](PROTOCOL.md) mục 5.7) và seq bắt đầu lại từ 1. `resumed: true` và cùng map thì giữ scene, chờ spawn mới; `resumed: false` thì reset thêm prediction và lấy vị trí từ `map:enter.spawn`.
 - `pagehide` → `socket.disconnect()` (D-26). `pageshow` với `event.persisted` (bfcache) → `socket.connect()` lại.
 - **Hai tài khoản trong một trình duyệt (D-27, A-48):** mỗi tab nhớ `tabAccountId` sau khi đăng nhập. Nếu `/api/auth/refresh` trả về `account.id` khác, tab đó bỏ access token vừa nhận, gọi `socket.disconnect()`, xoá state và về Login với thông báo "Phiên đăng nhập đã thay đổi ở tab khác". Tab đó **không** gọi `/api/auth/logout`, vì cookie hiện tại thuộc tài khoản kia.
 
@@ -1032,14 +1033,14 @@ Chi tiết event, mã lỗi, ngưỡng: [PROTOCOL.md](PROTOCOL.md) mục 8b–11
 | CORS | REST: chỉ origin trong `CORS_ORIGINS`, `credentials: true`; dev cho phép cả `http://localhost:5173` và `http://127.0.0.1:5173` (D-06). Socket: `allowRequest` tự kiểm `Origin` (WebSocket không chịu CORS) | `main.ts`, `GameGateway` |
 | CSRF | Cookie `dw_rt` `SameSite=Strict`, `Path=/api/auth`; `refresh`/`logout` bắt buộc header `Origin` thuộc `CORS_ORIGINS`, sai thì 403 `ORIGIN_FORBIDDEN` (A-46) | `auth` |
 | IP thật | GĐ1 không tin `X-Forwarded-For`: `app.set('trust proxy', false)`; IP = `req.socket.remoteAddress` (REST) và `socket.handshake.address` (socket) ([PROTOCOL.md](PROTOCOL.md) mục 9, NT1-09). GĐ9 có reverse proxy: `trust proxy` = danh sách IP proxy cụ thể qua env `TRUST_PROXY_IPS`, không dùng `'loopback'` (AR-17) | `main.ts`, `GameGateway` |
-| Rate limit | REST: Redis cửa sổ trượt theo route + IP/email/tài khoản (D-13, D-17). Kết nối socket: 10/phút/tài khoản, 60/phút/IP (D-28). Event socket: bộ đếm trong RAM theo socket (input: token bucket 30/s sức chứa 60 theo D-35, chat 5/10 s, `map:ready` 2/s, `time:ping` 1/s burst 3) | `common/rate-limit`, `session` |
+| Rate limit | REST: Redis cửa sổ trượt theo route + IP/email/tài khoản (D-13, D-17). Kết nối socket: 10/phút/tài khoản, 60/phút/IP (D-28). Event socket: bộ đếm trong RAM (input: token bucket 30/s sức chứa 60 theo socket, D-35; chat 5/10 s theo `PlayerEntity`, không đặt lại khi reconnect/resume, [PROTOCOL.md](PROTOCOL.md) mục 5.5, 9; `map:ready` 2/s theo socket; `time:ping` 1/s burst 3) | `common/rate-limit`, `session` |
 | Khoá đăng nhập | 5 lần sai/15 phút → khoá 15 phút, trả 429 `TOO_MANY_ATTEMPTS` "Thử lại sau ít phút"; tên/email không tồn tại cũng bị khoá giả lập để không lộ tài khoản (D-13) | `auth` |
-| Validate | zod cho env, body/params REST (`ZodValidationPipe`, body ≤ 16 KB), mọi payload socket (`.strict()`). `maxHttpBufferSize = 1024`: engine.io **đóng kết nối** khi message vượt mức này, server ghi log vi phạm `PAYLOAD_TOO_LARGE` (D-08) | `common/pipes`, `session` |
-| Xác thực | argon2id (`memoryCost=19456`, `timeCost=2`, `parallelism=1`); JWT chỉ HS256, 15 phút, `{ sub, sid, role }`; refresh 256-bit, DB chỉ lưu SHA-256, xoay vòng, dùng lại thì thu hồi cả `sid` (D-12); `auth:revoked:sid` | `auth`, `common/AccessTokenVerifier` |
+| Validate | zod cho env, body/params REST (`ZodValidationPipe`, body ≤ 16 KB), mọi payload socket (`.strict()`). `maxHttpBufferSize = 1024`: engine.io **đóng kết nối** khi message vượt mức này, server ghi log `PAYLOAD_TOO_LARGE` (D-08) nhưng không tính vi phạm vì transport đã đóng; vòng lặp kết nối lại rồi gửi quá cỡ bị chặn bằng D-28 ([PROTOCOL.md](PROTOCOL.md) mục 3.3, 3.6) | `common/pipes`, `session` |
+| Xác thực | argon2id (`memoryCost=19456`, `timeCost=2`, `parallelism=1`); JWT chỉ HS256, 15 phút, `{ sub, sid, role }`; refresh `v1.{sid}.{gen}.{nonce}.{mac}` (nonce 256-bit, MAC HMAC-SHA256 bằng `REFRESH_TOKEN_SECRET`, so hằng thời gian), DB chỉ lưu `currentGen` và SHA-256 của token hiện hành, xoay vòng; MAC đúng mà `gen < currentGen` thì thu hồi cả `sid`, MAC sai chỉ 401; ban và bảo trì kiểm trước khi xoay (D-12, D-43); `auth:revoked:sid` | `auth`, `common/AccessTokenVerifier` |
 | Phân quyền | `JwtAuthGuard` + `RolesGuard` + `@Roles('ADMIN')`; role cho quyết định quan trọng đọc lại từ DB, không tin claim cũ; kiểm quyền sở hữu ở tầng service; `/api/dev/*` chỉ tồn tại khi dev + `DEV_TOOLS=true` | `common/guards`, từng service |
 | Socket | Handshake 11 bước theo [PROTOCOL.md](PROTOCOL.md) mục 2.2 (rate limit IP → phiên bản → JWT → rate limit tài khoản → thu hồi → ban → bảo trì → nhân vật → presence → sức chứa → thực thi). `ViolationTracker`: 10 vi phạm/10 s → `kicked PROTOCOL_VIOLATION` + audit `session.kick` (D-08); khi chưa ở trong map (`readyReceived = false`: chưa nhận `map:ready` cho `map:enter` gần nhất, [PROTOCOL.md](PROTOCOL.md) mục 3.4): `move:input` bỏ lặng lẽ, không vi phạm, không `error`; event game khác (vd. `chat:send`) → `NOT_IN_GAME` và tính vi phạm (D-29) | `session` |
 | Lộ dữ liệu | Spawn/snapshot chỉ có trường công khai, `eid` runtime (D-32); lỗi REST không có stack trace; thông báo lỗi auth chung chung | `world`, `AllExceptionsFilter` |
-| Audit | Đăng nhập thành công/thất bại, đăng ký, đặt lại mật khẩu, tạo/xoá nhân vật, `session.kick`, `dev.stats.set` | `audit` |
+| Audit | Đăng nhập thành công/thất bại, đăng ký, đặt lại mật khẩu, tạo/xoá nhân vật, phát hiện dùng lại refresh token (`auth.refresh.reuse_detected`, D-43), `session.kick`, `dev.stats.set` | `audit` |
 | Bí mật | Chỉ có trong `apps/server/.env` (không commit); client chỉ có `VITE_*` công khai; access token chỉ trong RAM (A-48) | `infra/config`, client |
 
 ## 15. Cấu hình & môi trường
@@ -1058,6 +1059,7 @@ Parse bằng zod ở `apps/server/src/infra/config` (D-17). Thiếu `.env` thì 
 | `DATABASE_URL_TEST` | DB cho `test:e2e` (D-04) | `postgresql://dw:dw_dev_password@localhost:5432/dragonworld_test?schema=public&connection_limit=10` | Không dùng |
 | `REDIS_URL` | Redis, DB index nằm trong URL | `redis://localhost:6379/0` (test: `/1`) | Bắt buộc |
 | `JWT_ACCESS_SECRET` | Khoá HS256 | chuỗi dev cố định trong `.env.example` | Bắt buộc, ≥ 32 ký tự |
+| `REFRESH_TOKEN_SECRET` | Khoá HMAC-SHA256 ký refresh token `dw_rt` (D-17, D-43); dùng khoá riêng, không dùng chung với `JWT_ACCESS_SECRET`. Đổi khoá thì mọi refresh token đang có thành MAC sai (401, không thu hồi phiên), người chơi phải đăng nhập lại | chuỗi dev cố định trong `.env.example` | Bắt buộc, ≥ 32 ký tự |
 | `ACCESS_TOKEN_TTL_SEC` | Thời hạn access token | `900` | |
 | `REFRESH_TTL_REMEMBER_DAYS` | Refresh khi "ghi nhớ" (D-12) | `30` | |
 | `REFRESH_TTL_SESSION_HOURS` | Hạn tối đa phía server của cookie phiên | `12` | |
@@ -1084,7 +1086,7 @@ Parse bằng zod ở `apps/server/src/infra/config` (D-17). Thiếu `.env` thì 
 | `AOI_RADIUS_X` / `AOI_RADIUS_Y` | Bán kính vào tầm (D-09) | `1000` / `700` | |
 | `AOI_HYSTERESIS_PX` | Vùng đệm ra tầm | `200` | |
 | `MAP_INSTANCE_CAPACITY` | Sức chứa mỗi khu | `50` | |
-| `MAX_INSTANCES_PER_MAP` | Số khu tối đa mỗi map, vượt thì `SERVER_FULL` | `10` | |
+| `MAX_INSTANCES_PER_MAP` | Số khu tối đa mỗi map; đủ số khu và khu nào cũng đầy thì handshake trả `SERVER_FULL`, qua portal thì đẩy lùi kèm `system:notice` (D-38) | `10` | |
 | `MAX_CHARACTERS_PER_ACCOUNT` | Số nhân vật còn sống tối đa (D-15) | `3` | |
 | `INPUT_MAX_PER_SEC` | Tốc độ nạp token bucket `move:input` mỗi socket, token/giây (D-08, D-35); sức chứa cố định `INPUT_BUCKET_CAPACITY` = 60 | `30` | |
 | `SOCKET_MAX_PAYLOAD_BYTES` | `maxHttpBufferSize` | `1024` | |
@@ -1094,7 +1096,7 @@ Parse bằng zod ở `apps/server/src/infra/config` (D-17). Thiếu `.env` thì 
 | `CHAT_MAX_LEN` | Độ dài chat tối đa (D-11) | `200` | |
 | `CHAT_RATE_COUNT` / `CHAT_RATE_WINDOW_MS` | Giới hạn chat | `5` / `10000` | |
 | `MIN_CLIENT_VERSION` | Bản client tối thiểu (`/api/public/status` và handshake) | `0.1.0` | Bắt buộc |
-| `MAINTENANCE_MODE` | Chặn đăng nhập và kết nối game trừ `ADMIN`; đổi cần restart (D-14, D-31) | `false` | |
+| `MAINTENANCE_MODE` | Chặn đăng ký, đăng nhập, refresh (không xoay token, D-43) và kết nối game trừ `ADMIN`; đăng ký luôn bị chặn; đổi cần restart (D-14, D-31) | `false` | |
 | `DEV_TOOLS` | Bật `/api/dev/*`; bị bỏ qua nếu `NODE_ENV` khác `development` (D-16, D-19) | `false` | Bị bỏ qua |
 | `METRICS_LOG_INTERVAL_MS` | Chu kỳ ghi log metrics (D-19) | `10000` | |
 | `SMTP_HOST` / `SMTP_PORT` | SMTP | `localhost` / `1025` (Mailpit) | Bắt buộc |
@@ -1121,12 +1123,12 @@ pnpm dev               # shared tsc --watch + server :3000 + client :5173
 | Lệnh | Việc làm |
 |---|---|
 | `pnpm test:unit` | Vitest unit của mọi package; không cần Docker (D-04) |
-| `pnpm test:e2e` | Vitest integration của server trên `dragonworld_test` + Redis `/1`, sau đó `playwright install chromium firefox webkit` (chỉ tải ở lần đầu, cần mạng) rồi Playwright; Playwright tự bật server/client bằng `webServer`; cần Docker đang chạy (D-04) |
+| `pnpm test:e2e` | Vitest integration của server trên `dragonworld_test` + Redis `/1`, sau đó `playwright install chromium firefox webkit` (chỉ tải ở lần đầu, cần mạng) rồi Playwright; Playwright tự bật server/client bằng `webServer`, `globalSetup` (`e2e/global-setup.ts`) reset `dragonworld_test` + Redis `/1` và seed tối thiểu (điều khoản, thông báo) bằng cùng hàm `resetTestData()` với Vitest integration ([DATABASE.md](DATABASE.md) mục 8.6); cần Docker đang chạy (D-04) |
 | `pnpm test` | Chạy `test:unit` rồi `test:e2e` |
 | `pnpm db:migrate` / `db:seed` / `db:reset` | Prisma migrate dev / seed / reset; `db:reset` phá dữ liệu nên chỉ người dùng chạy ([DATABASE.md](DATABASE.md) mục 8.1) |
 | `pnpm db:backup` (GĐ3) | pg_dump ([DATABASE.md](DATABASE.md) mục 9) |
-| `pnpm seed:bots` | Tạo `bot001…bot0NN` (`SEED_BOT_COUNT`), mỗi tài khoản 1 nhân vật (D-20) |
-| `pnpm bots --count 20 --map dawn_village` | Bot tải `tools/load-bot`. Mỗi bot đăng nhập bằng mật khẩu qua `POST /api/auth/login` từ cùng một IP, nên mọi lần chạy tải (NT1-37, NT1-38) đặt `RL_LOGIN_PER_10MIN_PER_IP=1000` trong `apps/server/.env` của lần chạy đó (mặc định 20 lần/10 phút/IP, D-17); chạy nhiều bot hơn `SEED_BOT_COUNT` thì tăng biến này rồi chạy lại `pnpm seed:bots` |
+| `pnpm seed:bots` | Tạo `bot001…botNNN` (luôn 3 chữ số, `SEED_BOT_COUNT` 1–999), mỗi tài khoản 1 nhân vật (D-20) |
+| `pnpm bots --count 20 --map dawn_village --duration 300 --spread 600` | Bot tải `tools/load-bot` (lệnh nghiệm thu NT1-38; tham số `--duration`, `--spread` ở [ROADMAP.md](ROADMAP.md) P1-53). Mỗi bot đăng nhập bằng mật khẩu qua `POST /api/auth/login` từ cùng một IP, nên mọi lần chạy tải (NT1-37, NT1-38) đặt `RL_LOGIN_PER_10MIN_PER_IP=1000` trong `apps/server/.env` của lần chạy đó (mặc định 20 lần/10 phút/IP, D-17); chạy nhiều bot hơn `SEED_BOT_COUNT` thì tăng biến này rồi chạy lại `pnpm seed:bots` |
 | `pnpm typecheck` / `lint` / `format` | tsc, ESLint (kèm quét bản quyền), Prettier |
 
 Thứ tự build: clone sạch chưa có `packages/shared/dist`, nên các script `bootstrap`, `seed:bots`, `test:unit`, `test:e2e`, `typecheck`, `build` chạy `pnpm --filter @dw/shared build` trước. `pnpm dev` build shared một lần, rồi chạy song song `tsc --watch` của shared, server ở chế độ watch (theo dõi cả `packages/shared/dist` để khởi động lại khi shared đổi) và Vite.
@@ -1195,7 +1197,7 @@ Client luôn gọi đường dẫn tương đối (`/api/...`, `io('/game')`), n
 | `socketId`, `accountId`, `characterId`, `event` | Log socket | handshake, disconnect, vi phạm |
 | `mapId`, `instanceId`, `tick` | Log game | `tick.slow`, chuyển map |
 
-Redact theo [PROTOCOL.md](PROTOCOL.md) mục 11.6: `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]`, `req.body.password`, `req.body.newPassword`, `req.body.token`, `*.accessToken`, `handshake.auth.token`. Không log nội dung chat, không log payload vi phạm đầy đủ. Log có tên cố định: `tick.slow`, `tick.overrun`, `tick.skipped`, `metrics`, `protocol_violation`, `persistence.save_failed`, `persistence.unsaved_on_shutdown`, `session.kicked`, `character.position_reset`, `shutdown.timeout`. Mọi môi trường log JSON ra stdout (A-65); khi dev có thể pipe qua `pino-pretty` (devDependency, AR-23).
+Redact theo [PROTOCOL.md](PROTOCOL.md) mục 11.6: `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]`, `req.body.password`, `req.body.newPassword`, `req.body.token`, `*.accessToken`, `handshake.auth.token`. Không log nội dung chat, không log payload vi phạm đầy đủ. Log có tên cố định: `tick.slow`, `tick.overrun`, `tick.skipped`, `metrics`, `protocol_violation`, `persistence.save_failed`, `persistence.unsaved_on_shutdown`, `session.kick` (mỗi lần server gửi `kicked`, kèm `reason`; cùng tên với audit action `session.kick` ở mục 14), `character.position_reset`, `shutdown.timeout`. Mọi môi trường log JSON ra stdout (A-65); khi dev có thể pipe qua `pino-pretty` (devDependency, AR-23).
 
 Log vi phạm có cấu trúc (D-08), mức `warn`:
 
@@ -1245,7 +1247,7 @@ interface DwDebug {
 
 Ngoài các trường của D-18, tài liệu này thêm `renderTick`, `latestSnapshotTick`, `entities[].serverX/serverY`, `transition` và `textureCount` (chỉ ở dev) để đo [ROADMAP.md](ROADMAP.md) NT1-19, NT1-20, NT1-23: độ trễ nội suy = `(latestSnapshotTick − renderTick) × 50 ms` ([PROTOCOL.md](PROTOCOL.md) mục 7.4); độ lệch D-01 của người khác = khoảng cách từ `x, y` tới `serverX, serverY`, của chính mình = từ `self.predicted` tới `self.server`; thời gian chuyển map = `fadeInDoneAt − mapEnterAt` (server gửi `map:enter` ngay trong tick phát hiện chạm portal, mục 8.2 bước 3, nên mốc này chỉ trễ hơn lúc phát hiện bằng thời gian truyền gói).
 
-`data-testid` viết kebab-case theo mẫu `<màn-hình>-<phần-tử>`. Danh sách D-18 (ví dụ `login-username`, `char-play`, `hud-hp-bar`, `chat-input`, `reconnect-overlay`, `joystick`, `btn-jump`, `rotate-device-overlay`) cộng các id trong [MASTER_SPEC.md](MASTER_SPEC.md) Phần 17. Tài liệu này thêm `reconnect-retry` và `kicked-dialog` (AR-16).
+`data-testid` viết kebab-case theo mẫu `<màn-hình>-<phần-tử>`. Danh sách D-18 (ví dụ `login-username`, `char-play`, `hud-hp-bar`, `chat-input`, `reconnect-overlay`, `joystick`, `btn-jump`, `rotate-device-overlay`) cộng các id trong [MASTER_SPEC.md](MASTER_SPEC.md) Phần 17, cộng `char-create-gender-male`, `char-create-gender-female` ([MASTER_SPEC.md](MASTER_SPEC.md) Phần 4.5, D-40, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-124). Tài liệu này thêm `reconnect-retry` và `kicked-dialog` (AR-16).
 
 Kiểm thử "2 trình duyệt" (D-06): `CORS_ORIGINS` mặc định gồm cả `http://localhost:5173` và `http://127.0.0.1:5173`, nên Playwright hoặc QA mở hai origin này là có 2 phiên độc lập trên cùng máy. QA chạy stack riêng (cổng khác, DB `dragonworld_qa`, Redis DB khác) chỉ bằng cách đổi env (D-17), không phải sửa code.
 
@@ -1253,8 +1255,8 @@ Kiểm thử "2 trình duyệt" (D-06): `CORS_ORIGINS` mặc định gồm cả 
 
 - `AppError(code, httpStatus, message?, details?)` là lỗi nghiệp vụ duy nhất được throw. `AllExceptionsFilter` (global) trả phong bì của [PROTOCOL.md](PROTOCOL.md) mục 10.1: `{ error: { code, message, details? } }`. Lỗi không xác định thì log stack ở mức `error`, trả 500 `INTERNAL`, body không chứa stack, SQL hay đường dẫn file.
 - `ZodError` → 400 `VALIDATION_FAILED` kèm `details.fields`; vượt ngưỡng ở `RateLimitGuard` → 429 `RATE_LIMITED` + `Retry-After`; route không tồn tại → 404 `NOT_FOUND`; bảo trì → 503 `MAINTENANCE`. Bảng ánh xạ đầy đủ: [PROTOCOL.md](PROTOCOL.md) mục 10.2.
-- Bổ sung của tài liệu này: Redis hoặc PostgreSQL không sẵn sàng → 503 `SERVICE_UNAVAILABLE` (AR-12; cần thêm mã này vào `ApiErrorCode`).
-- Socket: handler có ack trả `{ ok: false, code, message? }`; handler không có ack thì emit `error { code, message, event? }`, tối đa 1 lần mỗi mã mỗi giây. Lỗi do client thì tính vi phạm (D-08).
+- Redis hoặc PostgreSQL không sẵn sàng → 503 `SERVICE_UNAVAILABLE` (AR-12; mã đã có trong bảng [PROTOCOL.md](PROTOCOL.md) mục 10.2).
+- Socket: handler có ack trả `{ ok: false, code, message? }`; handler không có ack thì emit `error { code, message, event? }`, tối đa 1 lần mỗi mã mỗi giây. Mã nào tính vi phạm thì theo đúng cột "Tính vi phạm" của bảng [PROTOCOL.md](PROTOCOL.md) mục 3.3 (D-08), không phải mọi lỗi do client: ví dụ `MAP_MISMATCH`, `CHAT_EMPTY`, `CHAT_TOO_LONG`, `PAYLOAD_TOO_LARGE` không tính; `move:input` khi chưa ở trong map bị bỏ lặng lẽ và không tính (D-29, D-36).
 
 ## 17. Chiến lược scale
 
@@ -1280,7 +1282,7 @@ flowchart TB
   end
   subgraph REDIST["Redis Sentinel hoặc Cluster"]
     RK["presence, rate limit, auth:revoked<br/>shard:map:{mapId}, transfer:{ticket}"]
-    RPS["pub/sub chat:world, chat:pm:{characterId}<br/>content:reload, admin:broadcast<br/>Socket.IO Redis adapter"]
+    RPS["pub/sub chat:world, chat:pm:{characterId}<br/>content:reload, admin:broadcast, admin:kick<br/>Socket.IO Redis adapter"]
   end
   subgraph PGT["PostgreSQL"]
     PGB["PgBouncer"]
@@ -1318,7 +1320,7 @@ Các lựa chọn ở GĐ1 giúp scale được về sau:
 
 | Hạng mục | Cách làm cụ thể |
 |---|---|
-| Atlas | Key texture cố định từ GĐ1 theo [ASSETS.md](ASSETS.md) mục 4.5 (nguồn sự thật duy nhất): lớp `char_{race}_body`, `char_{race}_hair_{n}_back`, `char_{race}_hair_{n}_front`; texture đã phối màu `char_{race}_h{hairStyle}_c{hairColor}_o{outfitColor}` (frame `{state}_{i}`, ví dụ `run_0`; animation `{textureKey}_{state}`); `tiles_{theme}`, `bg_{theme}_far`, `bg_{theme}_near`, `decor_{kind}`, `fx_{name}` (GĐ1: `fx_portal`), `ui_{name}`. GĐ1 sinh placeholder bằng code đúng key/frame này. Atlas thật (JSON Hash cho `this.load.atlas`, mỗi trang ≤ 2048×2048, padding 2 px, extrude 1 px) thay vào mà không sửa gameplay. Nguồn gốc và giấy phép: [ASSETS.md](ASSETS.md) (D-25) |
+| Atlas | Key texture cố định từ GĐ1 theo [ASSETS.md](ASSETS.md) mục 4.5 (nguồn sự thật duy nhất): lớp `char_{race}_body_g{g}`, `char_{race}_hair_{n}_back_g{g}`, `char_{race}_hair_{n}_front_g{g}`; texture đã phối màu `char_{race}_h{hairStyle}_c{hairColor}_o{outfitColor}_g{g}` (`g` = 0 nam, 1 nữ, D-40; sinh lười khi cần; frame `{state}_{i}`, ví dụ `run_0`; animation `{textureKey}_{state}`); `tiles_{theme}`, `bg_{theme}_far`, `bg_{theme}_near`, `decor_{kind}`, `fx_{name}` (GĐ1: `fx_portal`), `ui_{name}`. GĐ1 sinh placeholder bằng code đúng key/frame này. Atlas thật (JSON Hash cho `this.load.atlas`, mỗi trang ≤ 2048×2048, padding 2 px, extrude 1 px) thay vào mà không sửa gameplay. Nguồn gốc và giấy phép: [ASSETS.md](ASSETS.md) (D-25) |
 | Pooling | `entity-registry.ts` tái sử dụng `PlayerView` (sprite + nameplate `Text`), cấp sẵn 32, tối đa `MAP_INSTANCE_CAPACITY`; chữ nameplate chỉ vẽ lại khi `entity:update`. GĐ2: `DamageNumberPool` (BitmapText chữ số), `EffectPool` (Sprite) qua `Group.get()` + `setActive/setVisible` |
 | Texture theo map | Đếm tham chiếu theo key; giải phóng khi rời map (mục 6.5). Heap không tăng mãi khi qua lại portal (TC-P1-PERF-03/04) |
 | devicePixelRatio | `DPR = Math.min(window.devicePixelRatio \|\| 1, 2)`; kích thước canvas nội bộ = kích thước CSS × DPR (`Phaser.Scale.NONE` + `zoom: 1 / DPR`, mục 6.4); zoom camera = clamp(chiều cao CSS / 640, 1, 3) × DPR |
@@ -1326,7 +1328,7 @@ Các lựa chọn ở GĐ1 giúp scale được về sau:
 | Chế độ tiết kiệm | Thiết bị `pointer: coarse` có FPS trung bình < 45 trong 5 s → hạ DPR về 1 (AR-30) |
 | Cấp phát | Không tạo object trong vòng lặp frame: tái sử dụng mảng giải mã snapshot, mẫu nội suy lấy từ pool |
 | Tải trang | Chunk Phaser tách riêng, chỉ nạp khi vào Game (AR-22); mục tiêu tới màn đăng nhập ≤ 3 s, vào map ≤ 2 s trên localhost (TC-P1-PERF-05) |
-| Mobile | `touch-action: none`; chặn pinch/double-tap zoom, kéo trang, menu chuột phải; joystick động nửa trái + nút nhảy bên phải (DOM React, nút ≥ 48×48 CSS px); safe-area; overlay `rotate-device-overlay` khi màn hình dọc và tạm dừng điều khiển (A-16); nút toàn màn hình |
+| Mobile | `touch-action: none`; chặn pinch/double-tap zoom, kéo trang, menu chuột phải; joystick động nửa trái + nút nhảy bên phải (DOM React, nút ≥ 48×48 CSS px); safe-area; overlay `rotate-device-overlay` khi màn hình dọc và tạm dừng điều khiển (A-16); nút toàn màn hình chỉ hiện khi `document.fullscreenEnabled` (A-92, D-07) |
 | Tab ẩn | rAF dừng nên vòng bước cố định dừng và client ngừng gửi input; server không step tối đa 10 tick rồi chạy input trung tính, nhân vật rơi xuống nếu đang trên không rồi đứng yên (D-35); quá `IDLE_TIMEOUT_MS` không hoạt động thì `IDLE_TIMEOUT` |
 
 ## 19. ADR ngắn
@@ -1357,11 +1359,11 @@ Các lựa chọn ở GĐ1 giúp scale được về sau:
 | AR-05 | `MetricsService` ở `modules/world/`; đếm byte qua `packetCreate`/`packet`; đề xuất trường metrics bổ sung (`DevMetricsExtra`) |
 | AR-06 | `DomainEventBus` có kiểu trong `common/events/` cho thông báo ngược chiều (ví dụ `SessionRevoked`) |
 | AR-07 | `WorldTransport`: gateway gắn `Namespace` `/game` (đối tượng NestJS truyền vào `afterInit` khi gateway khai báo namespace) vào world module; option engine Socket.IO đọc từ config qua `GameIoAdapter` ([PROTOCOL.md](PROTOCOL.md) mục 1.4) |
-| AR-08 | Client chỉ emit `move:input` khi `connection === 'active'` và xoá `socket.sendBuffer` khi mất kết nối |
+| AR-08 | Client chỉ emit `move:input` và `chat:send` khi `connection === 'active'` (sang `active` ngay khi nhận ack `map:ready { ok: true }`, không chờ snapshot đầu, D-29) và xoá `socket.sendBuffer` khi mất kết nối |
 | AR-09 | Thêm module `friend/` (GĐ6) cho `friend:*` |
 | AR-10 | Trường `instanceId` trong hash presence = `GAME_INSTANCE_ID` (tiến trình), khác `instanceId` của khu bản đồ |
 | AR-11 | Khu 1 tạo sẵn lúc khởi động, không huỷ; khu từ 2 trở lên huỷ sau 60 s trống; khu mới lấy số nhỏ nhất chưa dùng |
-| AR-12 | Redis/Postgres không sẵn sàng: route REST cần chúng trả 503 `SERVICE_UNAVAILABLE` (mã mới cho `ApiErrorCode`); ioredis `enableOfflineQueue: false`, `maxRetriesPerRequest: 1` |
+| AR-12 | Redis/Postgres không sẵn sàng: route REST cần chúng trả 503 `SERVICE_UNAVAILABLE` (mã đã có trong `ApiErrorCode`, [PROTOCOL.md](PROTOCOL.md) mục 10.2); ioredis `enableOfflineQueue: false`, `maxRetriesPerRequest: 1` |
 | AR-13 | Postgres down: game tiếp tục trong RAM, lưu lại với backoff tối đa 30 s; bản chưa lưu được ghi vào log khi tắt server |
 | AR-14 | Handshake của nhân vật còn bản chờ lưu phải chờ flush (≤ 5 s) |
 | AR-15 | Ghi log `character.position_reset` mỗi khi vị trí nạp không hợp lệ bị đặt lại (quy tắc đặt lại theo DATABASE.md mục 11.4) |
@@ -1369,7 +1371,7 @@ Các lựa chọn ở GĐ1 giúp scale được về sau:
 | AR-17 | GĐ1 `trust proxy = false`, IP lấy từ socket TCP (`req.socket.remoteAddress`, `socket.handshake.address`), không tin `X-Forwarded-For`, proxy Vite không bật `xfwd`; GĐ9 sau reverse proxy: `trust proxy` = danh sách IP proxy cụ thể qua env `TRUST_PROXY_IPS`, không dùng `'loopback'` |
 | AR-18 | `docker-compose.yml` có `name: dragonworld` |
 | AR-19 | `pnpm bootstrap` sinh ngẫu nhiên `SEED_ADMIN_PASSWORD` và `SEED_BOT_PASSWORD` khi tạo `.env`; thiếu `SEED_ADMIN_PASSWORD` thì `pnpm db:seed` bỏ qua admin và log cảnh báo; thiếu `SEED_BOT_PASSWORD` thì `pnpm seed:bots` thoát mã 1; production không tạo admin và `seed:bots` từ chối chạy ([DATABASE.md](DATABASE.md) mục 11.3, NT1-41) |
-| AR-20 | Production: thiếu biến bắt buộc thì thoát mã 1; `JWT_ACCESS_SECRET` ≥ 32 ký tự; `COOKIE_SECURE` phải `true` |
+| AR-20 | Production: thiếu biến bắt buộc thì thoát mã 1; `JWT_ACCESS_SECRET` và `REFRESH_TOKEN_SECRET` ≥ 32 ký tự (D-17, D-43); `COOKIE_SECURE` phải `true` |
 | AR-21 | `NODE_ENV=test` dùng `DATABASE_URL_TEST` và Redis DB 1 |
 | AR-22 | Phaser nạp lười (chunk riêng) khi vào màn Game |
 | AR-23 | Dev có thể dùng `pino-pretty` (devDependency) |

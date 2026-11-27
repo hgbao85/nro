@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Phiên bản | 1.1 (bổ sung cách so khớp và quy tắc chuỗi con ở mục 2, 5; danh sách từ không đổi) |
+| Phiên bản | 1.2 (thêm quy tắc phối màu D-41 ở mục 4 và cách mã hoá danh sách trong code D-42 ở mục 5; danh sách từ không đổi) |
 | Ngày | 2026-11-27 |
 | Căn cứ | [MASTER_SPEC.md](MASTER_SPEC.md) mục "Điều chỉnh so với bản yêu cầu gốc", điểm 1 (tính nguyên bản); quyết định D-22, D-23, D-25 trong [DECISIONS.md](DECISIONS.md) |
 
@@ -42,6 +42,7 @@ Không thiết kế nhân vật, chủng tộc, kỹ năng hay vật phẩm **gi
 - Cơ chế thu thập bộ ngọc/quả cầu phép để triệu hồi rồng ban điều ước.
 - Hạt/đậu hồi phục toàn bộ HP/KI tức thì; vật phẩm "viên nang" bung ra thành nhà/xe.
 - Tên chiêu sóng năng lượng, tư thế ra chiêu đặc trưng hoặc tiếng hô của tác phẩm khác.
+- Võ phục màu cam phối với áo lót, đai hoặc cổ tay xanh lam, ở bất kỳ tộc nào (D-41). Trang phục Nhân Tộc không dùng màu cam ở cả màu chính lẫn đai/viền.
 
 Thiết kế nguyên bản của 3 chủng tộc Dragon World (Nhân Tộc `HUMAN`, Linh Tộc `SPIRIT`, Huyết Tộc `BLOOD`) được mô tả trong [MASTER_SPEC.md](MASTER_SPEC.md) Phần 4 và [ASSETS.md](ASSETS.md).
 
@@ -53,6 +54,7 @@ Thiết kế nguyên bản của 3 chủng tộc Dragon World (Nhân Tộc `HUMA
   - Áp dụng cho tên biến, tên hàm, tên cột, tên file, tên test, `data-testid`, chuỗi hiển thị và câu trong tài liệu.
   - Gặp kết quả quét thì đổi tên hoặc viết lại câu, không thêm ngoại lệ.
 - **Máy quét của QA:** quét toàn repo, bỏ qua đúng `docs/LEGAL.md`. Danh sách từ cấm của QA lưu dạng mã hoá base64 trong `qa/data/banned-words.json` nên file đó không vi phạm.
+- **Danh sách trong code (D-42):** lớp 2 của bộ lọc tên nhân vật cần Danh sách A lúc chạy. Code chỉ được giữ danh sách ở dạng mã hoá base64 (không giữ chữ rõ) trong `packages/shared/src/character/reserved-names.ts`, giải mã khi nạp module. Một unit test đọc bảng ở mục 2 của file này và kiểm danh sách đã mã hoá khớp đúng (thiếu 0, thừa 0). Đổi danh sách ở đây thì cập nhật chuỗi mã hoá trong cùng commit.
 - **Từ GĐ1:** thêm script quét bản quyền vào bước lint/CI của dự án; script đọc danh sách từ các ô của bảng Danh sách A (mục 2) và Danh sách B (mục 3), bỏ qua chính file này.
 - **Vi phạm:** QA xếp mức **Blocker**. Sửa ngay, không gộp vào việc khác.
 
