@@ -2,9 +2,9 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Phiên bản | 1.2 (thêm quy tắc phối màu D-41 ở mục 4 và cách mã hoá danh sách trong code D-42 ở mục 5; danh sách từ không đổi) |
+| Phiên bản | 1.3 (quy tắc phối màu ở mục 4 áp cho mọi giai đoạn theo D-47; bổ sung căn cứ D-41, D-42, D-47; danh sách từ không đổi) |
 | Ngày | 2026-11-27 |
-| Căn cứ | [MASTER_SPEC.md](MASTER_SPEC.md) mục "Điều chỉnh so với bản yêu cầu gốc", điểm 1 (tính nguyên bản); quyết định D-22, D-23, D-25 trong [DECISIONS.md](DECISIONS.md) |
+| Căn cứ | [MASTER_SPEC.md](MASTER_SPEC.md) mục "Điều chỉnh so với bản yêu cầu gốc", điểm 1 (tính nguyên bản); quyết định D-22, D-23, D-25, D-41, D-42, D-47 trong [DECISIONS.md](DECISIONS.md) |
 
 > **Đây là file DUY NHẤT trong repo được phép ghi các từ cấm** (D-22). Máy quét bản quyền bỏ qua đúng file này (`docs/LEGAL.md`). Mọi file khác, kể cả `CLAUDE.md` và `docs/MASTER_SPEC.md`, chỉ được trỏ tới file này và **không** viết lại các từ bên dưới, kể cả trong câu "không dùng X".
 
@@ -42,7 +42,7 @@ Không thiết kế nhân vật, chủng tộc, kỹ năng hay vật phẩm **gi
 - Cơ chế thu thập bộ ngọc/quả cầu phép để triệu hồi rồng ban điều ước.
 - Hạt/đậu hồi phục toàn bộ HP/KI tức thì; vật phẩm "viên nang" bung ra thành nhà/xe.
 - Tên chiêu sóng năng lượng, tư thế ra chiêu đặc trưng hoặc tiếng hô của tác phẩm khác.
-- Võ phục màu cam phối với áo lót, đai hoặc cổ tay xanh lam, ở bất kỳ tộc nào (D-41). Trang phục Nhân Tộc không dùng màu cam ở cả màu chính lẫn đai/viền.
+- Võ phục màu cam phối với áo lót, đai hoặc cổ tay xanh lam, ở bất kỳ tộc nào và ở mọi giai đoạn (D-41, D-47). Trang phục Nhân Tộc không dùng màu cam ở cả màu chính lẫn đai/viền.
 
 Thiết kế nguyên bản của 3 chủng tộc Dragon World (Nhân Tộc `HUMAN`, Linh Tộc `SPIRIT`, Huyết Tộc `BLOOD`) được mô tả trong [MASTER_SPEC.md](MASTER_SPEC.md) Phần 4 và [ASSETS.md](ASSETS.md).
 

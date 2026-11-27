@@ -7,7 +7,7 @@
 | `PROTOCOL_VERSION` | `1` |
 | Phạm vi | Toàn bộ giao thức Giai đoạn 1 (Socket.IO + REST) và danh mục event dự kiến GĐ2–GĐ8 |
 | Mã nguồn tương ứng | `packages/shared/src/protocol/` (`events.ts`, `payloads.ts`, `schemas.ts`, `codes.ts`, `chat-text.ts`), `packages/shared/src/constants/` (`game.ts`, `net.ts`); server `apps/server/src/modules/{session,movement,world,chat,auth,character,server-status,health}/`; client `apps/client/src/net/` |
-| Quyết định áp dụng | [DECISIONS.md](DECISIONS.md): D-01, D-02, D-03, D-05, D-06, D-08…D-20, D-22, D-25, D-26…D-32, D-35, D-36, D-37, D-38, D-39, D-40, D-42, D-43 |
+| Quyết định áp dụng | [DECISIONS.md](DECISIONS.md): D-01, D-02, D-03, D-05, D-06, D-08…D-20, D-22, D-25, D-26…D-32, D-35, D-36, D-37, D-38, D-39, D-40, D-42, D-43, D-44 |
 | Tài liệu liên quan | [ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE.md](DATABASE.md) · [MASTER_SPEC.md](MASTER_SPEC.md) · [ROADMAP.md](ROADMAP.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [ASSETS.md](ASSETS.md) · [LEGAL.md](LEGAL.md) |
 
 Tài liệu này là **hợp đồng** giữa `@dw/client` và `@dw/server`: tên event, tên trường, hằng số, mã lỗi và thứ tự xử lý ở đây phải khớp từng ký tự với code GĐ1. Khi mâu thuẫn với [DECISIONS.md](DECISIONS.md) thì DECISIONS.md đúng. Quy tắc bản quyền (tên gọi, nội dung, asset) xem [LEGAL.md](LEGAL.md) (D-22); nguồn gốc asset tải theo map chỉ ghi ở [ASSETS.md](ASSETS.md) (D-25).
@@ -72,11 +72,12 @@ export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(SOC
   randomizationFactor: RECONNECT_RANDOMIZATION_FACTOR,   // 0.5
   timeout: 10000,
   auth: (cb) => {                                 // §2.4
-    void buildHandshakeAuth(selectedCharacterId()).then(cb, () => cb({
-      // refresh lỗi → token rỗng trượt bước 2 → AUTH_INVALID → màn Login (không gửi {} vì sẽ trượt bước 1 → PROTOCOL_MISMATCH)
-      token: '', characterId: selectedCharacterId(), protocolVersion: PROTOCOL_VERSION,
-      clientVersion: import.meta.env.VITE_APP_VERSION,
-    }));
+    void buildHandshakeAuth(selectedCharacterId()).then(cb, (err: unknown) => {
+      // Refresh lỗi: KHÔNG gọi cb (không gửi gói CONNECT, không gửi token rỗng), dừng vòng tự nối lại
+      // rồi phân nhánh theo mã lỗi của refresh (§2.4). Chỉ 401 REFRESH_INVALID mới là mất phiên.
+      socket.disconnect();
+      handleRefreshFailure(err);
+    });
   },
 });
 ```
@@ -143,8 +144,8 @@ Lỗi do middleware từ chối thì Socket.IO client **không tự kết nối 
 | Mã | `message` (vi) | Client làm gì |
 |---|---|---|
 | `PROTOCOL_MISMATCH` | "Đã có phiên bản mới, đang tải lại…" | `location.reload()` một lần (cờ `sessionStorage` `dw:reloaded-for-version` chống vòng lặp); lần sau vẫn lỗi → màn báo lỗi |
-| `AUTH_EXPIRED` | "Phiên đăng nhập hết hạn" | `POST /api/auth/refresh` rồi `socket.connect()`; refresh 401 → màn Login |
-| `AUTH_INVALID` | "Phiên đăng nhập không hợp lệ" | thử refresh đúng 1 lần; thất bại → xoá token trong RAM, màn Login |
+| `AUTH_EXPIRED` | "Phiên đăng nhập hết hạn" | `POST /api/auth/refresh` rồi `socket.connect()`; refresh 401 → màn Login; refresh lỗi mã khác → phân nhánh như §2.4 |
+| `AUTH_INVALID` | "Phiên đăng nhập không hợp lệ" | thử refresh đúng 1 lần; refresh 401 hoặc kết nối lại vẫn `AUTH_INVALID` → xoá token trong RAM, màn Login; refresh lỗi mã khác → phân nhánh như §2.4 |
 | `RATE_LIMITED` | "Kết nối quá nhanh, thử lại sau ít giây" | chờ `retryAfterMs` + ngẫu nhiên 0–500 ms rồi `socket.connect()` |
 | `ACCOUNT_BANNED` | "Tài khoản đã bị khoá" | đăng xuất cục bộ, màn Login kèm thông báo |
 | `MAINTENANCE` | nội dung thông báo bảo trì đang hiệu lực | màn bảo trì, gọi `GET /api/public/status` mỗi 30 s; hết bảo trì → về CharacterSelect |
@@ -154,7 +155,13 @@ Lỗi do middleware từ chối thì Socket.IO client **không tự kết nối 
 
 ### 2.4 `auth` là hàm (reconnect luôn có token mới)
 
-Socket.IO gọi hàm `auth` ở **mỗi** lần thử kết nối, kể cả tự kết nối lại, nên client luôn gửi access token còn hạn. Token hết hạn giữa phiên **không** làm đứt socket đang mở; chỉ lần kết nối sau mới cần token mới (D-10). Nếu lần refresh trong `getAccessToken` trả 503 `MAINTENANCE` hoặc 403 `ACCOUNT_BANNED`, client dừng kết nối (`socket.disconnect()`) và xử lý như `connect_error` cùng mã (§2.3); cookie `dw_rt` vẫn giữ token cũ còn hiệu lực vì refresh bị từ chối không xoay token (D-43, §10.5). Chỉ 401 `REFRESH_INVALID` mới bị coi là mất phiên (xoá token trong RAM, màn Login); 403 `ACCOUNT_BANNED` về màn Login kèm thông báo theo §2.3; 503 `MAINTENANCE` về màn bảo trì, cookie giữ nguyên.
+Socket.IO gọi hàm `auth` ở **mỗi** lần thử kết nối, kể cả tự kết nối lại, nên client luôn gửi access token còn hạn. Token hết hạn giữa phiên **không** làm đứt socket đang mở; chỉ lần kết nối sau mới cần token mới (D-10). Nếu lần refresh trong `getAccessToken` lỗi, hàm `auth` không gọi `cb` (không gửi token rỗng), client dừng kết nối (`socket.disconnect()`) rồi phân nhánh theo mã lỗi của refresh (`handleRefreshFailure` bên dưới):
+- 401 `REFRESH_INVALID`: mất phiên duy nhất, xoá token trong RAM, về màn Login.
+- 403 `ACCOUNT_BANNED`: về màn Login kèm thông báo theo §2.3.
+- 503 `MAINTENANCE`: về màn bảo trì theo §2.3.
+- 503 `SERVICE_UNAVAILABLE`, 429 `RATE_LIMITED`, 500 `INTERNAL` hoặc lỗi mạng: **không** đăng xuất; giữ overlay `reconnecting` và thử `socket.connect()` lại với backoff của §1.4.
+
+Ở các nhánh 403, 503 và 429, refresh bị từ chối trước khi xoay nên cookie `dw_rt` vẫn giữ token cũ còn hiệu lực (D-43, §10.5). Với 500 hoặc lỗi mạng, nếu server đã xoay mà phản hồi bị mất thì lần refresh sau bị coi là dùng lại: server trả 401 `REFRESH_INVALID` và client đi nhánh 401 (hạn chế đã biết ở §10.5).
 
 ```ts
 // apps/client/src/net/game-socket.ts
@@ -163,6 +170,23 @@ async function buildHandshakeAuth(characterId: string): Promise<HandshakeAuth> {
   // dùng navigator.locks.request('dw-auth-refresh', …) để các tab không refresh đồng thời.
   const token = await authClient.getAccessToken({ minValidityMs: 30_000 });
   return { token, characterId, protocolVersion: PROTOCOL_VERSION, clientVersion: import.meta.env.VITE_APP_VERSION };
+}
+
+// getAccessToken ném AuthRefreshError { code }: `error.code` của §10.2, hoặc 'NETWORK' khi không gọi được server.
+function handleRefreshFailure(err: unknown): void {
+  const code = err instanceof AuthRefreshError ? err.code : 'NETWORK';
+  switch (code) {
+    case 'REFRESH_INVALID':                       // 401: mất phiên
+      authClient.clearAccessToken();
+      return showScreen('login');
+    case 'ACCOUNT_BANNED':                        // 403: về Login kèm thông báo (§2.3)
+      authClient.clearAccessToken();
+      return showScreen('login', { notice: 'ACCOUNT_BANNED' });
+    case 'MAINTENANCE':                           // 503: màn bảo trì (§2.3), cookie giữ nguyên (D-43)
+      return showScreen('maintenance');
+    default:                                      // 503 SERVICE_UNAVAILABLE, 429 RATE_LIMITED, 500, lỗi mạng: không đăng xuất
+      return scheduleReconnect();                 // overlay reconnecting, socket.connect() sau backoff §1.4 (1 s → 10 s, ±50 %)
+  }
 }
 ```
 
@@ -284,7 +308,7 @@ export type HandshakeErrorCode = Extract<ErrorCode,
 | `RATE_LIMITED` | connect_error, ack, `error` | Có (với event) | vượt ngưỡng §9; kèm `retryAfterMs` |
 | `INTERNAL` | connect_error, ack, `error` | Không | lỗi không lường trước; chi tiết chỉ ở log server |
 | `INVALID_PAYLOAD` | ack, `error` | Có | payload trượt zod |
-| `PAYLOAD_TOO_LARGE` | chỉ log (transport bị đóng, §3.6) | Không (transport đóng; vòng lặp chặn bằng D-28) | message > 1024 byte |
+| `PAYLOAD_TOO_LARGE` | chỉ log `protocol_violation` mức `warn` như §3.5 (transport bị đóng, §3.6) | Không (transport đóng; vòng lặp chặn bằng D-28) | message > 1024 byte |
 | `UNKNOWN_EVENT` | `error` | Có | tên event ngoài 4 event C→S của GĐ1 |
 | `NOT_IN_GAME` | ack, `error` | Có | event game khác `move:input`, `map:ready`, `time:ping` (ví dụ `chat:send`) gửi khi chưa ở trong map (`readyReceived = false`: chưa nhận `map:ready` cho `map:enter` gần nhất, gồm trước `map:ready` đầu tiên của kết nối và lúc đang `LOADING`; §3.4, D-29). `move:input` lúc đó bị bỏ lặng lẽ, không có mã này |
 | `SEQ_INVALID` | `error` | Có | seq cũ hoặc trùng |
@@ -308,20 +332,20 @@ Mọi payload C→S đi qua middleware `socket.use()` theo đúng thứ tự (b�
 5. **Luật nghiệp vụ** (seq, hàng đợi, chuẩn hoá chat) → `SEQ_INVALID`, `CHAT_*` (tràn hàng đợi input bị bỏ lặng lẽ, không có mã, D-35).
 6. Handler chỉ dùng dữ liệu **đã parse** (object mới do zod tạo), không dùng tham số gốc.
 
-Luật viết schema: object luôn `.strict()` (thừa khoá như `x`, `hp`, `__proto__`, `constructor` → hỏng, TC-P1-AC-01/03); số luôn `.int()` hoặc `.finite()` kèm `min`/`max` (loại `1e309` = Infinity, số thực, số âm); chuỗi luôn có `.max()`; tuple zod 3 từ chối phần tử thừa; không dùng `z.any()`/`.passthrough()`. Client dùng cùng schema để kiểm trước khi gửi; payload S→C chỉ được client validate bằng zod khi `import.meta.env.DEV` (bắt lỗi server sớm, không tốn CPU ở production).
+Luật viết schema: object luôn `.strict()` (thừa khoá như `x`, `hp`, `__proto__`, `constructor` → hỏng, TC-P1-AC-01/03); số luôn `.int()` hoặc `.finite()` kèm `min`/`max` (loại `1e309` = Infinity, số thực, số âm); chuỗi luôn có `.max()` (hoặc độ dài cố định: `.uuid()`, `.length()`, regex có chặn trên như `{4,20}`), kể cả chuỗi còn được chuẩn hoá và kiểm độ dài lần nữa sau zod; luật này áp cho **mọi** payload client gửi lên, cả event socket lẫn body/params REST (mục 10); tuple zod 3 từ chối phần tử thừa; không dùng `z.any()`/`.passthrough()`. Client dùng cùng schema để kiểm trước khi gửi; payload S→C chỉ được client validate bằng zod khi `import.meta.env.DEV` (bắt lỗi server sớm, không tốn CPU ở production).
 
 ### 3.5 Đếm vi phạm và ngưỡng kick (D-08)
 
 - Mỗi socket có `ViolationTracker` (vòng đệm thời điểm). Đủ `VIOLATION_KICK_COUNT` = 10 vi phạm trong `VIOLATION_WINDOW_MS` = 10 000 ms → `kicked { reason: 'PROTOCOL_VIOLATION' }`, ghi `audit_logs` (action `session.kick`, metadata `{ reason, counts }`), `socket.disconnect(true)`, lưu và gỡ entity ngay (không grace).
 - Chống phạt oan khi mạng dồn gói: vi phạm `RATE_LIMITED` và `INPUT_OVER_BUDGET` của **cùng một event** chỉ tính tối đa 1 lần mỗi 1000 ms (gói vẫn bị bỏ như thường, chỉ bộ đếm vi phạm được gộp). Trần này **riêng cho từng mã** (D-35 tách hai lớp; `INPUT_OVER_BUDGET` có mốc `lastBudgetViolationAt` riêng, §7.2): trong cùng 1000 ms một event có thể bị tính 1 vi phạm `RATE_LIMITED` và 1 vi phạm `INPUT_OVER_BUDGET`. Ví dụ flood 1000 `move:input`/giây ngay sau ack `map:ready` với ngưỡng mặc định: `RATE_LIMITED` tính ở giây ≈ 0, 1, 2, 3, 4, 5; `INPUT_OVER_BUDGET` bắt đầu khoảng giây 2–3 (ngân sách cạn sau vài tick, rồi chuỗi vượt ngân sách phải kéo dài quá `INPUT_OVER_BUDGET_GRACE_MS`) và tính mỗi giây sau đó; vi phạm thứ 10 và `kicked PROTOCOL_VIOLATION` tới vào **khoảng giây 5–6** (NT1-28). Bị kick khoảng giây 9 nghĩa là đang cài nhầm thành trần chung. Các mã khác tính từng lần.
-- Mỗi vi phạm ghi log pino mức `warn`: `{ msg: 'protocol_violation', code, socketId, accountId, characterId, event }` (D-08).
+- Mỗi vi phạm ghi log pino mức `warn`: `{ msg: 'protocol_violation', code, socketId, accountId, characterId, event }` (D-08). `PAYLOAD_TOO_LARGE` (§3.6) ghi đúng log này (`event` có thể thiếu vì message không đọc được) nhưng **không** cộng vào `ViolationTracker`.
 - Event `error` gửi về client tối đa 1 lần mỗi mã mỗi 1000 ms (`ERROR_EMIT_MIN_INTERVAL_MS`) để flood không bị khuếch đại thành flood ngược.
 - Bộ đếm thuộc socket: kết nối mới bắt đầu lại từ 0; kẻ cố tình kết nối lại liên tục bị chặn bởi giới hạn kết nối (D-28).
 
 ### 3.6 Giới hạn kích thước payload
 
 - `maxHttpBufferSize = SOCKET_MAX_PAYLOAD_BYTES = 1024` byte (D-08) áp dụng cho từng message engine.io (với polling: từng thân HTTP POST, có thể gộp nhiều packet).
-- engine.io **không thể bỏ riêng** một message quá cỡ: WebSocket bị đóng với mã 1009 (polling trả HTTP 413). Server nhận `disconnect` lý do `transport error`/`transport close`, ghi log `PAYLOAD_TOO_LARGE` khi nhận diện được (không tính vi phạm: transport đã đóng và bộ đếm thuộc socket, §3.3, §3.5), entity sang `LINKDEAD` như mất mạng thường; vòng lặp kết nối lại rồi gửi quá cỡ bị chặn bởi giới hạn kết nối D-28 (TC-P1-AC-04).
+- engine.io **không thể bỏ riêng** một message quá cỡ: WebSocket bị đóng với mã 1009 (polling trả HTTP 413). Server nhận `disconnect` lý do `transport error`/`transport close`, ghi log có cấu trúc `{ msg: 'protocol_violation', code: 'PAYLOAD_TOO_LARGE', socketId, accountId, characterId }` mức `warn` khi nhận diện được (không cộng vào bộ đếm vi phạm: transport đã đóng và bộ đếm thuộc socket, §3.3, §3.5), entity sang `LINKDEAD` như mất mạng thường; vòng lặp kết nối lại rồi gửi quá cỡ bị chặn bởi giới hạn kết nối D-28 (TC-P1-AC-04).
 
 | Event C→S | Kích thước hợp lệ lớn nhất (cả khung `42/game,[…]`) | Ghi chú |
 |---|---|---|
@@ -1233,7 +1257,7 @@ sequenceDiagram
 |---|---|---|
 | Không có event đặt trạng thái | Chỉ 4 event C→S: `move:input` (seq + bitmask), `map:ready` (chỉ xác nhận), `chat:send`, `time:ping`. Không event nào cho client đặt toạ độ, vận tốc, map, room, HP/KI/EXP, anim; portal do server tự phát hiện (TC-P1-AC-11/12) | event khác → `UNKNOWN_EVENT` |
 | Tần suất input | token bucket mỗi socket: sức chứa 60, nạp 30 input/s (D-35) | bỏ phần thừa, `RATE_LIMITED` |
-| Kích thước | ≤ 1 KB mỗi message (`maxHttpBufferSize`) | transport đóng, log `PAYLOAD_TOO_LARGE` |
+| Kích thước | ≤ 1 KB mỗi message (`maxHttpBufferSize`) | transport đóng, log `protocol_violation` mã `PAYLOAD_TOO_LARGE` (không tính vi phạm, §3.6) |
 | Schema | zod `.strict()`, số nguyên có biên, chuỗi có `max` | `INVALID_PAYLOAD` |
 | Thứ tự | seq tăng ngặt theo kết nối (§7.1) | `SEQ_INVALID` |
 | Speedhack | ngân sách di chuyển: tổng bước ≤ số tick + 5, hàng đợi 20, ≤ 3 input/tick (D-35, §7.2) | input vượt ngân sách bị bỏ (vẫn ack); kéo dài quá 2 s → `INPUT_OVER_BUDGET` (vi phạm) |
@@ -1263,7 +1287,7 @@ Thuật toán: đường nóng socket dùng bộ đếm **trong RAM theo socket/
 | Kết nối socket theo tài khoản (D-28) | 10 / phút | Redis `rl:socket_acc:{accountId}` | `connect_error RATE_LIMITED` |
 | `POST /api/auth/register` | 5 / giờ / IP (`RL_REGISTER_PER_HOUR_PER_IP`) | `rl:auth_register_ip:{ip}` | 429 `RATE_LIMITED` + `Retry-After` |
 | `POST /api/auth/login` | 20 / 10 phút / IP (`RL_LOGIN_PER_10MIN_PER_IP`) | `rl:auth_login_ip:{ip}` | 429 `RATE_LIMITED` |
-| Khoá đăng nhập theo tài khoản (D-13) | 5 lần sai / 15 phút → khoá 15 phút (`LOGIN_MAX_FAILS`, `LOGIN_FAIL_WINDOW_MIN`, `LOGIN_LOCK_MIN`) | `auth:fail:acc:{accountId}`, `auth:lock:acc:{accountId}` | 429 `TOO_MANY_ATTEMPTS` + `Retry-After` |
+| Khoá đăng nhập theo tài khoản (D-13, D-44) | 5 lần sai / 15 phút → khoá 15 phút (`LOGIN_MAX_FAILS`, `LOGIN_FAIL_WINDOW_MIN`, `LOGIN_LOCK_MIN`); chỉ chặn `POST /api/auth/login`, không chặn refresh và không đá socket đang mở (D-44) | `auth:fail:acc:{accountId}`, `auth:lock:acc:{accountId}` | 429 `TOO_MANY_ATTEMPTS` + `Retry-After` |
 | `POST /api/auth/refresh` | 30 / phút / IP (`RL_REFRESH_PER_MIN_PER_IP`) | `rl:auth_refresh_ip:{ip}` | 429 `RATE_LIMITED` |
 | `POST /api/auth/forgot-password` | 3 / giờ / email và 10 / giờ / IP | `rl:auth_forgot_email:{sha256(email)}`, `rl:auth_forgot_ip:{ip}` | 429 `RATE_LIMITED` (đếm cả email không tồn tại nên không lộ tài khoản) |
 | `POST /api/auth/reset-password` | 10 / giờ / IP (`RL_RESET_PER_HOUR_PER_IP`) | `rl:auth_reset_ip:{ip}` | 429 `RATE_LIMITED` |
@@ -1281,7 +1305,7 @@ Tài khoản bot `bot001`… dùng cho tải (D-20) đã được seed sẵn nê
 
 ### 10.1 Quy ước chung
 
-- Body JSON, tối đa 16 KB (`express.json({ limit: '16kb' })`), validate bằng `ZodValidationPipe` với schema `.strict()` trong `@dw/shared` (thừa trường như `role`, `gold`, `x` → 400, TC-P1-AUTH-04, TC-P1-CHAR-06).
+- Body JSON, tối đa 16 KB (`express.json({ limit: '16kb' })`), validate bằng `ZodValidationPipe` với schema `.strict()` trong `@dw/shared` (thừa trường như `role`, `gold`, `x` → 400, TC-P1-AUTH-04, TC-P1-CHAR-06). Schema REST theo cùng luật viết schema của §3.4: mọi chuỗi có `.max()` hoặc độ dài cố định.
 - Xác thực: `Authorization: Bearer <accessToken>`; guard kiểm chữ ký HS256, `exp`, rồi Redis `auth:revoked:sid:{sid}`. Access token chỉ giữ trong RAM của tab ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-48).
 - Phong bì lỗi (mọi lỗi, không có stack trace):
 
@@ -1394,7 +1418,7 @@ export type RefreshResponse = AuthResponse;   // trả cả account để tab ph
 3. Đọc `auth_sessions` theo `sid`: không có, đã thu hồi hoặc đã quá `expiresAt` → 401 `REFRESH_INVALID`, xoá cookie.
 4. `gen < currentGen`, tức token của phiên đã bị xoay qua (cách bao nhiêu thế hệ cũng vậy) bị trình lại → coi là đánh cắp (D-12, D-43): thu hồi cả phiên (họ token = một `sid`, `revokeReason = TOKEN_REUSE`), ghi audit `auth.refresh.reuse_detected`, đặt `auth:revoked:sid:{sid}` (TTL cố định 905 s), kick socket của `sid` (`SESSION_REVOKED`, D-30), 401 `REFRESH_INVALID`, xoá cookie. Từ đó token mới nhất của phiên cũng nhận 401.
 5. `gen > currentGen`, hoặc SHA-256 của token khác `refreshTokenHash` (chỉ xảy ra khi lộ `REFRESH_TOKEN_SECRET`) → 401 `REFRESH_INVALID`, xoá cookie, không thu hồi, log `warn`.
-6. Tài khoản `BANNED` → 403 `ACCOUNT_BANNED`; `MAINTENANCE_MODE=true` và role khác `ADMIN` → 503 `MAINTENANCE` (cùng thứ tự với login). Hai nhánh này **không** xoay token và không có `Set-Cookie`: hết bảo trì hoặc được gỡ cấm thì chính token đó vẫn refresh được (D-43). Theo cách hiểu đang dùng, "khoá tài khoản" của D-43 là `BANNED`; khoá tạm đăng nhập `auth:lock:acc` (D-13) không chặn refresh ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-128 ý 4, chờ trưởng dự án trả lời Q-17).
+6. Tài khoản `BANNED` → 403 `ACCOUNT_BANNED`; `MAINTENANCE_MODE=true` và role khác `ADMIN` → 503 `MAINTENANCE` (cùng thứ tự với login). Hai nhánh này **không** xoay token và không có `Set-Cookie`: hết bảo trì hoặc được gỡ cấm thì chính token đó vẫn refresh được (D-43). "Khoá tài khoản" của D-43 chỉ là `BANNED`; khoá tạm đăng nhập `auth:lock:acc` (D-13) không chặn refresh và không đá người đang chơi (D-44).
 7. Compare-and-swap `currentGen` → `currentGen + 1` cùng hash của token mới; thua (một request khác mang đúng token này đã xoay trước) → xử lý như bước 4.
 8. 200 + `Set-Cookie dw_rt` mang `gen` mới; `Max-Age` theo §10.4 (thời gian còn lại của phiên).
 
@@ -1429,7 +1453,7 @@ export interface PublicStatusResponse {
 ```ts
 export interface CreateCharacterRequest { name: string; race: Race; appearance: Appearance }
 export const CreateCharacterRequestSchema = z.object({
-  name: z.string(), // chỉ kiểm kiểu; NFC + trim, độ dài 3–16 code point, bộ chữ và tên cấm ở toCharacterName → NAME_INVALID / NAME_RESERVED (DATABASE.md mục 11.5, D-15, D-42)
+  name: z.string().max(64), // chặn thô trước chuẩn hoá (> 64 code unit → VALIDATION_FAILED); NFC + trim, độ dài 3–16 code point, bộ chữ và tên cấm ở toCharacterName → NAME_INVALID / NAME_RESERVED (DATABASE.md mục 11.5, D-15, D-42)
   race: z.enum(['HUMAN', 'SPIRIT', 'BLOOD']),
   appearance: z.object({ gender: z.enum(['MALE', 'FEMALE']), // bắt buộc, thiếu hoặc sai → 400 VALIDATION_FAILED (D-40)
                          hairStyle: z.number().int().min(0).max(3), hairColor: z.number().int().min(0).max(3),
@@ -1438,7 +1462,7 @@ export const CreateCharacterRequestSchema = z.object({
 // → 201 { character: CharacterSummary }; chỉ số khởi đầu do server cấp từ race/races.ts (D-15)
 ```
 
-Sau zod, route gọi `toCharacterName(body.name)` và dùng `value.name`, `value.nameNormalized` khi tạo. Lỗi: 400 `VALIDATION_FAILED` (body sai kiểu, thiếu hoặc thừa trường)/`NAME_INVALID`/`NAME_RESERVED` (theo `code` của `toCharacterName`), 409 `NAME_TAKEN`/`CHARACTER_LIMIT` (kiểm trong transaction nên request song song không vượt 3), 429.
+Sau zod, route gọi `toCharacterName(body.name)` và dùng `value.name`, `value.nameNormalized` khi tạo. Lỗi: 400 `VALIDATION_FAILED` (body sai kiểu, thiếu hoặc thừa trường, hoặc `name` dài hơn 64 code unit)/`NAME_INVALID`/`NAME_RESERVED` (theo `code` của `toCharacterName`), 409 `NAME_TAKEN`/`CHARACTER_LIMIT` (kiểm trong transaction nên request song song không vượt 3), 429.
 
 **`DELETE /api/characters/:id`** — Bearer; 10/giờ/tài khoản; body `{ confirmName: string }` so khớp chính xác với tên sau NFC + trim. Nếu nhân vật đang online: `kicked CHARACTER_DELETED`, lưu, gỡ entity, rồi xoá mềm (`deletedAt`, giải phóng tên ngay, D-15), ghi audit → `204`. Lỗi: 404 `CHARACTER_NOT_FOUND`, 400 `CONFIRM_NAME_MISMATCH`, 429.
 

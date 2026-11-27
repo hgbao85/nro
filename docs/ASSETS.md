@@ -4,7 +4,7 @@
 |---|---|
 | Phiên bản | 1.0 |
 | Ngày | 2026-11-27 |
-| Căn cứ | [MASTER_SPEC.md](MASTER_SPEC.md) mục "Điều chỉnh so với bản yêu cầu gốc", điểm 6 (chính sách asset); D-07, D-22, D-23, D-25, D-40, D-41 trong [DECISIONS.md](DECISIONS.md) |
+| Căn cứ | [MASTER_SPEC.md](MASTER_SPEC.md) mục "Điều chỉnh so với bản yêu cầu gốc", điểm 6 (chính sách asset); D-07, D-22, D-23, D-25, D-40, D-41, D-45, D-47 trong [DECISIONS.md](DECISIONS.md) |
 | Người soạn | Đội dev (session Code) |
 | Liên quan | [LEGAL.md](LEGAL.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [MASTER_SPEC.md](MASTER_SPEC.md) · [ARCHITECTURE.md](ARCHITECTURE.md) |
 
@@ -99,14 +99,14 @@
 | AS-006 | Tệp CSS trong `apps/client/src/app/` và `apps/client/src/features/`; icon SVG viết trực tiếp trong component React | Giao diện CSS, icon SVG | Tự tạo, viết tay | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | HUD (thanh HP/KI/EXP), khung chat, joystick ảo, nút nhảy, lớp phủ. Không dùng ảnh bitmap. Hình nền màn đăng nhập là parallax AS-003, không thuộc dòng này. Theo mục 4.11. |
 | AS-007 | `apps/client/public/favicon.svg`; biểu tượng logo dạng SVG | Favicon, logo chữ "Dragon World" | Tự tạo, SVG viết tay | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | Chữ logo dựng bằng font có giấy phép mở AS-008 ([MASTER_SPEC.md](MASTER_SPEC.md) Phần 3). Cần trưởng dự án duyệt ([ASSUMPTIONS.md](ASSUMPTIONS.md) Q-04). |
 | AS-008 | `apps/client/public/fonts/` (dự kiến), kèm `OFL.txt` | Font UI | Be Vietnam Pro (dự kiến) | Ghi theo trang nguồn khi xác minh | SIL Open Font License 1.1 (cần xác minh) | https://fonts.google.com/specimen/Be+Vietnam+Pro | chưa thêm | **Dự kiến — cần xác minh hỗ trợ tiếng Việt và giấy phép OFL trước khi thêm.** Tự host `woff2` các độ đậm 400, 600, 700; không tải từ CDN bên ngoài. Khi chưa thêm, UI dùng font hệ thống (không đóng gói nên không cần đăng ký). |
-| AS-009 | `apps/client/src/game/assets/procedural/audio/` (bộ sinh nhạc nền) | Nhạc nền vòng lặp theo map | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | Key `bgm_village`, `bgm_meadow` (= thuộc tính map `music`). Giai điệu tự sáng tác. Theo đoạn "Âm thanh GĐ1" dưới bảng. |
-| AS-010 | `apps/client/src/game/assets/procedural/audio/` (bộ sinh tiếng hiệu ứng) | Tiếng hiệu ứng | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | Key `sfx_jump`, `sfx_ui_click`. Theo đoạn "Âm thanh GĐ1" dưới bảng. |
+| AS-009 | `apps/client/src/game/assets/procedural/audio/` (bộ sinh nhạc nền) | Nhạc nền vòng lặp theo map | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | Key `bgm_village`, `bgm_meadow` (= thuộc tính map `music`). Giai điệu tự sáng tác. Âm lượng theo thanh nhạc trong Cài đặt (D-45). Theo đoạn "Âm thanh GĐ1" dưới bảng. |
+| AS-010 | `apps/client/src/game/assets/procedural/audio/` (bộ sinh tiếng hiệu ứng) | Tiếng hiệu ứng | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | Key `sfx_jump`, `sfx_ui_click`. Âm lượng theo thanh hiệu ứng trong Cài đặt (D-45). Theo đoạn "Âm thanh GĐ1" dưới bảng. |
 
-**Âm thanh GĐ1:** nhạc nền vòng lặp mỗi map (thuộc tính map `music` = `bgm_village` cho `dawn_village`, `bgm_meadow` cho `windy_meadow`) và tiếng hiệu ứng `sfx_jump` (nhân vật của mình bắt đầu nhảy), `sfx_ui_click` (bấm nút giao diện), sinh bằng code (Web Audio API, `apps/client/src/game/assets/procedural/audio/`); thanh âm lượng trong Cài đặt điều khiển gain thật ([MASTER_SPEC.md](MASTER_SPEC.md) Phần 17, D-07, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-14).
+**Âm thanh GĐ1:** nhạc nền vòng lặp mỗi map (thuộc tính map `music` = `bgm_village` cho `dawn_village`, `bgm_meadow` cho `windy_meadow`) và tiếng hiệu ứng `sfx_jump` (nhân vật của mình bắt đầu nhảy), `sfx_ui_click` (bấm nút giao diện), sinh bằng code (Web Audio API, `apps/client/src/game/assets/procedural/audio/`); Cài đặt có hai thanh âm lượng riêng, đều điều khiển gain thật: thanh nhạc cho nhạc nền (AS-009), thanh hiệu ứng cho tiếng hiệu ứng (AS-010); giá trị lưu `localStorage` ([MASTER_SPEC.md](MASTER_SPEC.md) Phần 17, D-07, D-45).
 
 - Bộ sinh tạo `AudioBuffer` lúc chạy và đăng ký đúng key mà tệp âm thanh thật sẽ dùng sau này, nên thay âm thanh không phải đổi code (giống texture, mục 4).
 - Nhạc nền mono, vòng lặp 16–32 giây, nối vòng không có tiếng "bụp"; mỗi tiếng hiệu ứng ≤ 0,5 giây. Rời map thì giải phóng buffer nhạc nền của map cũ (mục 4.12).
-- Trình duyệt chỉ cho phát âm thanh sau thao tác đầu tiên của người chơi, nên nhạc nền bắt đầu sau lần bấm phím, bấm chuột hoặc chạm đầu tiên.
+- Trình duyệt chỉ cho phát âm thanh sau thao tác đầu tiên của người chơi, nên nhạc nền bắt đầu sau lần bấm phím, bấm chuột hoặc chạm đầu tiên (D-45).
 - Giai điệu và tiếng hiệu ứng tự sáng tác, không phỏng theo nhạc hay hiệu ứng âm thanh của game/thương hiệu khác ([LEGAL.md](LEGAL.md)).
 - Thay bằng âm thanh từ gói CC0 thì tạo ID mới (mục 2.3). Mọi âm thanh phải được đăng ký ở bảng trên trước khi merge (D-25).
 
@@ -257,7 +257,7 @@ Quy tắc chung: chữ thường, ASCII, `snake_case`, không dấu, không ch�
 - Không vẽ chữ vào texture; chữ hiển thị đi qua i18n ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-15).
 - Mỗi màu là một hằng có tên trong code, không rải mã hex trong code vẽ.
 - Không dùng tổ hợp màu hay trang phục gợi nhớ nhân vật nổi tiếng của tài sản trí tuệ của bên thứ ba; khi phân vân thì hỏi trưởng dự án và đối chiếu [LEGAL.md](LEGAL.md) mục 4.
-- Mọi tộc: không phối võ phục màu cam với áo lót, đai hoặc cổ tay màu xanh lam (D-41, [LEGAL.md](LEGAL.md) mục 4).
+- Mọi tộc, ở mọi giai đoạn: không phối võ phục màu cam với áo lót, đai hoặc cổ tay màu xanh lam (D-41, D-47, [LEGAL.md](LEGAL.md) mục 4).
 
 ### 4.7 Ba chủng tộc
 

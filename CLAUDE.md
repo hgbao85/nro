@@ -62,7 +62,7 @@ Test (D-04):
 | `pnpm test:e2e` | Vitest integration của server (DB `dragonworld_test`, Redis DB 1) + Playwright (lần đầu tự cài Chromium/Firefox/WebKit, tự bật server/client bằng `webServer`) | Có |
 | `pnpm test` | Chạy cả hai | Có |
 
-Khác: `pnpm build`, `pnpm typecheck`, `pnpm lint` (gồm `pnpm lint:copyright`, D-22), `pnpm format`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:reset` (phá dữ liệu: chỉ chạy khi người dùng yêu cầu), `pnpm db:backup` (từ GĐ3), `pnpm seed:bots` (tài khoản `bot001`…, mật khẩu từ `SEED_BOT_PASSWORD`, D-20), `pnpm bots --count 20 --map dawn_village --duration 300 --spread 600` (lệnh nghiệm thu NT1-38; lần chạy tải đặt `RL_LOGIN_PER_10MIN_PER_IP=1000` trong `.env`; hơn 20 bot thì tăng `SEED_BOT_COUNT` rồi chạy lại `pnpm seed:bots`).
+Khác: `pnpm build`, `pnpm typecheck`, `pnpm lint` (gồm `pnpm lint:copyright`, D-22), `pnpm format`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:reset` (phá dữ liệu: chỉ chạy khi người dùng yêu cầu), `pnpm db:backup` (từ GĐ3), `pnpm seed:bots` (tài khoản `bot001`…, mật khẩu từ `SEED_BOT_PASSWORD`, D-20, D-46), `pnpm bots --count 20 --map dawn_village --duration 300 --spread 600` (lệnh nghiệm thu NT1-38; lần chạy tải đặt `RL_LOGIN_PER_10MIN_PER_IP=1000` trong `.env`; hơn 20 bot thì tăng `SEED_BOT_COUNT` rồi chạy lại `pnpm seed:bots`).
 Bảo trì GĐ1: đặt `MAINTENANCE_MODE=true` rồi restart server (D-14, D-31); không có CLI bảo trì.
 
 ## Quy ước code
@@ -89,7 +89,7 @@ Bảo trì GĐ1: đặt `MAINTENANCE_MODE=true` rồi restart server (D-14, D-31
 ## Bản quyền và asset
 
 - Game nguyên bản. Không dùng tên, nhân vật, chủng tộc, bản đồ, vật phẩm, kỹ năng, câu thoại, hình ảnh, âm thanh, logo hay giao diện của game/thương hiệu khác.
-- Danh sách từ cấm **chỉ** nằm ở [docs/LEGAL.md](docs/LEGAL.md) (D-22). Đọc nó trước khi đặt tên bất cứ thứ gì. Không chép các từ đó vào file khác, code, comment, dữ liệu seed hay commit message, kể cả để nói "không dùng".
+- Danh sách từ cấm **chỉ** nằm ở [docs/LEGAL.md](docs/LEGAL.md) (D-22). Đọc nó trước khi đặt tên bất cứ thứ gì. Không chép các từ đó vào file khác, code, comment, dữ liệu seed hay commit message, kể cả để nói "không dùng". Ngoại lệ duy nhất: bản base64 của Danh sách A trong `packages/shared/src/character/reserved-names.ts` theo D-42 và [docs/LEGAL.md](docs/LEGAL.md) mục 5 (chỉ dạng base64, có unit test đối chiếu với LEGAL mục 2).
 - Package dùng scope `@dw/*`; không dùng chữ viết tắt trùng tên thư mục repo trong code, tên package, DB, container hay chữ hiển thị (D-23).
 - Asset (ảnh, tileset, font, âm thanh, map) chỉ được tự tạo hoặc dùng giấy phép thuộc danh sách ở [docs/ASSETS.md](docs/ASSETS.md) mục 1.1 (trường hợp khác cần trưởng dự án duyệt theo mục 1.2), và phải đăng ký ở [docs/ASSETS.md](docs/ASSETS.md) trong cùng commit. Đó là nơi duy nhất ghi nguồn gốc và giấy phép (D-25).
 - Trước khi commit: chạy `pnpm lint:copyright` (có từ GĐ1); ở GĐ0 tự quét theo đúng cách so khớp ở [docs/LEGAL.md](docs/LEGAL.md) mục 2 và 5: chuẩn hoá NFD, bỏ dấu (kể cả đ thành d), không phân biệt hoa thường, bỏ gạch ngang, gạch dưới, dấu chấm và khoảng trắng (kể cả xuống dòng), rồi tìm chuỗi con trong toàn văn. Hai từ vô hại ghép lại vẫn có thể thành từ cấm: tuân quy tắc chuỗi con ở LEGAL.md mục 5 (cột tên chuẩn hoá dùng hậu tố `Normalized`).
@@ -104,7 +104,7 @@ Bảo trì GĐ1: đặt `MAINTENANCE_MODE=true` rồi restart server (D-14, D-31
 - Chỉ làm việc bên trong repo này.
 - Commit theo Conventional Commits; **không push** khi chưa được yêu cầu.
 - Làm theo giai đoạn; **dừng ở cuối mỗi giai đoạn** để trưởng dự án duyệt, không tự bắt đầu giai đoạn sau.
-- Quyết định đã chốt nằm ở [docs/DECISIONS.md](docs/DECISIONS.md) (D-01..D-43). Chỉ trưởng dự án tạo D-xx mới.
+- Quyết định đã chốt nằm ở [docs/DECISIONS.md](docs/DECISIONS.md) (D-01..D-47). Chỉ trưởng dự án tạo D-xx mới. DECISIONS chỉ được sửa tại chỗ khi đổi câu chữ mà không đổi nghĩa; đổi nghĩa thì cần D-xx mới.
 - Yêu cầu chưa rõ: đưa ra giả định hợp lý và ghi vào [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), không tự tạo hệ thống mâu thuẫn.
 - Hoàn thành nghĩa là có giao diện, logic, kết nối backend, lưu dữ liệu, xử lý lỗi, xử lý mất kết nối, test và chơi thử được.
 - Đổi hằng số, tên event hay bảng DB thì sửa tài liệu tương ứng trong cùng commit.
@@ -119,7 +119,7 @@ Bảo trì GĐ1: đặt `MAINTENANCE_MODE=true` rồi restart server (D-14, D-31
 | [docs/DATABASE.md](docs/DATABASE.md) | Prisma schema toàn game, chống nhân đôi vật phẩm |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | Giao thức Socket.IO và REST |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Lộ trình giai đoạn, tiêu chí nghiệm thu |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Quyết định đã chốt (D-01..D-43) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Quyết định đã chốt (D-01..D-47) |
 | [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) | Giả định và câu hỏi mở |
 | [docs/ASSETS.md](docs/ASSETS.md) | Nguồn gốc, giấy phép asset và hướng dẫn mỹ thuật |
 | [docs/LEGAL.md](docs/LEGAL.md) | Quy tắc bản quyền và danh sách từ cấm |

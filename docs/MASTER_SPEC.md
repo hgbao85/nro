@@ -6,7 +6,7 @@
 | Ngày | 2026-11-27 |
 | Trạng thái | Đã áp dụng điều chỉnh của trưởng dự án |
 | Giai đoạn hiện tại | GĐ0 (tài liệu) đã hoàn tất và sửa theo báo cáo QA GĐ0; trưởng dự án đã cho bắt đầu GĐ1 ngay sau commit sửa lỗi |
-| Căn cứ | Yêu cầu GĐ0 của trưởng dự án (bản gốc không lưu trong repo; file này giữ đủ Phần 1–24) + điều chỉnh của trưởng dự án + [DECISIONS.md](DECISIONS.md) (D-01..D-43) |
+| Căn cứ | Yêu cầu GĐ0 của trưởng dự án (bản gốc không lưu trong repo; file này giữ đủ Phần 1–24) + điều chỉnh của trưởng dự án + [DECISIONS.md](DECISIONS.md) (D-01..D-47) |
 | Quy tắc bản quyền | [LEGAL.md](LEGAL.md) (D-22) |
 
 ## Cách đọc tài liệu
@@ -15,14 +15,14 @@ File này là **đặc tả chính thức** của Dragon World: giữ đủ mọ
 
 Ký hiệu dùng trong file:
 - **GĐx**: giai đoạn x trong [ROADMAP.md](ROADMAP.md) (GĐ0 tài liệu → GĐ9 tối ưu và vận hành).
-- **(D-xx)**: quyết định đã chốt trong [DECISIONS.md](DECISIONS.md). **(D-26..D-43)**: quyết định bổ sung đã được trưởng dự án duyệt, ghi ở mục 7 của DECISIONS.md.
+- **(D-xx)**: quyết định đã chốt trong [DECISIONS.md](DECISIONS.md). **(D-26..D-47)**: quyết định bổ sung đã được trưởng dự án duyệt, ghi ở mục 7 của DECISIONS.md.
 - **Nháp**: giá trị thiết kế sơ bộ, chốt lại ở giai đoạn ghi kèm; khi chốt phải cập nhật file này.
 
 Thứ tự ưu tiên khi các tài liệu mâu thuẫn: (1) [DECISIONS.md](DECISIONS.md); (2) [LEGAL.md](LEGAL.md) cho mọi vấn đề bản quyền; (3) file này (phạm vi) và các tài liệu chuyên đề (chi tiết). Mâu thuẫn giữa nhóm (3) phải báo trưởng dự án, không tự chọn một bên.
 
 | Tài liệu | Nội dung | Ai đọc trước khi làm |
 |---|---|---|
-| [DECISIONS.md](DECISIONS.md) | Toàn văn D-01..D-43 | Mọi người |
+| [DECISIONS.md](DECISIONS.md) | Toàn văn D-01..D-47 | Mọi người |
 | [LEGAL.md](LEGAL.md) | Quy tắc bản quyền, danh sách từ cấm (file duy nhất được ghi các từ đó) | Mọi người, nhất là họa sĩ và người viết nội dung |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Sơ đồ tổng thể, module FE/BE, game loop, room/AOI, Postgres/Redis, scale, reconnect, biến môi trường | Dev |
 | [PROTOCOL.md](PROTOCOL.md) | Toàn bộ event Socket.IO và REST, payload TypeScript, rate limit, snapshot, đồng bộ tick | Dev client/server, QA |
@@ -188,7 +188,7 @@ Yêu cầu:
 - **Hỗ trợ PC và mobile:** màn đăng nhập, đăng ký và chọn nhân vật dùng được cả màn hình dọc lẫn ngang (từ 360 px chiều rộng); chỉ màn Game bắt buộc màn hình ngang (Phần 18).
 - **Xác thực qua backend:** mọi thao tác đi qua REST `/api/auth/*`; access token JWT 15 phút giữ trong RAM client, tự refresh qua `POST /api/auth/refresh` (rotation, phát hiện dùng lại token ở bất kỳ thế hệ cũ nào thì thu hồi cả họ token — D-12, D-43).
 - **Hash mật khẩu an toàn:** argon2id `memoryCost=19456 KiB, timeCost=2, parallelism=1`.
-- **Giới hạn đăng nhập sai:** 5 lần sai trong 15 phút trên một tài khoản → khoá 15 phút, đăng nhập đúng thì reset bộ đếm; rate limit theo IP cho từng route auth, ngưỡng cấu hình bằng env; thông báo lỗi chung "Sai tài khoản hoặc mật khẩu" / "Thử lại sau ít phút" (D-13).
+- **Giới hạn đăng nhập sai:** 5 lần sai trong 15 phút trên một tài khoản → khoá đăng nhập 15 phút (chỉ chặn đăng nhập: không chặn refresh, không đá người đang chơi, D-44), đăng nhập đúng thì reset bộ đếm; rate limit theo IP cho từng route auth, ngưỡng cấu hình bằng env; thông báo lỗi chung "Sai tài khoản hoặc mật khẩu" / "Thử lại sau ít phút" (D-13).
 - **Không lưu mật khẩu dạng văn bản:** DB chỉ lưu hash; refresh token và token đặt lại mật khẩu chỉ lưu SHA-256; log `pino` che (redact) các trường `password`, `newPassword`, `token` và cookie.
 - Token đặt lại mật khẩu sống 30 phút, dùng một lần; đặt lại mật khẩu thì thu hồi mọi phiên cũ (D-13).
 - Hai tài khoản trong cùng trình duyệt: nếu refresh trả về tài khoản khác tài khoản của tab thì tab đó đăng xuất ngay và báo "Phiên đăng nhập đã thay đổi ở tab khác" (D-27).
@@ -217,7 +217,7 @@ Chỉ số gốc cấp 1 đặt trong config `packages/shared/src/race/races.ts`
 | `SPIRIT` | Bạc nhạt / oải hương, phát sáng nhẹ; hoa văn rune phát quang trên trán và tay | 0 dài thẳng kẹp pha lê, 1 dài gợn sóng chuỗi hạt pha lê, 2 tết dài một bên, 3 buộc nửa đầu vòng pha lê; tóc dài bồng bềnh điểm trang sức pha lê | Áo choàng dài nhiều lớp | Trắng / ngọc lam / tím nhạt | Không dùng da xanh lá, không râu ăng-ten |
 | `BLOOD` | Xám tro / đồng sẫm; vân đỏ như mạch máu chạy dọc tay và cổ; mắt đỏ; hai sừng ngắn cong | 0 cắt sát, 1 dài vuốt ra sau giữa hai sừng, 2 buộc đuôi thấp, 3 tết hai bên | Giáp tấm sẫm màu viền đỏ thẫm | Đen / đỏ thẫm | Không có đuôi, không tóc vàng dựng đứng, không thiết bị đo sức mạnh đeo ở mắt |
 
-Mỗi tộc có bảng màu riêng cho `hairColor` (4 màu) và `outfitColor` (3 màu), mã màu chốt trong `races.ts`; không tộc nào phối võ phục màu cam với áo lót, đai hoặc cổ tay màu xanh lam (D-41). GĐ1 mỗi tộc dùng một tông da mặc định; tuỳ chọn tông da (nhất là cho Nhân Tộc) thêm sau bằng trường mới trong `appearance`. Nguồn và giấy phép của mọi sprite/placeholder ghi ở [ASSETS.md](ASSETS.md) (D-25); các thiết kế phải tránh liệt kê ở [LEGAL.md](LEGAL.md) mục 4.
+Mỗi tộc có bảng màu riêng cho `hairColor` (4 màu) và `outfitColor` (3 màu), mã màu chốt trong `races.ts`; không tộc nào, ở bất kỳ giai đoạn nào, phối võ phục màu cam với áo lót, đai hoặc cổ tay màu xanh lam (D-41, D-47). GĐ1 mỗi tộc dùng một tông da mặc định; tuỳ chọn tông da (nhất là cho Nhân Tộc) thêm sau bằng trường mới trong `appearance`. Nguồn và giấy phép của mọi sprite/placeholder ghi ở [ASSETS.md](ASSETS.md) (D-25); các thiết kế phải tránh liệt kê ở [LEGAL.md](LEGAL.md) mục 4.
 
 ### 4.3 Bộ kỹ năng riêng (nháp — kỹ năng khởi đầu GĐ2 là `HUMAN_COMBO_STRIKE`, `SPIRIT_RUNE_BOLT`, `BLOOD_REND`; cả bộ chốt ở GĐ5 trong `skill_templates`)
 
@@ -298,7 +298,7 @@ Map properties bắt buộc (kèm kiểu thuộc tính Tiled để validator dù
 
 | Cách chuyển | Đặc tả | GĐ |
 |---|---|---|
-| Cổng dịch chuyển | Server tự phát hiện hitbox chồng lên portal mỗi tick; trạng thái `LOADING` → `map:enter` → client tải asset, dựng scene → `map:ready` → `ACTIVE`; quá `MAP_READY_TIMEOUT_MS` (15 s) server vẫn kích hoạt; `PORTAL_COOLDOWN_MS` = 1000: trong khoảng này sau mỗi `map:enter`, chạm portal không có tác dụng gì (không đẩy lùi, không thông báo) (D-38) | GĐ1 |
+| Cổng dịch chuyển | Server tự phát hiện hitbox chồng lên portal mỗi tick; trạng thái `LOADING` → `map:enter` → client tải asset, dựng scene → `map:ready` → `ACTIVE`; quá `MAP_READY_TIMEOUT_MS` (15 s) server vẫn kích hoạt; `PORTAL_COOLDOWN_MS` = 1000: trong khoảng này sau mỗi `map:enter`, chạm portal không có tác dụng gì (không đẩy lùi, không thông báo) (D-38); entity `LINKDEAD` chạm portal cũng bỏ qua: không chuyển, không đẩy lùi, không thông báo (D-39) | GĐ1 |
 | Kiểm tra điều kiện vào bản đồ | Kiểm `minLevel` và sức chứa map đích trước khi chuyển. Chưa đạt `minLevel`, hoặc map đích đã có đủ `MAX_INSTANCES_PER_MAP` (10) khu và khu nào cũng đầy (`MAP_INSTANCE_CAPACITY` = 50) → đẩy người chơi lùi ra sát ngoài portal (`vx = 0`) + `system:notice` mức `warning` tối đa 1 lần mỗi `PORTAL_COOLDOWN_MS`; không bao giờ cho vượt sức chứa khu (D-38) | GĐ1 |
 | Hiệu ứng chuyển cảnh | Fade-out 300 ms khi nhận `map:enter`, fade-in sau snapshot đầu tiên ở map mới (`transition-scene.ts`) | GĐ1 |
 | NPC dịch chuyển | Chức năng "Dịch chuyển" của NPC (Phần 13), server kiểm điều kiện như portal | GĐ4 |
@@ -604,14 +604,14 @@ Phần tử HUD bổ sung ở GĐ1: tên + cấp nhân vật; tên map + khu (in
 |---|---|---|
 | Thông tin nhân vật | GĐ1 (chỉ đọc); GĐ2 phân phối tiềm năng | Phần 6.3 |
 | Bản đồ | GĐ1 | Bản đồ thế giới, vị trí hiện tại |
-| Cài đặt | GĐ1 | Âm lượng, hiện tên, chế độ điều khiển (auto/PC/mobile), đăng xuất |
+| Cài đặt | GĐ1 | Hai thanh âm lượng riêng (D-45): nhạc (`settings-music-volume`) và hiệu ứng (`settings-sfx-volume`); hiện tên, chế độ điều khiển (auto/PC/mobile), đăng xuất |
 | Túi đồ | GĐ3 | Lưới vật phẩm, ô trang bị |
 | Nhiệm vụ, Cửa hàng | GĐ4 | Phần 13 |
 | Kỹ năng | GĐ5 | Kỹ năng đã học, cấp, hồi chiêu |
 | Đệ tử | GĐ5 | Phần 12 |
 | Bạn bè, Bang hội, Tổ đội | GĐ6 | Phần 16 |
 
-Thanh âm lượng ở GĐ1 phải có tác dụng thật (D-07): GĐ1 có nhạc nền theo property `music` của map (`bgm_village`, `bgm_meadow`) và tiếng hiệu ứng `sfx_jump`, `sfx_ui_click`, sinh bằng code (Web Audio, đăng ký ở [ASSETS.md](ASSETS.md) AS-009, AS-010); nhạc chỉ bắt đầu sau thao tác đầu tiên của người chơi; âm lượng điều khiển gain thật và lưu `localStorage` (bọc try/catch).
+Âm thanh GĐ1 (D-45) sinh bằng code (Web Audio, đăng ký ở [ASSETS.md](ASSETS.md) AS-009, AS-010): mỗi map một nhạc nền theo property `music` (`bgm_village`, `bgm_meadow`), tiếng nhảy `sfx_jump` và tiếng bấm nút `sfx_ui_click`. Mọi âm thanh, cả nhạc nền lẫn hiệu ứng, chỉ phát sau thao tác đầu tiên của người chơi (chính sách autoplay của trình duyệt). Cài đặt có **hai** thanh âm lượng riêng: nhạc (`settings-music-volume`, gain của nhạc nền) và hiệu ứng (`settings-sfx-volume`, gain của tiếng nhảy và tiếng bấm nút). Cả hai phải có tác dụng thật (D-07): kéo thanh nào thì kênh đó đổi ngay; mỗi giá trị lưu `localStorage` (đọc/ghi bọc try/catch) và giữ sau khi tải lại trang.
 
 Bố cục (không che khuất khu vực chơi): góc trên trái là thanh HP/KI/EXP + tên/cấp; góc trên phải là mini-map, tên map/khu, ping và hàng nút menu; góc dưới trái là khung chat thu gọn được; toast ở giữa phía trên. Vùng 60% giữa màn hình không đặt phần tử cố định; ở 1280×720 HUD (khi chat thu gọn) chiếm không quá 15% diện tích màn hình. Trên mobile, cụm nút cảm ứng nằm ở hai góc dưới (Phần 18).
 

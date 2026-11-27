@@ -6,7 +6,7 @@
 | Ngày | 2026-11-27 |
 | Công nghệ | PostgreSQL 16 (`postgres:16-alpine`), Prisma 6.x (`prisma` + `@prisma/client`), Redis 7 (`ioredis` 5.x) |
 | Kiểm tra schema | Khối schema ở mục 3 đã chạy **`prisma validate (Prisma 6)`** thành công (CLI 6.19.3, 2026-11-27) và đã qua `prisma format` |
-| Quyết định áp dụng | D-02, D-03, D-04, D-07, D-08, D-10, D-11, D-12, D-13, D-14, D-15, D-16, D-17, D-20, D-22, D-25, D-26, D-28, D-30, D-31, D-32, D-33, D-34, D-37, D-40, D-42, D-43 — toàn văn ở [DECISIONS.md](DECISIONS.md) |
+| Quyết định áp dụng | D-02, D-03, D-04, D-07, D-08, D-10, D-11, D-12, D-13, D-14, D-15, D-16, D-17, D-20, D-22, D-25, D-26, D-28, D-30, D-31, D-32, D-33, D-34, D-37, D-40, D-42, D-43, D-44, D-46 — toàn văn ở [DECISIONS.md](DECISIONS.md) |
 | Tài liệu liên quan | [MASTER_SPEC.md](MASTER_SPEC.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [PROTOCOL.md](PROTOCOL.md) · [ROADMAP.md](ROADMAP.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [ASSETS.md](ASSETS.md) · [LEGAL.md](LEGAL.md) |
 
 **Mục lục:** 1. Tổng quan & quy ước · 2. Bảng theo giai đoạn · 3. Prisma schema toàn game · 4. Giải thích từng nhóm bảng · 5. Phạm vi Giai đoạn 1 · 6. Chống dupe vật phẩm · 7. Hướng dẫn transaction · 8. Migration · 9. Backup & lưu giữ · 10. Redis · 11. Seed GĐ1 & lưu vị trí · 12. Dữ liệu nhạy cảm
@@ -1505,7 +1505,7 @@ export const rotateRefreshToken = async (deps: AuthDeps, rawToken: string): Prom
   }
 
   // 4. Ban và bảo trì kiểm TRƯỚC khi xoay (cùng thứ tự với login): 403/503 không xoay, không Set-Cookie, token cũ vẫn dùng được (D-43).
-  //    "Khoá tài khoản" của D-43 hiểu là BANNED; khoá tạm auth:lock:acc (D-13) không chặn refresh (ASSUMPTIONS.md A-128 ý 4, chờ trả lời Q-17)
+  //    "Khoá tài khoản" của D-43 chỉ là BANNED (D-44); khoá tạm auth:lock:acc (D-13) không chặn refresh, không đá người đang chơi (D-44)
   if (session.account.status === 'BANNED') return { ok: false, code: 'ACCOUNT_BANNED' };
   if (config.MAINTENANCE_MODE && session.account.role !== 'ADMIN') return { ok: false, code: 'MAINTENANCE' };
 
@@ -2236,15 +2236,15 @@ export async function seedAnnouncements(prisma: PrismaClient, now = new Date()):
 
 Truy vấn cho `GET /api/public/status`: thông báo `isActive = true` và chưa kết thúc (`endsAt IS NULL OR endsAt > now()`), sắp xếp `priority DESC, createdAt DESC`, tối đa 10 dòng. `startsAt`/`endsAt` là khung thời gian mà thông báo nói tới (giờ bảo trì, thời gian sự kiện), nên thông báo sắp diễn ra vẫn hiển thị. `maintenance.active` = `MAINTENANCE_MODE`; `maintenance.message`/`startsAt`/`endsAt` lấy từ thông báo `MAINTENANCE` đang hiển thị có `priority` cao nhất. `body` là văn bản thuần, client luôn render dạng text.
 
-### 11.3 Tài khoản admin dev và bot (D-20)
+### 11.3 Tài khoản admin dev và bot (D-20, D-46)
 
 | Tài khoản | Lệnh | Mật khẩu | Quy tắc |
 |---|---|---|---|
 | `admin` (`admin@dragonworld.local`, role `ADMIN`) | `pnpm db:seed` (gọi trong `pnpm bootstrap`) | env `SEED_ADMIN_PASSWORD` | Thiếu env → bỏ qua, log cảnh báo; `NODE_ENV=production` → không tạo; chạy lại → cập nhật hash theo env |
-| `bot001` … `botNNN` (luôn 3 chữ số đệm 0, tối đa `bot999`; `bot001@bots.dragonworld.local`, role `PLAYER`) | `pnpm seed:bots` | env `SEED_BOT_PASSWORD` | Số lượng `SEED_BOT_COUNT=20` (1–999, đủ cho 200 bot của GĐ9); mỗi tài khoản đúng 1 nhân vật `Bot001`… (ghi thẳng tên, không qua `toCharacterName` nên bỏ qua kiểm tên cấm, D-42); thiếu env hoặc production → thoát với lỗi |
+| `bot001` … `botNNN` (D-46: luôn 3 chữ số đệm 0, tối đa `bot999`; `bot001@bots.dragonworld.local`, role `PLAYER`) | `pnpm seed:bots` | env `SEED_BOT_PASSWORD` | Số lượng `SEED_BOT_COUNT=20` (1–999, đủ cho 200 bot của GĐ9); mỗi tài khoản đúng 1 nhân vật `Bot001`…, tạo qua đường seed nội bộ (`buildStarterCharacter`, ghi thẳng tên, không qua `toCharacterName`) nên **cố ý** bỏ qua kiểm tên dành riêng của D-42 (đoạn dưới khối code); thiếu env hoặc production → thoát với lỗi |
 
 ```ts
-// apps/server/prisma/seed-bots.ts — `pnpm seed:bots` (D-20)
+// apps/server/prisma/seed-bots.ts — `pnpm seed:bots` (D-20, D-46)
 import { hash } from '@node-rs/argon2';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
@@ -2282,7 +2282,7 @@ async function main(): Promise<void> {
         const race = RACES[(i - 1) % RACES.length] ?? 'HUMAN';
         await tx.character.create({
           data: buildStarterCharacter({
-            accountId: account.id, name: `Bot${no}`, nameNormalized: `bot${no}`, race, // không qua toCharacterName: seed bỏ qua kiểm tên cấm (`bot` + chữ số là tên dành riêng, D-42); name_normalized NOT NULL khi còn sống (characters_name_normalized_alive_check)
+            accountId: account.id, name: `Bot${no}`, nameNormalized: `bot${no}`, race, // không qua toCharacterName: seed bot bỏ qua kiểm tên dành riêng có chủ đích (`bot` + chữ số là tên dành riêng của D-42, D-46); name_normalized NOT NULL khi còn sống (characters_name_normalized_alive_check)
             appearance: { gender: i % 2 === 1 ? 'MALE' : 'FEMALE', hairStyle: 0, hairColor: 0, outfitColor: 0 }, // Appearance dạng wire (PROTOCOL.md mục 4); bot lẻ nam, bot chẵn nữ (D-40, A-124); factory tự thêm v: 1
           }),
         });
@@ -2297,6 +2297,8 @@ void main()
 ```
 
 `tools/load-bot` đăng nhập bằng các tài khoản này nên không bị rate limit đăng ký theo IP chặn.
+
+**Tên bot và đường seed nội bộ (D-46, D-42).** Mẫu tên bot `bot001…botNNN` theo D-46 (tên nhân vật `Bot001…BotNNN`). Mẫu `bot` + chữ số là tên dành riêng lớp 1 của D-42, nên `POST /api/characters` và form tạo nhân vật luôn trả `NAME_RESERVED` cho tên dạng này: người chơi không thể đặt tên giả làm bot. Chỉ `pnpm seed:bots` tạo được nhân vật bot, qua đường seed nội bộ: script `seed-bots.ts` gọi thẳng `buildStarterCharacter` với tên định sẵn và cố ý không gọi `toCharacterName`. Script chỉ chạy bằng lệnh `pnpm seed:bots`, từ chối chạy ở production, không có endpoint nào đi qua nó. Có integration test (P1-25, [ROADMAP.md](ROADMAP.md) NT1-41): sau `pnpm seed:bots` có nhân vật `Bot001`… đúng tên; chạy lại không tạo trùng; người chơi tạo `bot123` hoặc `Bot_001` qua API → 400 `NAME_RESERVED`.
 
 ### 11.4 Lưu vị trí nhân vật (D-02, D-10, D-26)
 
@@ -2373,7 +2375,7 @@ const RESERVED_EXACT: ReadonlySet<string> = new Set([
   'admin', 'administrator', 'gm', 'gamemaster', 'mod', 'moderator', 'system',
   'server', 'support', 'dragonworld', 'npc', 'null', 'undefined',
 ]);
-const RESERVED_BOT = /^bot\d+$/; // 'bot' + ít nhất 1 chữ số (tên tài khoản bot seed, D-20)
+const RESERVED_BOT = /^bot\d+$/; // 'bot' + ít nhất 1 chữ số (tên bot seed `bot001…botNNN`, D-42, D-46)
 
 // Lớp 2: Danh sách A của LEGAL.md mục 2, CHỈ giữ dạng base64 UTF-8 (LEGAL.md mục 5), giải mã một lần khi nạp module.
 const LIST_A_BASE64: readonly string[] = [/* mỗi phần tử = base64 của một ô Danh sách A; đổi LEGAL.md thì cập nhật cùng commit */];
@@ -2386,12 +2388,12 @@ export function isReservedName(nameNormalized: string): boolean {
 }
 ```
 
-- **Một chỗ chuẩn hoá:** chỉ `toCharacterName` chuẩn hoá (NFC rồi `trim`) và kiểm tên. Zod của `POST /api/characters` chỉ kiểm `name` là chuỗi ([PROTOCOL.md](PROTOCOL.md) mục 10.5), nên mọi tên sai luật trả 400 `NAME_INVALID` (không phải `VALIDATION_FAILED`) và tên cấm trả 400 `NAME_RESERVED` ([PROTOCOL.md](PROTOCOL.md) mục 10.2). Form tạo nhân vật gọi cùng hàm để báo lỗi trước khi gửi.
+- **Một chỗ chuẩn hoá:** chỉ `toCharacterName` chuẩn hoá (NFC rồi `trim`) và kiểm tên. Zod của `POST /api/characters` chỉ kiểm `name` là chuỗi dài tối đa 64 code unit (chặn thô trước chuẩn hoá, [PROTOCOL.md](PROTOCOL.md) mục 3.4, 10.5): dài hơn thì 400 `VALIDATION_FAILED`. Trong giới hạn đó, mọi tên sai luật trả 400 `NAME_INVALID` (không phải `VALIDATION_FAILED`) và tên cấm trả 400 `NAME_RESERVED` ([PROTOCOL.md](PROTOCOL.md) mục 10.2). Form tạo nhân vật gọi cùng hàm để báo lỗi trước khi gửi.
 - **Một cách đếm:** độ dài đếm theo **code point** sau NFC + trim (cờ `u` của regex), khớp `VarChar(16)` của PostgreSQL vốn đếm ký tự. Mọi ký tự của bộ chữ đều thuộc BMP nên số code unit UTF-16 bằng số code point. Phải NFC trước: dạng NFD tách dấu thành ký tự kết hợp (không thuộc bộ chữ) và bị từ chối; sau NFC hai dạng cho cùng `nameNormalized` → unique bắt trùng không phân biệt hoa thường.
 - **Bộ chữ (D-15):** chữ Latin `A–Z`, `a–z`, chữ có dấu tiếng Việt dạng NFC (`ă`, `â`, `đ`, `ê`, `ô`, `ơ`, `ư` và 5 dấu thanh, cả chữ hoa), chữ số `0–9` và `_`. Chữ của hệ chữ khác (Cyrillic, Hy Lạp, chữ toàn khổ...), chữ Latin có dấu không thuộc tiếng Việt (ví dụ `ä`, `ñ`) và số như `²`, `Ⅻ` → `NAME_INVALID`. Trong bộ chữ này `toLowerCase` không đổi độ dài; lần kiểm thứ hai trên `nameNormalized` vẫn giữ để giá trị ghi vào `VarChar(16)` luôn hợp lệ.
 - **Tên cấm (D-42):** `isReservedName` nhận `nameNormalized` rồi gấp theo cách so của [LEGAL.md](LEGAL.md) mục 2. Lớp 1 so khớp nguyên tên với danh sách tên dành riêng hoặc mẫu `bot` + chữ số; lớp 2 tìm chuỗi con của từng từ Danh sách A. Ví dụ `G_M`, `Mod`, `Àdmin`, `Ad_min`, `NULL`, `Bot001` → `NAME_RESERVED`; `Admin2`, `Botanist`, `Bot` hợp lệ vì lớp 1 chỉ so nguyên tên. Lọc từ thô tục để tới GĐ6 ([ROADMAP.md](ROADMAP.md) mục 3.6).
 - **Danh sách A trong code ([LEGAL.md](LEGAL.md) mục 5):** `reserved-names.ts` không giữ chữ rõ. `reserved-names.spec.ts` đọc các ô của bảng Danh sách A trong `docs/LEGAL.md` mục 2 lúc chạy test, gấp từng ô rồi so với danh sách đã giải mã: thiếu 0, thừa 0. Test lớp 2 dựng tên mẫu lúc chạy từ danh sách đã giải mã (thêm tiền tố, hậu tố, đổi hoa thường, chèn `_`; chỉ giữ mẫu 3–16 ký tự thuộc bộ chữ), nên file test cũng không chứa từ cấm dạng chữ rõ.
-- **Seed bỏ qua kiểm tên cấm (D-42):** `pnpm seed:bots` (mục 11.3) và mọi seed tạo nhân vật về sau (ví dụ nhân vật cho tài khoản admin) ghi thẳng `name`/`nameNormalized` qua `buildStarterCharacter`, không gọi `toCharacterName`. D-42 chỉ áp cho tên nhân vật; username theo luật riêng ở mục 4.1.
+- **Seed bot bỏ qua kiểm tên dành riêng (D-42, D-46, có chủ đích):** `pnpm seed:bots` (mục 11.3) ghi thẳng `name`/`nameNormalized` qua `buildStarterCharacter`, không gọi `toCharacterName`. Seed khác muốn tạo nhân vật theo cùng cách (ví dụ nhân vật cho tài khoản admin) là giả định của đội dev ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-106), không thuộc D-46. Nhờ vậy nhân vật bot mang được tên dành riêng `bot` + chữ số mà người chơi không đặt được, nên người chơi không giả được bot; có test (mục 11.3). D-42 chỉ áp cho tên nhân vật; username theo luật riêng ở mục 4.1.
 - Xoá mềm (`DELETE /api/characters/:id` với `{ confirmName }`): đọc nhân vật của chính tài khoản, so `confirmName.normalize('NFC').trim()` khớp chính xác (phân biệt hoa thường) với `name` hiện tại ([PROTOCOL.md](PROTOCOL.md) mục 10.5; không qua hàm `toCharacterName` vì tên đã đặt có thể nằm trong danh sách tên cấm mới), sai thì 400 `CONFIRM_NAME_MISMATCH`; đúng thì làm theo thứ tự của [PROTOCOL.md](PROTOCOL.md) mục 10.5 và [ARCHITECTURE.md](ARCHITECTURE.md) mục 12: (1) nếu nhân vật đang online: gửi `kicked { reason: 'CHARACTER_DELETED' }`, lưu trạng thái RAM (`saveRuntimeState`, mục 11.4), gỡ entity khỏi game; (2) **sau đó** mới `updateMany({ where: { id, accountId, deletedAt: null }, data: { deletedAt: now, nameNormalized: null, version: { increment: 1 } } })` + audit `character.delete`. Tên được giải phóng **ngay** vì `name_normalized = NULL` (unique cho phép nhiều NULL); `name` giữ nguyên cho lịch sử. Nếu vẫn còn một lần lưu chạy sau khi đã xoá mềm, `saveRuntimeState` trả `'gone'` và không ghi lại.
 
 ---
