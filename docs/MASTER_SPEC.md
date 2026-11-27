@@ -269,7 +269,7 @@ Thế giới 2D gồm nhiều khu vực; mỗi bản đồ có cấu hình dữ 
 | Background, nền trước và nền sau | Parallax lớp xa `far` (`scrollFactor` 0.15, trời/núi) và lớp gần `near` (0.45, đồi/cây): hệ số cuộn cố định trong code client theo [ASSETS.md](ASSETS.md) mục 4.9, texture của từng lớp lấy từ thuộc tính map `parallaxFar`/`parallaxNear`; tile layer `background_decor`, `foreground_decor` | GĐ1 |
 | Tilemap, địa hình, mặt đất | Tile layer `ground` (hiển thị) + `collision` (ẩn: 1 = rắn, 2 = platform một chiều) | GĐ1 |
 | Cây cối, nhà cửa | Object layer `decor` (point, property `kind`: tree/house/sign/rock...) | GĐ1 |
-| Điểm xuất hiện | Object layer `spawns` (point, `name`); mọi map có spawn `default` | GĐ1 |
+| Điểm xuất hiện | Object layer `spawns` (point, `name`; property tuỳ chọn `facing`: `left` hoặc `right`, mặc định `right`, dùng cho `map:enter.spawn.facing`); mọi map có spawn `default` | GĐ1 |
 | Điểm chuyển bản đồ | Object layer `portals` (rectangle, properties `targetMap`, `targetSpawn`, `minLevel`) | GĐ1 |
 | Khu vực an toàn / chiến đấu | Object layer `zones` (rectangle, property `type`: `safe` hoặc `combat`) | GĐ1 (PK bị chặn trong `safe` từ GĐ7) |
 | Quái vật | Bảng `map_spawns` (DB), spawn qua `entity:spawn` với `kind: 'monster'` | GĐ2 |
@@ -292,7 +292,7 @@ Map properties bắt buộc (kèm kiểu thuộc tính Tiled để validator dù
 - **Parallax:** 2 lớp như bảng 5.1.
 - **Animation nhân vật:** `IDLE`, `WALK`, `RUN`, `JUMP`, `FALL` ở GĐ1 (Phần 6), server suy ra bằng `deriveAnim(state)` dùng chung.
 - **Tải tài nguyên theo bản đồ:** `apps/client/src/game/assets/map-asset-manifest.ts` khai báo texture cần cho từng map; vào map mới chỉ tải phần còn thiếu; rời map giải phóng texture không dùng chung; client lấy URL map bằng `import url from '@dw/shared/content/maps/x.tmj?url'` và tải lười. Không tải toàn bộ tài nguyên game cùng một lúc.
-- **Validator dùng chung** `packages/shared/src/map/validate-map.ts` (chạy trong test CI): mọi portal trỏ tới map/spawn tồn tại; có spawn `default`; spawn không nằm trong tile rắn và không chồng lên portal; kích thước layer khớp map; có đủ map properties bắt buộc và đúng kiểu (mục 5.1).
+- **Validator dùng chung** `packages/shared/src/map/validate-map.ts` (chạy trong test CI): mọi portal trỏ tới map/spawn tồn tại; có spawn `default`; spawn không nằm trong tile rắn và không chồng lên portal; kích thước layer khớp map; có đủ map properties bắt buộc và đúng kiểu (mục 5.1). Validator GĐ1 kiểm thêm: `parallaxFar`/`parallaxNear`/`music` đúng bằng `bg_{bgTheme}_far`, `bg_{bgTheme}_near`, `bgm_{bgTheme}`; đúng 2 tileset nhúng theo [ASSETS.md](ASSETS.md) mục 4.8; layer `collision` chỉ có 0/1/2 và layer hiển thị chỉ dùng gid 3..18; `ground` có ô đúng chỗ `collision` khác 0; spawn đứng đúng trên mặt một tile; hình dạng object (point cho spawn và decor, rectangle không xoay cho portal và zone); tên spawn/portal bắt buộc và không trùng, id object không trùng; `minLevel` là số nguyên ≥ 1; `type` của zone là `safe`/`combat`; `kind` của decor là `tree`/`house`/`sign`/`rock`; mọi object nằm trong map. Lỗi được gom đủ (không dừng ở lỗi đầu), mỗi lỗi nêu map và object/layer/property. Hai map GĐ1 được sinh bằng code ở `packages/shared/content/maps/tools/` ([ASSETS.md](ASSETS.md) AS-005).
 
 ### 5.4 Chuyển bản đồ
 

@@ -12,10 +12,11 @@ Hướng dẫn bắt buộc cho Claude Code trong repo này. Chi tiết nằm �
 ## Trạng thái hiện tại
 
 - **Giai đoạn 0 (GĐ0, tài liệu) đã hoàn tất** và sửa theo báo cáo QA GĐ0; trưởng dự án đã cho bắt đầu GĐ1. Mã nguồn được thêm dần qua các mốc M1 → M5 ([docs/ROADMAP.md](docs/ROADMAP.md) mục 5).
-- Lệnh và đường dẫn mã bên dưới ghi **dự kiến** cho tới khi mốc tương ứng commit; khi một lệnh đã có thật, cập nhật file này trong cùng commit.
+- **M1 (nền móng, P1-01..P1-17) đã commit:** monorepo pnpm, `@dw/shared` (hằng số, protocol + zod, vật lý `stepPlayer`, parse/validate 2 map, tộc, luật tên, progression), server NestJS hạ tầng (config zod, Prisma + migration GĐ1 + seed, Redis, mail, log JSON, rate limit, `/health`), client khung Vite, `pnpm bootstrap`, máy quét bản quyền.
+- Thư mục và lệnh bên dưới: phần chưa có ghi rõ mốc sẽ có; khi một lệnh đã có thật, cập nhật file này trong cùng commit.
 - GĐ1 = nền móng + auth + nhân vật + world + di chuyển multiplayer. Phạm vi và tiêu chí nghiệm thu: [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Cấu trúc thư mục (dự kiến)
+## Cấu trúc thư mục (đích GĐ1; M1 đã có `packages/shared`, `apps/server/src/infra` + `common` + module `health`, khung `apps/client`, `tools/`)
 
 ```text
 apps/
@@ -43,7 +44,7 @@ qa/                  package của QA — KHÔNG ĐỤNG VÀO (D-21)
 docs/                tài liệu; docs/qa/ thuộc QA — KHÔNG ĐỤNG VÀO
 ```
 
-## Lệnh (dự kiến — chưa có ở GĐ0)
+## Lệnh
 
 Khởi động lần đầu, đúng thứ tự (D-03, D-33):
 
@@ -59,10 +60,10 @@ Test (D-04):
 | Lệnh | Nội dung | Cần Docker |
 |---|---|---|
 | `pnpm test:unit` | Vitest unit | Không |
-| `pnpm test:e2e` | Vitest integration của server (DB `dragonworld_test`, Redis DB 1) + Playwright (lần đầu tự cài Chromium/Firefox/WebKit, tự bật server/client bằng `webServer`) | Có |
+| `pnpm test:e2e` | Vitest integration của server (DB `dragonworld_test`, Redis DB 1) + Playwright (lần đầu tự cài Chromium/Firefox/WebKit, tự bật server/client bằng `webServer`). Hiện chỉ có phần integration server; Playwright thêm ở M5 (P1-52) | Có |
 | `pnpm test` | Chạy cả hai | Có |
 
-Khác: `pnpm build`, `pnpm typecheck`, `pnpm lint` (gồm `pnpm lint:copyright`, D-22), `pnpm format`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:reset` (phá dữ liệu: chỉ chạy khi người dùng yêu cầu), `pnpm db:backup` (từ GĐ3), `pnpm seed:bots` (tài khoản `bot001`…, mật khẩu từ `SEED_BOT_PASSWORD`, D-20, D-46), `pnpm bots --count 20 --map dawn_village --duration 300 --spread 600` (lệnh nghiệm thu NT1-38; lần chạy tải đặt `RL_LOGIN_PER_10MIN_PER_IP=1000` trong `.env`; hơn 20 bot thì tăng `SEED_BOT_COUNT` rồi chạy lại `pnpm seed:bots`).
+Khác (có từ M1): `pnpm build`, `pnpm typecheck`, `pnpm lint` (gồm `pnpm lint:copyright`, D-22), `pnpm format` (`pnpm format:check` chỉ kiểm), `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:reset` (phá dữ liệu: chỉ chạy khi người dùng yêu cầu); log server dễ đọc khi dev: `pnpm --filter @dw/server start:pretty` (log gốc luôn là JSON). Chưa có: `pnpm db:backup` (từ GĐ3), `pnpm seed:bots` (M2, P1-25; tài khoản `bot001`…, mật khẩu từ `SEED_BOT_PASSWORD`, D-20, D-46), `pnpm bots --count 20 --map dawn_village --duration 300 --spread 600` (M5, P1-53; lệnh nghiệm thu NT1-38; lần chạy tải đặt `RL_LOGIN_PER_10MIN_PER_IP=1000` trong `.env`; hơn 20 bot thì tăng `SEED_BOT_COUNT` rồi chạy lại `pnpm seed:bots`).
 Bảo trì GĐ1: đặt `MAINTENANCE_MODE=true` rồi restart server (D-14, D-31); không có CLI bảo trì.
 
 ## Quy ước code

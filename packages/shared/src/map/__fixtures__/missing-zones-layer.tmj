@@ -1,0 +1,274 @@
+{
+  "compressionlevel": -1,
+  "height": 6,
+  "infinite": false,
+  "layers": [
+    {
+      "data": [
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,14,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0
+      ],
+      "height": 6,
+      "id": 1,
+      "name": "background_decor",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 10,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,11,12,13,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,
+        3,3,3,3,3,3,3,3,3,3,
+        4,4,4,4,4,4,4,4,4,4
+      ],
+      "height": 6,
+      "id": 2,
+      "name": "ground",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 10,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 3,
+      "name": "decor",
+      "objects": [
+        {
+          "height": 0,
+          "id": 1,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "tree"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 48,
+          "y": 128
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,16,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0
+      ],
+      "height": 6,
+      "id": 4,
+      "name": "foreground_decor",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 10,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 6,
+      "name": "portals",
+      "objects": [
+        {
+          "height": 96,
+          "id": 3,
+          "name": "to_beta",
+          "properties": [
+            {
+              "name": "minLevel",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "targetMap",
+              "type": "string",
+              "value": "beta"
+            },
+            {
+              "name": "targetSpawn",
+              "type": "string",
+              "value": "from_alpha"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 64,
+          "x": 256,
+          "y": 32
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 7,
+      "name": "spawns",
+      "objects": [
+        {
+          "height": 0,
+          "id": 4,
+          "name": "default",
+          "point": true,
+          "properties": [
+            {
+              "name": "facing",
+              "type": "string",
+              "value": "right"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 80,
+          "y": 128
+        },
+        {
+          "height": 0,
+          "id": 5,
+          "name": "from_beta",
+          "point": true,
+          "properties": [
+            {
+              "name": "facing",
+              "type": "string",
+              "value": "left"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 176,
+          "y": 128
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,2,2,2,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,
+        1,1,1,1,1,1,1,1,1,1,
+        1,1,1,1,1,1,1,1,1,1
+      ],
+      "height": 6,
+      "id": 8,
+      "name": "collision",
+      "opacity": 0.5,
+      "type": "tilelayer",
+      "visible": false,
+      "width": 10,
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "nextlayerid": 9,
+  "nextobjectid": 6,
+  "orientation": "orthogonal",
+  "properties": [
+    {
+      "name": "bgTheme",
+      "type": "string",
+      "value": "village"
+    },
+    {
+      "name": "displayName",
+      "type": "string",
+      "value": "Bản đồ thử A"
+    },
+    {
+      "name": "music",
+      "type": "string",
+      "value": "bgm_village"
+    },
+    {
+      "name": "parallaxFar",
+      "type": "string",
+      "value": "bg_village_far"
+    },
+    {
+      "name": "parallaxNear",
+      "type": "string",
+      "value": "bg_village_near"
+    },
+    {
+      "name": "version",
+      "type": "int",
+      "value": 1
+    }
+  ],
+  "renderorder": "right-down",
+  "tiledversion": "1.10.2",
+  "tileheight": 32,
+  "tilesets": [
+    {
+      "columns": 2,
+      "firstgid": 1,
+      "image": "tilesets/tiles_collision.png",
+      "imageheight": 34,
+      "imagewidth": 68,
+      "margin": 1,
+      "name": "tiles_collision",
+      "spacing": 2,
+      "tilecount": 2,
+      "tileheight": 32,
+      "tilewidth": 32
+    },
+    {
+      "columns": 8,
+      "firstgid": 3,
+      "image": "tilesets/tiles_village.png",
+      "imageheight": 68,
+      "imagewidth": 272,
+      "margin": 1,
+      "name": "tiles_village",
+      "spacing": 2,
+      "tilecount": 16,
+      "tileheight": 32,
+      "tilewidth": 32
+    }
+  ],
+  "tilewidth": 32,
+  "type": "map",
+  "version": "1.10",
+  "width": 10
+}

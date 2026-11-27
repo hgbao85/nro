@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+pnpm-lock.yaml
+docs
+qa
+*.md
+*.tmj
+apps/server/prisma/migrations
+playwright-report
+test-results

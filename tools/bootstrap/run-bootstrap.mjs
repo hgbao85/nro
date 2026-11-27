@@ -1,0 +1,152 @@
+// Quy trình `pnpm bootstrap` (P1-04; D-03, D-33; ARCHITECTURE.md mục 15.2; DATABASE.md mục 8.1):
+//   1. tạo apps/server/.env từ .env.example nếu chưa có (không bao giờ ghi đè),
+//   2. build @dw/shared, 3. chờ PostgreSQL ≤ 60 s, 4. prisma migrate deploy, 5. prisma db seed.
+// Chạy lại nhiều lần vẫn an toàn: .env giữ nguyên, migrate deploy không làm gì khi đã cập nhật, seed idempotent.
+// Không bao giờ chạy `prisma migrate reset` / `pnpm db:reset`.
+import { readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describeEndpoint, parseDatabaseUrl, resolveDatabaseUrl } from './database-url.mjs';
+import { ensureEnvFile, generateSecret, parseEnvText } from './env-file.mjs';
+import { BootstrapError } from './errors.mjs';
+import { runCommand as defaultRunCommand } from './run-command.mjs';
+import { makeSecretFilter } from './secret-filter.mjs';
+import { waitForPostgres as defaultWaitForPostgres } from './wait-for-postgres.mjs';
+
+export const DEFAULT_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
+export const DB_WAIT_TOTAL_MS = 60_000;
+export const DB_WAIT_INTERVAL_MS = 1_000;
+const TOTAL_STEPS = 5;
+
+export const COMMANDS = {
+  buildShared: 'pnpm --filter @dw/shared build',
+  migrateDeploy: 'pnpm --filter @dw/server db:deploy',
+  seed: 'pnpm --filter @dw/server db:seed',
+};
+
+const DOCKER_HINT =
+  'Chưa bật Docker? Mở Docker Desktop, chạy docker compose up -d, đợi postgres "healthy" (docker compose ps) ' +
+  'rồi chạy lại pnpm bootstrap.';
+
+/**
+ * @typedef {{
+ *   rootDir: string,
+ *   log: (line: string) => void,
+ *   runCommand: (command: string, options: { cwd: string, env?: Record<string, string | undefined> }) => Promise<{ code: number, error?: Error }>,
+ *   waitForPostgres: typeof defaultWaitForPostgres,
+ *   makeSecret: () => string,
+ *   processEnv: Record<string, string | undefined>,
+ * }} BootstrapDeps
+ */
+
+/** @param {BootstrapDeps} deps */
+export async function runBootstrap(deps) {
+  const { rootDir, log } = deps;
+  const serverDir = join(rootDir, 'apps', 'server');
+  const envPath = join(serverDir, '.env');
+  const step = (index, text) => log(`[${index}/${TOTAL_STEPS}] ${text}`);
+
+  step(1, 'Chuẩn bị apps/server/.env');
+  const envResult = await ensureEnvFile({
+    examplePath: join(serverDir, '.env.example'),
+    envPath,
+    makeSecret: deps.makeSecret,
+  });
+  if (envResult.status === 'kept') {
+    log('      Đã có apps/server/.env: giữ nguyên, không ghi đè.');
+  } else {
+    const filled = envResult.generated.length > 0 ? `; sinh ngẫu nhiên ${envResult.generated.join(', ')}` : '';
+    log(`      Đã tạo apps/server/.env từ apps/server/.env.example${filled}.`);
+  }
+
+  step(2, 'Build @dw/shared');
+  await runOrThrow(deps, COMMANDS.buildShared, {
+    message: 'Build @dw/shared thất bại.',
+    hint: 'Xem lỗi TypeScript phía trên; nếu thiếu package thì chạy pnpm install rồi thử lại.',
+  });
+
+  const fileVars = parseEnvText(await readFile(envPath, 'utf8'));
+  const database = resolveDatabaseUrl(fileVars, deps.processEnv);
+  const target = parseDatabaseUrl(database.url);
+  const endpoint = describeEndpoint(target);
+  step(3, `Chờ PostgreSQL ở ${endpoint} (tối đa ${DB_WAIT_TOTAL_MS / 1000} giây)`);
+  if (database.source === 'default') log('      apps/server/.env không có DATABASE_URL: dùng giá trị mặc định dev.');
+  const waited = await deps.waitForPostgres(target, {
+    totalMs: DB_WAIT_TOTAL_MS,
+    intervalMs: DB_WAIT_INTERVAL_MS,
+    onRetry: (attempt) => {
+      if (attempt === 1 || attempt % 10 === 0) log(`      PostgreSQL chưa sẵn sàng, đang thử lại (lần ${attempt})...`);
+    },
+  });
+  if (!waited.ok) {
+    throw new BootstrapError(
+      `Không kết nối được PostgreSQL ở ${endpoint} sau ${DB_WAIT_TOTAL_MS / 1000} giây (lý do cuối: ${waited.reason}).`,
+      DOCKER_HINT,
+    );
+  }
+  log('      PostgreSQL đã sẵn sàng.');
+
+  // Prisma tự đọc apps/server/.env; chỉ truyền DATABASE_URL khi cả môi trường lẫn .env đều không có.
+  const childEnv = database.source === 'default' ? { ...deps.processEnv, DATABASE_URL: database.url } : deps.processEnv;
+
+  step(4, 'Áp dụng migration (prisma migrate deploy)');
+  await runOrThrow(deps, COMMANDS.migrateDeploy, {
+    env: childEnv,
+    message: 'prisma migrate deploy thất bại.',
+    hint:
+      'Xem lỗi Prisma phía trên và kiểm tra DATABASE_URL trong apps/server/.env. Nếu DB dev lệch migration ' +
+      '(migration cũ đã bị sửa), tự chạy pnpm db:reset: lệnh này XOÁ SẠCH dữ liệu dev.',
+  });
+
+  step(5, 'Seed dữ liệu (prisma db seed)');
+  await runOrThrow(deps, COMMANDS.seed, {
+    env: childEnv,
+    message: 'Seed thất bại.',
+    hint: 'Xem lỗi phía trên, sửa rồi chạy lại pnpm bootstrap (seed chạy lại nhiều lần không nhân đôi dữ liệu).',
+  });
+
+  log('Xong. Chạy pnpm dev để bật server (http://localhost:3000) và client (http://localhost:5173).');
+}
+
+/**
+ * Điểm vào CLI. Trả mã thoát: 0 khi thành công, 1 khi lỗi.
+ * @param {Partial<BootstrapDeps> & { logError?: (line: string) => void }} [overrides]
+ */
+export async function main(overrides = {}) {
+  const rootDir = overrides.rootDir ?? DEFAULT_ROOT;
+  const log = overrides.log ?? ((line) => console.log(line));
+  const logError = overrides.logError ?? ((line) => console.error(line));
+  try {
+    log('Dragon World: pnpm bootstrap');
+    const isAcceptable = await makeSecretFilter(join(rootDir, 'docs', 'LEGAL.md'));
+    await runBootstrap({
+      rootDir,
+      log,
+      runCommand: overrides.runCommand ?? defaultRunCommand,
+      waitForPostgres: overrides.waitForPostgres ?? defaultWaitForPostgres,
+      makeSecret: overrides.makeSecret ?? (() => generateSecret(isAcceptable)),
+      processEnv: overrides.processEnv ?? process.env,
+    });
+    return 0;
+  } catch (error) {
+    if (error instanceof BootstrapError) {
+      logError(`LỖI: ${error.message}`);
+      logError(`Gợi ý: ${error.hint}`);
+    } else {
+      logError(`LỖI không mong đợi: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+    }
+    return 1;
+  }
+}
+
+async function runOrThrow(deps, command, { env, message, hint }) {
+  deps.log(`      > ${command}`);
+  const result = await deps.runCommand(command, { cwd: deps.rootDir, ...(env ? { env } : {}) });
+  if (result.error) {
+    throw new BootstrapError(
+      `${message} Không chạy được lệnh (${result.error.message}).`,
+      'Kiểm tra pnpm 9.15 đã cài (corepack enable hoặc cài pnpm) và có trong PATH.',
+    );
+  }
+  if (result.code !== 0) throw new BootstrapError(`${message} (mã thoát ${result.code})`, hint);
+}

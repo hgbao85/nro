@@ -6,7 +6,7 @@
 | Ngày | 2026-11-27 |
 | `PROTOCOL_VERSION` | `1` |
 | Phạm vi | Toàn bộ giao thức Giai đoạn 1 (Socket.IO + REST) và danh mục event dự kiến GĐ2–GĐ8 |
-| Mã nguồn tương ứng | `packages/shared/src/protocol/` (`events.ts`, `payloads.ts`, `schemas.ts`, `codes.ts`, `chat-text.ts`), `packages/shared/src/constants/` (`game.ts`, `net.ts`); server `apps/server/src/modules/{session,movement,world,chat,auth,character,server-status,health}/`; client `apps/client/src/net/` |
+| Mã nguồn tương ứng | `packages/shared/src/protocol/` (`events.ts`, `payloads.ts`, `schemas.ts`, `codes.ts`, `chat-text.ts`; kiểu và schema REST mục 10 tách riêng ở `rest-payloads.ts`, `rest-schemas.ts`), `packages/shared/src/constants/` (`game.ts`, `net.ts`); server `apps/server/src/modules/{session,movement,world,chat,auth,character,server-status,health}/`; client `apps/client/src/net/` |
 | Quyết định áp dụng | [DECISIONS.md](DECISIONS.md): D-01, D-02, D-03, D-05, D-06, D-08…D-20, D-22, D-25, D-26…D-32, D-35, D-36, D-37, D-38, D-39, D-40, D-42, D-43, D-44 |
 | Tài liệu liên quan | [ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE.md](DATABASE.md) · [MASTER_SPEC.md](MASTER_SPEC.md) · [ROADMAP.md](ROADMAP.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [ASSETS.md](ASSETS.md) · [LEGAL.md](LEGAL.md) |
 

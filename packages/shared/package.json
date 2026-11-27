@@ -1,0 +1,35 @@
+{
+  "name": "@dw/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hằng số, giao thức, vật lý, map và dữ liệu nhân vật dùng chung cho client và server",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./content/*": "./content/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "content"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
+    "test:unit": "vitest run --coverage"
+  },
+  "dependencies": {
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@vitest/coverage-v8": "^3.2.7",
+    "typescript": "~5.8.3",
+    "vitest": "^3.2.7"
+  }
+}

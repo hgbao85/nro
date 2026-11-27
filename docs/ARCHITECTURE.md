@@ -134,7 +134,7 @@ D:\nro
 │  │  ├─ test/                 # *.int-spec.ts — integration với DB dragonworld_test + Redis DB 1; global-setup.ts, support/reset-test-data.ts (resetTestData, dùng chung với Playwright)
 │  │  └─ src/
 │  │     ├─ main.ts, app.module.ts
-│  │     ├─ infra/             # config/ (zod env), prisma/, redis/, mail/, logger/
+│  │     ├─ infra/             # config/ (zod env), prisma/ (PrismaService, prisma-dotenv-guard.ts), redis/, mail/, logger/
 │  │     ├─ common/            # guards, pipes (ZodValidationPipe), filters, decorators, rate-limit/, events/ (AR-06)
 │  │     └─ modules/           # auth/, account/, character/, world/, map/, movement/, chat/, session/, server-status/, audit/, health/, dev-tools/ (AR-04)
 │  └─ admin/                   # @dw/admin — GĐ8 (React + Vite), CHƯA tạo
@@ -142,15 +142,15 @@ D:\nro
 │  └─ shared/                  # @dw/shared — TS thuần, không phụ thuộc Phaser/NestJS/DOM
 │     ├─ src/
 │     │  ├─ constants/         # game.ts (tick, vật lý), net.ts (rate limit, AOI), auth.ts
-│     │  ├─ protocol/          # events.ts, payloads.ts, schemas.ts (zod), codes.ts (mã lỗi), chat-text.ts
-│     │  ├─ physics/           # player-physics.ts (stepPlayer), collision-grid.ts, aabb.ts
-│     │  ├─ map/               # tiled-types.ts, parse-tiled-map.ts, map-registry.ts, validate-map.ts
+│     │  ├─ protocol/          # events.ts, payloads.ts, schemas.ts (zod), codes.ts (mã lỗi), chat-text.ts; REST (PROTOCOL mục 10): rest-payloads.ts, rest-schemas.ts
+│     │  ├─ physics/           # player-physics.ts (stepPlayer), collision-grid.ts, aabb.ts, tile-sweep.ts, player-state.ts, golden-replay.ts, __fixtures__/golden-run.json
+│     │  ├─ map/               # tiled-types.ts, parse-tiled-map.ts, map-registry.ts, validate-map.ts; phụ trợ: map-types, map-issues, map-geometry, tileset-layout (ThemeTile), tiled-properties, map-properties, read-tilesets, read-tile-layers, read-object-layers
 │     │  ├─ race/              # races.ts — 3 tộc HUMAN/SPIRIT/BLOOD, chỉ số gốc, bảng màu ngoại hình
 │     │  ├─ config/            # progression.ts — bảng EXP tạm `expThreshold`, cấp tối đa `MAX_LEVEL` (D-37), server và HUD dùng chung
 │     │  ├─ character/         # name-rules.ts (toCharacterName), reserved-names.ts (tên cấm 2 lớp, D-42), stats.ts (chỉ số dẫn xuất; level/expToNext đọc từ config/progression.ts)
 │     │  └─ index.ts
 │     └─ content/
-│        ├─ maps/              # dawn_village.tmj, windy_meadow.tmj (Tiled JSON)
+│        ├─ maps/              # dawn_village.tmj, windy_meadow.tmj (Tiled JSON, sinh bằng code); tools/ — bộ sinh map TS (ngoài src/, không vào dist; README.md)
 │        └─ seed/              # JSON seed cho template (GĐ2+)
 ├─ e2e/                        # Playwright (playwright.config.ts ở gốc), global-setup.ts gọi resetTestData (DATABASE.md mục 8.6)
 ├─ tools/                      # bootstrap/ (pnpm bootstrap), load-bot/ (bot tải), copyright-scan/
@@ -1057,7 +1057,9 @@ Chi tiết event, mã lỗi, ngưỡng: [PROTOCOL.md](PROTOCOL.md) mục 8b–11
 
 ### 15.1 Biến môi trường server (`apps/server/.env`, mẫu ở `.env.example`)
 
-Parse bằng zod ở `apps/server/src/infra/config` (D-17). Thiếu `.env` thì dùng mặc định dev (D-03). `NODE_ENV=production` mà thiếu biến bắt buộc thì tiến trình in **tên** biến thiếu (không in giá trị) và thoát mã 1 (AR-20). `NODE_ENV=test` mặc định dùng `DATABASE_URL_TEST` và Redis DB `/1` (AR-21). Hằng số vật lý không đọc từ env.
+Parse bằng zod ở `apps/server/src/infra/config` (D-17). Thiếu `.env` thì dùng mặc định dev (D-03). `NODE_ENV=production` mà thiếu biến bắt buộc thì tiến trình in **tên** biến thiếu (không in giá trị) và thoát mã 1 (AR-20). `NODE_ENV=test` mặc định dùng `DATABASE_URL_TEST` và Redis DB `/1` (AR-21); `REDIS_URL` trỏ DB index khác 1 thì báo lỗi cấu hình `REDIS_URL`, lượt test dừng ngay chứ không chạy trên Redis dev. Hằng số vật lý không đọc từ env.
+
+Nạp `.env`: chỉ `loadEnvFileIfPresent` (`infra/config/env-file.ts`, gọi ở `main.ts` và `prisma/seed.ts`) nạp `.env` của **thư mục làm việc**, biến đã có trong env thắng; khi `NODE_ENV=test` không nạp, lượt test chỉ cấu hình bằng env của tiến trình. Prisma Client 6 tự nạp `apps/server/.env` (đường dẫn ghi cứng lúc `prisma generate` nếu file có) ở hai chỗ: khi `@prisma/client` được require lần đầu và trong **mỗi** `new PrismaClient()`. Vì vậy `infra/prisma/prisma-dotenv-guard.ts` require Prisma rồi trả env về ảnh chụp trước đó (gỡ biến mới, trả lại giá trị bị ghi đè); guard phải là import đầu tiên của `main.ts`, `prisma/seed.ts`, `test/global-setup.ts`, `setupFiles` của hai cấu hình Vitest server và `e2e/global-setup.ts` (GĐ1 M5). Mọi chỗ tạo client dùng `withPrismaEnvGuard(() => new PrismaClient(...))`; `PrismaService` gọi `snapshotEnv()` trước `super()` và `restoreEnv()` ngay sau ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-132). Thiếu guard thì `REDIS_URL=…/0` của dev lọt vào lượt test; hai hàng rào chặn lại: `resetTestData` từ chối chạy và `loadConfig` báo lỗi `REDIS_URL`.
 
 | Biến | Ý nghĩa | Mặc định dev | Production |
 |---|---|---|---|
@@ -1207,7 +1209,7 @@ Client luôn gọi đường dẫn tương đối (`/api/...`, `io('/game')`), n
 | `socketId`, `accountId`, `characterId`, `event` | Log socket | handshake, disconnect, vi phạm |
 | `mapId`, `instanceId`, `tick` | Log game | `tick.slow`, chuyển map |
 
-Redact theo [PROTOCOL.md](PROTOCOL.md) mục 11.6: `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]`, `req.body.password`, `req.body.newPassword`, `req.body.token`, `*.accessToken`, `handshake.auth.token`. Không log nội dung chat, không log payload vi phạm đầy đủ. Log có tên cố định: `tick.slow`, `tick.overrun`, `tick.skipped`, `metrics`, `protocol_violation`, `persistence.save_failed`, `persistence.unsaved_on_shutdown`, `session.kick` (mỗi lần server gửi `kicked`, kèm `reason`; cùng tên với audit action `session.kick` ở mục 14), `character.position_reset`, `shutdown.timeout`. Mọi môi trường log JSON ra stdout (A-65); khi dev có thể pipe qua `pino-pretty` (devDependency, AR-23).
+Redact theo [PROTOCOL.md](PROTOCOL.md) mục 11.6: `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]`, `req.body.password`, `req.body.newPassword`, `req.body.token`, `*.accessToken`, `handshake.auth.token`. Không log nội dung chat, không log payload vi phạm đầy đủ. Log có tên cố định: `tick.slow`, `tick.overrun`, `tick.skipped`, `metrics`, `protocol_violation`, `persistence.save_failed`, `persistence.unsaved_on_shutdown`, `session.kick` (mỗi lần server gửi `kicked`, kèm `reason`; cùng tên với audit action `session.kick` ở mục 14), `character.position_reset`, `shutdown.timeout`. Mọi môi trường log JSON ra stdout (A-65), không định dạng trong tiến trình; khi dev có thể pipe qua `pino-pretty` (devDependency, AR-23), ví dụ `pnpm --filter @dw/server start:pretty`. Access log REST chỉ có `req` = `{ method, route, remoteAddress }`: không url kèm query, không query, không header request ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-137).
 
 Log vi phạm có cấu trúc (D-08), mức `warn`:
 

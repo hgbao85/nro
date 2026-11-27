@@ -1,0 +1,49 @@
+# Dragon World — dịch vụ dev (D-03, D-33; ARCHITECTURE.md mục 15.3).
+# `name` cố định để tên project/container không lấy theo tên thư mục repo (D-23, AR-18).
+# Cổng chỉ bind 127.0.0.1 (A-63).
+name: dragonworld
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: dragonworld
+      POSTGRES_USER: dw
+      POSTGRES_PASSWORD: dw_dev_password
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - dw-pg-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U dw -d dragonworld']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - dw-redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  dw-pg-data:
+  dw-redis-data:

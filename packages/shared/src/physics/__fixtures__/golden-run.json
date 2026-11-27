@@ -1,0 +1,1442 @@
+{
+  "description": "Golden run 10.000 bước của stepPlayer (ARCHITECTURE.md mục 9.6). Sinh bằng generate-golden-run.spec.ts.",
+  "seed": 20261127,
+  "rows": [
+    "................................................",
+    "................................................",
+    "................................................",
+    "................................................",
+    "................................................",
+    "................................................",
+    "................................................",
+    "..........====........................====......",
+    "................................................",
+    ".....====...........######..........====........",
+    ".......................................#........",
+    "..........######..........====.......###........",
+    "...##.................====..........###.........",
+    "...##.......................#......####.........",
+    "#############################...################",
+    "#############################...################"
+  ],
+  "spawnX": 272,
+  "spawnY": 448,
+  "inputs": "11152222222222222222222222222222222222222222222222222222222222222222222150444444333333333322222222222222222222aaeaaaaaaeeeaaaaeee00000000dddd999999999915111155555515115555551555555111551155515555555155111511111111555511115115111115555555555511115222266aaaaaaaaaaaaaaaaaaaaaaaaaaaaa88888dddddddddddddddddddddddddddddddddddddd0000000000000000000000000022662222222222262222222622ddddddddddddddddddddddddddddddddd2aaaaaaaaaa222222222222222222222222266662666622222226622266662222266262111555555511155555555555551555515155222226666666666666666666666666666666666666666666666666666655555588888888888888888888888888888888888aaaaaaaaaaeaaaaeeeeaeeeaaaaeaeeeaaaee811111111111111111111111111111111111111226881111111151555555555155222226222266626622222222266226626666261aaaaaaeaaeaaa666662dddd999ddddd666666666666666666666666666666666666666604444000440040000044400001511151111511555511cccccccccc5555555555599999dd99dd9ddd99d99999ddddddd9946266222266266622222222666222222622299999999999999999999999999999400004444400055555555555555555555111111511111555111515115111111111111aeaaaaaaaaeeaeaeeeeaaaaeeeeeeeeeeeeeeeeeeeee555551111511115555111151155516222222622666666662222222222666666333333333333333333333333115515551111115555111115111266222262222662222222266622222222222222222222222222d999999d9999999dd99dddd66666226666666666666662226666666666626626666622266662222222111111111111777777777777776626666222266666626266226666266444444444444444444444444444444444444415dddd999ddd99dd9dd6666622222266666666666626622222226aaeeeeeaaeaaaaaaaaaaaaaaeeeeedddddddddddddddddddddddddd22226666266622266666666226666622999999999999d9999dd1111111111111111111111ccccccccccccccccccccc2266662222222222662266266666662222222222222222222222222222222222662222222226662226662226111111111111111111111111111111111111115555555555555555555555555555555f6611999999ddd9eeeeeeeeeeeeeeeeee2666666666222662222222266222222226662222222222222225544444444444444444444411111111111111111111111111111111111111115555511222222222222111111111111111111111111111999999999999999999999999999999991111111115555555515155155511111555166666666666666666666666666666666666666666666666666666666666666666666666699999dd9ddd99dddd9d999999999aaeaaeeeaaaeeeea000000000000000000000000000000666666662626622222222662222222222222222222222222222222222222222222222222222222222222222221115511151111111155511111115555555555aaaaaa000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeddd999999d9d99999999111111116226222666666622266661111115115555551555555511155111115522222222222222222222222eaeeeeeeeeaeeaaaaaaeaaaeaae666666662222666622111111111111111111111111111111177777777777777777777777aaaaaa11111156226622262226664444444444444444444444444444888888888888888888888155555511155551511111188cc88886666666666666666666666666666666666666666266666662662266262222222226666666112226222222222622666262226aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa11111111111111111111111111111111111111111111111111111111111111111111111222222222222222222222222222226666666666666666666666666666666666626222222222222222222222222222222aaaaaaaeeeeeaeeeaeeeeeaeaaaa111111111155111111111115511111551115555511555551111555119d999dd99999999999ddd9999d9dd99d99eeeaae111111111166666666666666666666666666666666615551115555151155115551155555122222ae555555555ddddddddddddddddddddddddddddddddddddddaaaaaaaaa111115551111115555511111111111111111ee11111115155511551aeeaaaaeeaaeeeaaaaaaaeeaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb444444444444422aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2222222222225510000000000000555511111111155bbbbffbbffbbfbbffffffbfbfffbb2262222222888888888888444444400000040000400aaaeeaaaaaeeeeaeeeeeeeeaaaeeeeee222666666622222226266622266515551151551151115555511113333333333333332226666622226666655555555555111111111112226266aaaeeee266622226666226662262266222222662266222dddddddddd99eeeaeaaaaeeeeeaeeea9999999999999999999999999ccccccccccccccccccccccccccccccccccaeaaaeeeeeeeaeee44444444444444444444444111111111111111111111111111111111111115555555555555555555555555555555522222226666222261555555555111888888887777777777777777bbbbbbbbbbbbbbbbbbbbbbbbbaeeeeeaeeeeaaeeeeeeeeeaaaaaaaa226662222226226222555555555555555555555555555555555555555aaaaaaaaaaaaaaaaaaaaaaaaaa444444444444444444444444444444444444411111111111111111111aaaeaaaaaeeeeaaaaaaaaaa666666666aaaaaaaaaaaaaaa51111111515515555551511555511111262622666111111111111111111111111111ccccccccccccccc222222222222222222222222222222222229d999ddd9dddd9dd999d99dddddddddddddddddddddddddddd0000001111111115555555511115115555111115555511555111166666666666666666666666666666666666663333333333333333333333333333333333333aaaaaeeae333333333333333333333333333333333333333222266666666666666666151111111555115552222222222222222222222222222222222155115111111115111155115156666666666666666666666666665555555555555555555111111151511555115111551111555111551551155115555111115111115551151151515555511111111155511222222222222222222222222222222204400000000004444404444000440044000000042222222999999999999999999999951515111115515552222222222222222222222222222222222ccccccccccccccccccccccccccccccc9ddddd99d99dd9dddd55555555555555555555555555555555888888888888cc8cc888888ccccccccccccccc6666666666666666666666666666666666666666aeeeeeaaa113333333333333333333aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeaaeaeeeaeee6666aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa666666666666666666666666666662222222eeeeeeeeeeeeeeeeeeeeeeeeeeee6cc88c88888cc8ccc88cc888ccc8c222222222222222222222222222222cccc88888c1444999999999999999999999999999991551111555555555555aaaaaaaaaaa1111111111111111111111111111111111111111111111111999999999999999999999999999999999fffffffffffffffffffff111111111111155555555555555555555555555555555555555552222666222222222222266266666222222222622222222222222222222222222222222222222fbffffbbffffbfffffffbbbbbbbbfffffffffb88888888c88888ccccccc8cc8cccc88888ccc8ccccccccaaaaaaaaa1111111111111111111111111111111111111111aeeaaaaeeeeeeeeeeeaaddddddddddddddddddddddddddddddddddddddeeeeeeeaaaeaaaeeeaaeeaaea51111111155511511111155115112222222222222222222222222222222222222222ffffffbbb66666666666666666266666226666662266662226226626662226666aaaaaeeeaaaeeeea0444400004000000000440022222222222222662666666666666222222666555555555515115511555555551515400044440000004000444444440000045555111115111155511111115511511115555555555555555555555555555555555555552222222222222222222222222211111111dddddddddddddddddddddddddddddddddaaaeaeaaaaeeeeeeeeaeaaaaeeeeeeeeaaaddd99d999999999ddd999dd9d9d999dd9ddd999bbf0000000000000000000aaaaaaaaaaaaaaaaaaa2222222222222222222222999999dd9999dd9ddd0004044442222111111111111111111111111111111515cccceee0000004044004004400000055111111115551111515551151111111111111111111111111111111111aeeeeeeeeeeaaeaaaaa00000000000000000000005555555555555555555555555555555555555555555555555555555555aaeeaaaaeaaeaaaaaaaaaaaaaaaaaaaaaaaeddddddddddddddddddd22222222222222222222222222666666666666666666666666666bbbbbbbbbbbbbbbbbbbbbbbeaaaaaaaaaaaaaaaa2222222222262262622222626222262222222226666266eeeaaeaaaaaeeaaaaaeeeeaaaeee11115155551555551155551151155511511111111115555555155222222222222222222000000000000000000000004444444444444444444444444444444444444222666222226eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee666666666666666666666666662211115555eeeeeeeeeeeeeeeeeeeeeeeeeeeedd9d99999999ddd999999ddddd9d99922266666666666666222222222222222222222222222222222222262222222662222222222222222666222666ccccccccccccc99999999999999999999999966662262222ddddddddddddddddddddddddddddddddddddddaaeaaaeeaaaeeaeeeaaeeaaaaaaaaaaeaeeee555511111111551555555551555511155226662262222222266622222222222222222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb88888888888888888888888888844444444444444444444444444444444444444442222222222222222226666222262222266226115551115504000444440040440044444404400400aaaaaaaaaaaaaaaaaaa262222222222266666626622222999dd999999ddd99ddddddd9999999dd99ddddddd99999999dd9991551155551111555515eeeeeeeaaaaaaaaaaaaaaaaaaaaaaaaaaaa888888888888888888cc88888cccccccc8855555555552222222222222222222222222222222222555555555555555555555555555566662222222222222222222222222222222222222222226222266622222266222005555555555555555555555555555555555555555eeeeeeeeaaaaaaaaa551111151155000000000000000000000000000026222222266266611122222222222222222222222222222222222222888c888888cc8cc888c8c8888885555555555552222222262ddddddddddddddddddddddddddddddddddd8888811111115151155555555333377733377777777777766666666666666666555555555555555555555555555555555555552262222622222226262622266622226626666299999999999999999999999999999999eeeeeeeeeeeeeeeeeeeeee1111111111111111111111111111111111111111115555517777777777777777777777666611111111111111111111111111111119dddddddd99d999ddd999999999999ddddddddddd99999ddd99fffffffffffffffff222222222266622266666622266666662226628888c88cccccccccc8888888c88cc8cc8822222222222222222222222222222222aaaaeeeeeaaeeeeeeeeeeaaaaeaaeeeaaea00000000000444444444444d9dddddddd9dd992225555555555555555555555555555555555500004444400000000046626226226662662262626222622666662666666666666666666666666666666555555555555555555555555555555552226666626222c888cc888cc888c88888cc888888c8111111111511555555515555111111111111111111111111111111111111111aaaa22222666222222622222266622622622299999999999999995555555555555555555555555555555555555555222222222222222222222222266622222222222266622226662222222222266222266660022222222000044444444022262226622662266666266666666622eeeeeeeeeeeeeeeeeeeeeeeeee33333333333322222222622222277777666666666666666266662622226622262666662222220044444400044444040000000444444440000444444444444444444499999ddddddddd999ddd99222222222222222222222111111111111111111111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa333333333337771111111111111118888888884444444444444444444444222222222222222222222222222222222222222266666666666666666666666666666666666aaaaaaaeeaaaaaaeaaaaaaeeee26622226666666666666222226226222222222222222666600000000022622662666621111111111111111111111111111111111111111666666666666666666666666666666666666655555555551111111111111111111111111111111111122226662622666666266626662666666666666666aaaaaaaaaeeeeeeeeaaaaaaaeeee111111111111111111eeeeeeee0444003111111111111111111119999999999992666",
+  "checkpointEvery": 100,
+  "steps": 10000,
+  "respawns": 7,
+  "digest": "98a7ce97",
+  "checkpoints": [
+    {
+      "step": 100,
+      "state": {
+        "x": 962,
+        "y": 352,
+        "vx": 220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 200,
+      "state": {
+        "x": 564.5,
+        "y": 411,
+        "vx": -220,
+        "vy": 900,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 2,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 300,
+      "state": {
+        "x": 185,
+        "y": 448,
+        "vx": -110,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 400,
+      "state": {
+        "x": 301,
+        "y": 448,
+        "vx": -110,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 500,
+      "state": {
+        "x": 742,
+        "y": 288,
+        "vx": -220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 600,
+      "state": {
+        "x": 820,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 700,
+      "state": {
+        "x": 867.5,
+        "y": 245.25,
+        "vx": -200,
+        "vy": 10,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 800,
+      "state": {
+        "x": 1142,
+        "y": 416,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 900,
+      "state": {
+        "x": 842,
+        "y": 299,
+        "vx": 0,
+        "vy": -440,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 1000,
+      "state": {
+        "x": 252,
+        "y": 363,
+        "vx": 0,
+        "vy": 280,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 1100,
+      "state": {
+        "x": 210.5,
+        "y": 448,
+        "vx": 110,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 1200,
+      "state": {
+        "x": 203.5,
+        "y": 257,
+        "vx": -220,
+        "vy": 100,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 1300,
+      "state": {
+        "x": 497.5,
+        "y": 299,
+        "vx": 220,
+        "vy": -440,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 1400,
+      "state": {
+        "x": 474,
+        "y": 283.25,
+        "vx": 220,
+        "vy": 370,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 1500,
+      "state": {
+        "x": 814,
+        "y": 265.25,
+        "vx": 110,
+        "vy": 550,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 2,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 1600,
+      "state": {
+        "x": 1096,
+        "y": 328,
+        "vx": -110,
+        "vy": -260,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 1700,
+      "state": {
+        "x": 728,
+        "y": 448,
+        "vx": 220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 1800,
+      "state": {
+        "x": 10,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 1900,
+      "state": {
+        "x": 522,
+        "y": 425.25,
+        "vx": 0,
+        "vy": 550,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 2000,
+      "state": {
+        "x": 170,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 2100,
+      "state": {
+        "x": 405.5,
+        "y": 448,
+        "vx": 220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 2200,
+      "state": {
+        "x": 726.5,
+        "y": 384,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 2300,
+      "state": {
+        "x": 1120,
+        "y": 416,
+        "vx": -220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 2400,
+      "state": {
+        "x": 247,
+        "y": 349.25,
+        "vx": -110,
+        "vy": -170,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 2500,
+      "state": {
+        "x": 362.5,
+        "y": 437,
+        "vx": 110,
+        "vy": 180,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 2600,
+      "state": {
+        "x": 398,
+        "y": 448,
+        "vx": -220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 2700,
+      "state": {
+        "x": 227.5,
+        "y": 419.25,
+        "vx": 220,
+        "vy": -530,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 2800,
+      "state": {
+        "x": 1170,
+        "y": 311,
+        "vx": 140,
+        "vy": -80,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 1,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 2900,
+      "state": {
+        "x": 170,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 3000,
+      "state": {
+        "x": 1039,
+        "y": 448,
+        "vx": 220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 3100,
+      "state": {
+        "x": 10,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 2,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 3200,
+      "state": {
+        "x": 164,
+        "y": 384,
+        "vx": -220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 3300,
+      "state": {
+        "x": 10,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 3400,
+      "state": {
+        "x": 244.5,
+        "y": 288,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 3500,
+      "state": {
+        "x": 424,
+        "y": 299,
+        "vx": -220,
+        "vy": -440,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 3600,
+      "state": {
+        "x": 666.5,
+        "y": 395,
+        "vx": 110,
+        "vy": -440,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 3700,
+      "state": {
+        "x": 842,
+        "y": 352,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 3800,
+      "state": {
+        "x": 1403,
+        "y": 351.25,
+        "vx": -110,
+        "vy": 190,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 3900,
+      "state": {
+        "x": 1306,
+        "y": 448,
+        "vx": -220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 4000,
+      "state": {
+        "x": 1348.5,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 4100,
+      "state": {
+        "x": 1417,
+        "y": 425.25,
+        "vx": -220,
+        "vy": 550,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 4200,
+      "state": {
+        "x": 1302,
+        "y": 448,
+        "vx": -220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 4300,
+      "state": {
+        "x": 1364.5,
+        "y": 349.25,
+        "vx": 150,
+        "vy": -170,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 4400,
+      "state": {
+        "x": 1394,
+        "y": 351.25,
+        "vx": -110,
+        "vy": 190,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 1,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 4500,
+      "state": {
+        "x": 1489,
+        "y": 448,
+        "vx": 220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 4600,
+      "state": {
+        "x": 1526,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 4700,
+      "state": {
+        "x": 1293.5,
+        "y": 400,
+        "vx": 70,
+        "vy": 460,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 1,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 4800,
+      "state": {
+        "x": 1258,
+        "y": 430.25,
+        "vx": 0,
+        "vy": 90,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 4900,
+      "state": {
+        "x": 1526,
+        "y": 360,
+        "vx": 0,
+        "vy": -260,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 5000,
+      "state": {
+        "x": 1526,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 5100,
+      "state": {
+        "x": 1258,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 5200,
+      "state": {
+        "x": 1526,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 5300,
+      "state": {
+        "x": 1526,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 5400,
+      "state": {
+        "x": 1522.5,
+        "y": 400,
+        "vx": 0,
+        "vy": 460,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 2,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 5500,
+      "state": {
+        "x": 1258,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 5600,
+      "state": {
+        "x": 1258,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 5700,
+      "state": {
+        "x": 1526,
+        "y": 341.25,
+        "vx": 0,
+        "vy": 10,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 5800,
+      "state": {
+        "x": 1372,
+        "y": 448,
+        "vx": -220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 5900,
+      "state": {
+        "x": 1346,
+        "y": 343,
+        "vx": 110,
+        "vy": -80,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 1,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 6000,
+      "state": {
+        "x": 1526,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 6100,
+      "state": {
+        "x": 1526,
+        "y": 349.25,
+        "vx": 0,
+        "vy": -170,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 1,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 6200,
+      "state": {
+        "x": 1258,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 6300,
+      "state": {
+        "x": 1366.5,
+        "y": 425.25,
+        "vx": -110,
+        "vy": 550,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 6400,
+      "state": {
+        "x": 1258,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 6500,
+      "state": {
+        "x": 1378,
+        "y": 448,
+        "vx": -220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 6600,
+      "state": {
+        "x": 1258,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 6700,
+      "state": {
+        "x": 1258,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 6800,
+      "state": {
+        "x": 1526,
+        "y": 363,
+        "vx": 0,
+        "vy": 280,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 6900,
+      "state": {
+        "x": 1526,
+        "y": 360,
+        "vx": 0,
+        "vy": -260,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 7000,
+      "state": {
+        "x": 1422.5,
+        "y": 448,
+        "vx": 220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 7100,
+      "state": {
+        "x": 1526,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 7200,
+      "state": {
+        "x": 1394,
+        "y": 375.25,
+        "vx": -110,
+        "vy": -350,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 7300,
+      "state": {
+        "x": 1526,
+        "y": 425.25,
+        "vx": 0,
+        "vy": 550,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 7400,
+      "state": {
+        "x": 1429,
+        "y": 395,
+        "vx": 110,
+        "vy": -440,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 7500,
+      "state": {
+        "x": 1526,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 7600,
+      "state": {
+        "x": 1526,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 7700,
+      "state": {
+        "x": 1526,
+        "y": 425.25,
+        "vx": 0,
+        "vy": 550,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 2,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 7800,
+      "state": {
+        "x": 1333,
+        "y": 448,
+        "vx": 110,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 7900,
+      "state": {
+        "x": 1526,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 8000,
+      "state": {
+        "x": 1483,
+        "y": 400,
+        "vx": -220,
+        "vy": 460,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 8100,
+      "state": {
+        "x": 1378,
+        "y": 341.25,
+        "vx": 220,
+        "vy": 10,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 8200,
+      "state": {
+        "x": 1522.5,
+        "y": 349.25,
+        "vx": -70,
+        "vy": -170,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 8300,
+      "state": {
+        "x": 1401,
+        "y": 448,
+        "vx": -220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 8400,
+      "state": {
+        "x": 1374,
+        "y": 448,
+        "vx": -110,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 8500,
+      "state": {
+        "x": 1302,
+        "y": 448,
+        "vx": 220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 8600,
+      "state": {
+        "x": 1269,
+        "y": 448,
+        "vx": 220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 8700,
+      "state": {
+        "x": 1526,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 8800,
+      "state": {
+        "x": 1258,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 8900,
+      "state": {
+        "x": 1493,
+        "y": 448,
+        "vx": -220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 9000,
+      "state": {
+        "x": 1258,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": true,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 9100,
+      "state": {
+        "x": 1308,
+        "y": 400,
+        "vx": -220,
+        "vy": 460,
+        "grounded": false,
+        "facingLeft": true,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 9200,
+      "state": {
+        "x": 1526,
+        "y": 379.25,
+        "vx": 0,
+        "vy": 370,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 9300,
+      "state": {
+        "x": 1526,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 9400,
+      "state": {
+        "x": 1526,
+        "y": 341.25,
+        "vx": 0,
+        "vy": 10,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 9500,
+      "state": {
+        "x": 1377.5,
+        "y": 448,
+        "vx": 110,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 9600,
+      "state": {
+        "x": 1526,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 9700,
+      "state": {
+        "x": 1526,
+        "y": 349.25,
+        "vx": 0,
+        "vy": -170,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 1,
+        "jumpHeld": false
+      }
+    },
+    {
+      "step": 9800,
+      "state": {
+        "x": 1478,
+        "y": 448,
+        "vx": 220,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 9900,
+      "state": {
+        "x": 1526,
+        "y": 448,
+        "vx": 0,
+        "vy": 0,
+        "grounded": true,
+        "facingLeft": false,
+        "coyoteTicks": 2,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    },
+    {
+      "step": 10000,
+      "state": {
+        "x": 1302,
+        "y": 437,
+        "vx": 220,
+        "vy": 180,
+        "grounded": false,
+        "facingLeft": false,
+        "coyoteTicks": 0,
+        "jumpBufferTicks": 0,
+        "jumpHeld": true
+      }
+    }
+  ],
+  "final": {
+    "x": 1302,
+    "y": 437,
+    "vx": 220,
+    "vy": 180,
+    "grounded": false,
+    "facingLeft": false,
+    "coyoteTicks": 0,
+    "jumpBufferTicks": 0,
+    "jumpHeld": true
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "name": "dragon-world",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dragon World — MMORPG 2D side-scrolling nguyên bản trên trình duyệt",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build:shared": "pnpm --filter @dw/shared build",
+    "bootstrap": "node tools/bootstrap/index.mjs",
+    "dev": "pnpm build:shared && concurrently -k -n shared,server,client -c blue,green,magenta \"pnpm --filter @dw/shared dev\" \"pnpm --filter @dw/server dev\" \"pnpm --filter @dw/client dev\"",
+    "build": "pnpm build:shared && pnpm --filter @dw/server --filter @dw/client build",
+    "typecheck": "pnpm build:shared && pnpm --filter @dw/shared --filter @dw/server --filter @dw/client typecheck",
+    "lint": "eslint . && pnpm lint:copyright",
+    "lint:copyright": "node tools/copyright-scan/index.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm test:unit && pnpm test:e2e",
+    "test:unit": "pnpm build:shared && pnpm --filter @dw/shared --filter @dw/server --filter @dw/client test:unit && vitest run --config tools/vitest.config.mjs",
+    "test:e2e": "pnpm build:shared && pnpm --filter @dw/server test:int",
+    "db:migrate": "pnpm build:shared && pnpm --filter @dw/server db:migrate",
+    "db:seed": "pnpm build:shared && pnpm --filter @dw/server db:seed",
+    "db:reset": "pnpm build:shared && pnpm --filter @dw/server db:reset",
+    "seed:bots": "pnpm build:shared && pnpm --filter @dw/server seed:bots"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.15.0",
+    "concurrently": "^9.2.5",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.2",
+    "typescript": "~5.8.3",
+    "typescript-eslint": "^8.46.0",
+    "vitest": "^3.2.7"
+  }
+}

@@ -1,0 +1,218 @@
+// DRAGON WORLD — schema Prisma GĐ1 (7 bảng). Nguồn thiết kế: docs/DATABASE.md mục 3 và mục 5.
+// Chỉ chứa model của các giai đoạn đã triển khai; giai đoạn sau chép model/field gắn nhãn [GĐn] từ DATABASE.md.
+// CHECK, partial index, trigger: SQL thô trong migration (DATABASE.md mục 8.3), ví dụ <timestamp>_p1_constraints.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================== ENUM ==============================
+
+/// [GĐ1] Vai trò tài khoản, đưa vào claim `role` của access token
+enum AccountRole {
+  PLAYER
+  MODERATOR
+  GM
+  ADMIN
+}
+
+/// [GĐ1] Trạng thái tài khoản (cờ tra nhanh; lịch sử cấm ở account_bans từ GĐ8)
+enum AccountStatus {
+  ACTIVE
+  BANNED
+}
+
+/// [GĐ1] Lý do thu hồi một phiên (họ refresh token)
+enum SessionRevokeReason {
+  LOGOUT
+  TOKEN_REUSE
+  PASSWORD_RESET
+  ACCOUNT_BANNED
+  ADMIN
+}
+
+/// [GĐ1] Loại thông báo ở màn đăng nhập (D-14)
+enum AnnouncementKind {
+  MAINTENANCE
+  EVENT
+}
+
+/// [GĐ1] Chủng tộc: Nhân Tộc, Linh Tộc, Huyết Tộc
+enum CharacterRace {
+  HUMAN
+  SPIRIT
+  BLOOD
+}
+
+/// [GĐ1] Hướng mặt khi lưu vị trí
+enum Facing {
+  LEFT
+  RIGHT
+}
+
+// ============================== GĐ1 ==============================
+
+/// [GĐ1] Tài khoản đăng nhập. passwordHash bị omit toàn cục, không bao giờ trả ra API.
+model Account {
+  id                 String        @id @default(uuid()) @db.Uuid
+  username           String        @db.VarChar(20) // luôn chữ thường: 4–20 ký tự [a-z0-9_] (mục 4.1)
+  usernameNormalized String        @unique @map("username_normalized") @db.VarChar(20) // = username (username luôn chữ thường, mục 4.1)
+  email              String        @unique @db.VarChar(254) // đã trim + lowercase trước khi lưu
+  passwordHash       String        @map("password_hash") @db.VarChar(255) // chuỗi PHC "$argon2id$..."
+  role               AccountRole   @default(PLAYER)
+  status             AccountStatus @default(ACTIVE)
+  termsVersion       String        @map("terms_version") @db.VarChar(32)
+  termsAcceptedAt    DateTime      @map("terms_accepted_at") @db.Timestamptz(3)
+  passwordChangedAt  DateTime?     @map("password_changed_at") @db.Timestamptz(3)
+  lastLoginAt        DateTime?     @map("last_login_at") @db.Timestamptz(3)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions            AuthSession[]
+  passwordResetTokens PasswordResetToken[]
+  characters          Character[]
+  auditLogs           AuditLog[]           @relation("AuditActor")
+  announcements       Announcement[]       @relation("AnnouncementCreatedBy")
+  settingsUpdated     ServerSetting[]      @relation("SettingUpdatedBy")
+
+  @@index([createdAt])
+  @@map("accounts")
+}
+
+/// [GĐ1] Phiên đăng nhập = một họ refresh token; id chính là claim `sid` của JWT (D-12).
+model AuthSession {
+  id               String               @id @default(uuid()) @db.Uuid
+  accountId        String               @map("account_id") @db.Uuid
+  refreshTokenHash String               @unique @map("refresh_token_hash") @db.Char(64) // SHA-256 hex của token hiện hành
+  currentGen       Int                  @default(0) @map("current_gen") // thế hệ của token hiện hành, cũng là số lần đã xoay; token có MAC đúng mà gen < currentGen → TOKEN_REUSE (D-43)
+  rememberMe       Boolean              @map("remember_me")
+  expiresAt        DateTime             @map("expires_at") @db.Timestamptz(3) // tuyệt đối: +30 ngày hoặc +12 giờ
+  lastUsedAt       DateTime             @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  revokedAt        DateTime?            @map("revoked_at") @db.Timestamptz(3)
+  revokeReason     SessionRevokeReason? @map("revoke_reason")
+  userAgent        String?              @map("user_agent") @db.VarChar(256) // cắt còn 256 ký tự
+  ip               String?              @db.Inet
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, revokedAt])
+  @@index([expiresAt])
+  @@map("auth_sessions")
+}
+
+/// [GĐ1] Token đặt lại mật khẩu: 256-bit, lưu SHA-256, hạn 30 phút, dùng một lần (D-13).
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  accountId String    @map("account_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  requestIp String?   @map("request_ip") @db.Inet
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+/// [GĐ1] Nhân vật. Cột "RAM sở hữu" ghi bằng autosave 10 s (D-02); gold/gems chỉ đổi trong transaction (từ GĐ3).
+model Character {
+  id             String        @id @default(uuid()) @db.Uuid
+  accountId      String        @map("account_id") @db.Uuid
+  name           String        @db.VarChar(16) // sau NFC + trim; 3–16 code point theo CHARACTER_NAME_REGEX (mục 11.5, D-15)
+  nameNormalized String?       @unique @map("name_normalized") @db.VarChar(16) // lowercase(NFC(name)); NULL khi xoá mềm (D-15)
+  race           CharacterRace
+  appearance     Json // { v: 1, gender: 'MALE' | 'FEMALE', hairStyle: 0..3, hairColor: 0..3, outfitColor: 0..2 } (D-40)
+  level          Int           @default(1)
+  exp            BigInt        @default(0)
+  power          BigInt        @default(0)
+  potential      BigInt        @default(0)
+  hp             Int
+  ki             Int
+  hpPoints       Int           @default(0) @map("hp_points")
+  kiPoints       Int           @default(0) @map("ki_points")
+  atkPoints      Int           @default(0) @map("atk_points")
+  defPoints      Int           @default(0) @map("def_points")
+  gold           BigInt        @default(0) // CHECK (gold >= 0)
+  gems           Int           @default(0) // CHECK (gems >= 0)
+  mapId          String        @default("dawn_village") @map("map_id") @db.VarChar(64)
+  posX           Float         @map("pos_x")
+  posY           Float         @map("pos_y") // y = đáy chân
+  facing         Facing        @default(RIGHT)
+  playTimeSec    Int           @default(0) @map("play_time_sec")
+  version        Int           @default(0) // optimistic lock cho cột DB sở hữu (gold, gems, xoá)
+  lastLoginAt    DateTime?     @map("last_login_at") @db.Timestamptz(3)
+  deletedAt      DateTime?     @map("deleted_at") @db.Timestamptz(3)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  account   Account    @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  auditLogs AuditLog[]
+
+  @@index([accountId, deletedAt])
+  @@index([power(sort: Desc)])
+  @@map("characters")
+}
+
+/// [GĐ1] Cấu hình key → JSON. GĐ1 chỉ có key "terms" = { version, content } (D-14, D-31).
+model ServerSetting {
+  key         String   @id @db.VarChar(64)
+  value       Json
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy Account? @relation("SettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("server_settings")
+}
+
+/// [GĐ1] Thông báo bảo trì/sự kiện cho màn đăng nhập và GET /api/public/status (D-14). Văn bản thuần, không HTML.
+model Announcement {
+  id          String           @id @default(uuid()) @db.Uuid
+  kind        AnnouncementKind
+  title       String           @db.VarChar(120)
+  body        String           @db.VarChar(2000)
+  priority    Int              @default(0) // lớn hơn hiện trước
+  isActive    Boolean          @default(true) @map("is_active")
+  startsAt    DateTime?        @map("starts_at") @db.Timestamptz(3) // NULL = hiện ngay
+  endsAt      DateTime?        @map("ends_at") @db.Timestamptz(3) // NULL = không hết hạn
+  createdById String?          @map("created_by_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdBy Account? @relation("AnnouncementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([isActive, kind, startsAt])
+  @@map("announcements")
+}
+
+/// [GĐ1] Nhật ký kiểm toán: chỉ INSERT (bảo đảm bằng `REVOKE UPDATE` ở production, mục 12.3; không dùng trigger vì FK SetNull), giữ 180 ngày.
+model AuditLog {
+  id             BigInt   @id @default(autoincrement())
+  action         String   @db.VarChar(64) // "domain.action[.result]", ví dụ auth.login.fail, dev.stats.set
+  actorAccountId String?  @map("actor_account_id") @db.Uuid
+  characterId    String?  @map("character_id") @db.Uuid
+  targetType     String?  @map("target_type") @db.VarChar(32)
+  targetId       String?  @map("target_id") @db.VarChar(64)
+  ip             String?  @db.Inet
+  userAgent      String?  @map("user_agent") @db.VarChar(256)
+  metadata       Json? // không bao giờ chứa mật khẩu, token, hash
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor     Account?   @relation("AuditActor", fields: [actorAccountId], references: [id], onDelete: SetNull)
+  character Character? @relation(fields: [characterId], references: [id], onDelete: SetNull)
+
+  @@index([actorAccountId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

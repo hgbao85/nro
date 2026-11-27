@@ -1,0 +1,138 @@
+// Mã lỗi, lý do kick và mã vi phạm — đúng từng ký tự theo PROTOCOL.md mục 3.3, 5.15, 10.2.
+
+/** Mã lỗi kênh socket: `connect_error.data.code`, ack `{ ok: false, code }`, event `error` (PROTOCOL.md mục 3.3). */
+export const ErrorCode = {
+  // Handshake — connect_error.data.code
+  PROTOCOL_MISMATCH: 'PROTOCOL_MISMATCH',
+  AUTH_INVALID: 'AUTH_INVALID',
+  AUTH_EXPIRED: 'AUTH_EXPIRED',
+  ACCOUNT_BANNED: 'ACCOUNT_BANNED',
+  MAINTENANCE: 'MAINTENANCE',
+  CHARACTER_NOT_FOUND: 'CHARACTER_NOT_FOUND',
+  SERVER_FULL: 'SERVER_FULL',
+  // Dùng chung handshake + hành động
+  RATE_LIMITED: 'RATE_LIMITED',
+  INTERNAL: 'INTERNAL',
+  // Hành động / vi phạm
+  INVALID_PAYLOAD: 'INVALID_PAYLOAD',
+  PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
+  UNKNOWN_EVENT: 'UNKNOWN_EVENT',
+  NOT_IN_GAME: 'NOT_IN_GAME',
+  SEQ_INVALID: 'SEQ_INVALID',
+  INPUT_OVER_BUDGET: 'INPUT_OVER_BUDGET',
+  MAP_MISMATCH: 'MAP_MISMATCH',
+  CHAT_EMPTY: 'CHAT_EMPTY',
+  CHAT_TOO_LONG: 'CHAT_TOO_LONG',
+  CHAT_MUTED: 'CHAT_MUTED', // dự trữ GĐ8, GĐ1 không phát
+} as const;
+export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
+
+export type HandshakeErrorCode = Extract<
+  ErrorCode,
+  | 'PROTOCOL_MISMATCH'
+  | 'AUTH_INVALID'
+  | 'AUTH_EXPIRED'
+  | 'ACCOUNT_BANNED'
+  | 'MAINTENANCE'
+  | 'CHARACTER_NOT_FOUND'
+  | 'SERVER_FULL'
+  | 'RATE_LIMITED'
+  | 'INTERNAL'
+>;
+
+/** Các mã có cột "Tính vi phạm = Có" ở bảng PROTOCOL.md mục 3.3 (D-08). */
+export type ViolationCode = Extract<
+  ErrorCode,
+  'RATE_LIMITED' | 'INVALID_PAYLOAD' | 'UNKNOWN_EVENT' | 'NOT_IN_GAME' | 'SEQ_INVALID' | 'INPUT_OVER_BUDGET'
+>;
+export const VIOLATION_CODES: ReadonlySet<ErrorCode> = new Set<ViolationCode>([
+  ErrorCode.RATE_LIMITED,
+  ErrorCode.INVALID_PAYLOAD,
+  ErrorCode.UNKNOWN_EVENT,
+  ErrorCode.NOT_IN_GAME,
+  ErrorCode.SEQ_INVALID,
+  ErrorCode.INPUT_OVER_BUDGET,
+]);
+export const isViolationCode = (code: ErrorCode): code is ViolationCode => VIOLATION_CODES.has(code);
+
+/** Lý do của event `kicked` (PROTOCOL.md mục 5.15, D-10). */
+export const KickReason = {
+  LOGGED_IN_ELSEWHERE: 'LOGGED_IN_ELSEWHERE',
+  MAINTENANCE: 'MAINTENANCE',
+  ACCOUNT_BANNED: 'ACCOUNT_BANNED',
+  PROTOCOL_VIOLATION: 'PROTOCOL_VIOLATION',
+  SERVER_SHUTDOWN: 'SERVER_SHUTDOWN',
+  IDLE_TIMEOUT: 'IDLE_TIMEOUT',
+  SESSION_REVOKED: 'SESSION_REVOKED',
+  CHARACTER_DELETED: 'CHARACTER_DELETED',
+} as const;
+export type KickReason = (typeof KickReason)[keyof typeof KickReason];
+
+/** `error.code` của REST (PROTOCOL.md mục 10.2). */
+export const ApiErrorCode = {
+  VALIDATION_FAILED: 'VALIDATION_FAILED', // 400
+  INVALID_JSON: 'INVALID_JSON', // 400
+  TERMS_NOT_ACCEPTED: 'TERMS_NOT_ACCEPTED', // 400
+  NAME_INVALID: 'NAME_INVALID', // 400, D-15
+  NAME_RESERVED: 'NAME_RESERVED', // 400, D-42
+  CONFIRM_NAME_MISMATCH: 'CONFIRM_NAME_MISMATCH', // 400
+  RESET_TOKEN_INVALID: 'RESET_TOKEN_INVALID', // 400
+  AUTH_INVALID: 'AUTH_INVALID', // 401
+  AUTH_EXPIRED: 'AUTH_EXPIRED', // 401
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS', // 401
+  REFRESH_INVALID: 'REFRESH_INVALID', // 401
+  ACCOUNT_BANNED: 'ACCOUNT_BANNED', // 403
+  ORIGIN_FORBIDDEN: 'ORIGIN_FORBIDDEN', // 403
+  FORBIDDEN: 'FORBIDDEN', // 403
+  NOT_FOUND: 'NOT_FOUND', // 404
+  CHARACTER_NOT_FOUND: 'CHARACTER_NOT_FOUND', // 404
+  USERNAME_TAKEN: 'USERNAME_TAKEN', // 409
+  EMAIL_TAKEN: 'EMAIL_TAKEN', // 409
+  TERMS_OUTDATED: 'TERMS_OUTDATED', // 409
+  NAME_TAKEN: 'NAME_TAKEN', // 409
+  CHARACTER_LIMIT: 'CHARACTER_LIMIT', // 409
+  PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE', // 413
+  RATE_LIMITED: 'RATE_LIMITED', // 429
+  TOO_MANY_ATTEMPTS: 'TOO_MANY_ATTEMPTS', // 429
+  INTERNAL: 'INTERNAL', // 500
+  MAINTENANCE: 'MAINTENANCE', // 503
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE', // 503
+} as const;
+export type ApiErrorCode = (typeof ApiErrorCode)[keyof typeof ApiErrorCode];
+
+/** Mã HTTP tương ứng từng `ApiErrorCode` (PROTOCOL.md mục 10.2). */
+export const API_ERROR_HTTP_STATUS: Readonly<Record<ApiErrorCode, number>> = {
+  VALIDATION_FAILED: 400,
+  INVALID_JSON: 400,
+  TERMS_NOT_ACCEPTED: 400,
+  NAME_INVALID: 400,
+  NAME_RESERVED: 400,
+  CONFIRM_NAME_MISMATCH: 400,
+  RESET_TOKEN_INVALID: 400,
+  AUTH_INVALID: 401,
+  AUTH_EXPIRED: 401,
+  INVALID_CREDENTIALS: 401,
+  REFRESH_INVALID: 401,
+  ACCOUNT_BANNED: 403,
+  ORIGIN_FORBIDDEN: 403,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CHARACTER_NOT_FOUND: 404,
+  USERNAME_TAKEN: 409,
+  EMAIL_TAKEN: 409,
+  TERMS_OUTDATED: 409,
+  NAME_TAKEN: 409,
+  CHARACTER_LIMIT: 409,
+  PAYLOAD_TOO_LARGE: 413,
+  RATE_LIMITED: 429,
+  TOO_MANY_ATTEMPTS: 429,
+  INTERNAL: 500,
+  MAINTENANCE: 503,
+  SERVICE_UNAVAILABLE: 503,
+};
+
+/** Mã lỗi `toCharacterName` trả về (D-42, DATABASE.md mục 11.5). */
+export type CharacterNameErrorCode = Extract<ApiErrorCode, 'NAME_INVALID' | 'NAME_RESERVED'>;
+
+/** Mã lỗi chuẩn hoá chat (PROTOCOL.md mục 11.4). */
+export type ChatTextErrorCode = Extract<ErrorCode, 'CHAT_EMPTY' | 'CHAT_TOO_LONG'>;

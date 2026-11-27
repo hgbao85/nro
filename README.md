@@ -5,7 +5,7 @@ Kiến trúc client–server, server authoritative. Stack: React + Vite + Phaser
 
 ## Trạng thái
 
-**Giai đoạn 0 (tài liệu) đã hoàn tất và sửa theo báo cáo QA GĐ0; trưởng dự án đã cho bắt đầu Giai đoạn 1 ngay sau commit sửa lỗi này.** Commit này chưa có mã nguồn. Hướng dẫn chạy sẽ có ở Giai đoạn 1 theo quy trình 4 lệnh ([D-03, D-33](docs/DECISIONS.md)):
+**Giai đoạn 1 đang làm: mốc M1 (nền móng) đã xong.** Đã chạy được 4 lệnh khởi động ([D-03, D-33](docs/DECISIONS.md)); server có `GET /health` (cổng 3000), client mới có màn khung (cổng 5173). Cần Node ≥ 22.12, pnpm 9.15 và Docker Desktop đang chạy. Hướng dẫn chạy đầy đủ của GĐ1 có ở mốc M5.
 
 ```powershell
 docker compose up -d
