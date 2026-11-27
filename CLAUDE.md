@@ -1,0 +1,125 @@
+# CLAUDE.md — Dragon World
+
+Hướng dẫn bắt buộc cho Claude Code trong repo này. Chi tiết nằm ở `docs/`; khi có mâu thuẫn, [docs/DECISIONS.md](docs/DECISIONS.md) luôn đúng.
+
+## Tổng quan
+
+- Dragon World là MMORPG 2D side-scrolling **nguyên bản**, chạy trên trình duyệt (PC và điện thoại màn hình ngang).
+- Ba chủng tộc: Nhân Tộc `HUMAN`, Linh Tộc `SPIRIT`, Huyết Tộc `BLOOD`.
+- Client–server, **server authoritative**, game loop tick cố định 20 Hz; client prediction + reconciliation, nội suy 100 ms.
+- Stack (ghim major, không tự nâng — nâng ở GĐ9): Node 22, pnpm 9.15, TypeScript 5.8; client React 19 + Vite 6 + Phaser 3.90 + zustand 5; server NestJS 11 + Socket.IO 4.8; PostgreSQL 16 + Prisma 6; Redis 7 (ioredis 5); zod 3; Vitest 3 + Playwright.
+
+## Trạng thái hiện tại
+
+- **Giai đoạn 0 (GĐ0): chỉ có tài liệu.** Chưa có mã nguồn, chưa có `package.json`, `pnpm-workspace.yaml`, `docker-compose.yml`.
+- Mọi lệnh và đường dẫn mã bên dưới là **dự kiến**, có từ GĐ1.
+- GĐ1 = nền móng + auth + nhân vật + world + di chuyển multiplayer; chỉ bắt đầu khi trưởng dự án duyệt tài liệu GĐ0. Phạm vi và tiêu chí nghiệm thu: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Cấu trúc thư mục (dự kiến)
+
+```text
+apps/
+  client/            @dw/client — React + Vite + Phaser
+    src/app/         shell, router màn hình (Boot → Login → CharacterSelect → Game)
+    src/net/         api-client, game-socket, clock-sync
+    src/state/       zustand stores
+    src/features/    UI React theo module: auth, character, hud, chat, world-map, settings, system-notice
+    src/game/        Phaser: scenes, systems, entities, assets/procedural, bridge — KHÔNG import React
+    src/input/       bàn phím, joystick ảo
+    src/i18n/vi.ts   toàn bộ chuỗi UI tiếng Việt
+  server/            @dw/server — NestJS
+    prisma/          schema.prisma, migrations/, seed.ts
+    src/infra/       config (zod env), prisma, redis, mail, logger
+    src/common/      guards, ZodValidationPipe, filters, rate-limit
+    src/modules/     auth, account, character, world, map, movement, chat, session, server-status, audit, health, dev-tools (chỉ dev, D-16/D-19)
+  admin/             @dw/admin — GĐ8, chưa tạo
+packages/shared/     @dw/shared — TS thuần, không phụ thuộc Phaser/NestJS/DOM
+  src/               constants, protocol, physics, map, race, config (progression.ts, D-37), character
+  content/maps/      dawn_village.tmj, windy_meadow.tmj (Tiled JSON)
+  content/seed/      JSON seed template (GĐ2+)
+e2e/                 Playwright
+tools/               bootstrap/ (`pnpm bootstrap`), load-bot/, copyright-scan/, script tiện ích
+qa/                  package của QA — KHÔNG ĐỤNG VÀO (D-21)
+docs/                tài liệu; docs/qa/ thuộc QA — KHÔNG ĐỤNG VÀO
+```
+
+## Lệnh (dự kiến — chưa có ở GĐ0)
+
+Khởi động lần đầu, đúng thứ tự (D-03, D-33):
+
+```powershell
+docker compose up -d   # postgres:16-alpine, redis:7-alpine, mailpit (UI http://localhost:8025)
+pnpm install
+pnpm bootstrap         # tạo apps/server/.env từ .env.example nếu chưa có, migrate, seed
+pnpm dev               # shared watch + server :3000 + client :5173
+```
+
+Test (D-04):
+
+| Lệnh | Nội dung | Cần Docker |
+|---|---|---|
+| `pnpm test:unit` | Vitest unit | Không |
+| `pnpm test:e2e` | Vitest integration của server (DB `dragonworld_test`, Redis DB 1) + Playwright (lần đầu tự cài Chromium/Firefox/WebKit, tự bật server/client bằng `webServer`) | Có |
+| `pnpm test` | Chạy cả hai | Có |
+
+Khác: `pnpm build`, `pnpm typecheck`, `pnpm lint` (gồm `pnpm lint:copyright`, D-22), `pnpm format`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm db:reset` (phá dữ liệu: chỉ chạy khi người dùng yêu cầu), `pnpm db:backup` (từ GĐ3), `pnpm seed:bots` (tài khoản `bot001`…, mật khẩu từ `SEED_BOT_PASSWORD`, D-20), `pnpm bots --count 20 --map dawn_village` (lần chạy tải đặt `RL_LOGIN_PER_10MIN_PER_IP=1000` trong `.env`; hơn 20 bot thì tăng `SEED_BOT_COUNT` rồi chạy lại `pnpm seed:bots`).
+Bảo trì GĐ1: đặt `MAINTENANCE_MODE=true` rồi restart server (D-14, D-31); không có CLI bảo trì.
+
+## Quy ước code
+
+- TypeScript `strict` + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes`. **Không `any`**: dùng `unknown` + zod. Không `@ts-ignore`.
+- Đặt tên: file kebab-case (`movement.service.ts`); class/type/interface PascalCase; hằng UPPER_SNAKE_CASE; biến/hàm camelCase; identifier tiếng Anh. Event Socket.IO dạng `domain:action`; ngoại lệ có chủ đích: `kicked` và `error` (D-08, D-10). Prisma model PascalCase, bảng snake_case số nhiều (`@@map`), cột snake_case (`@map`).
+- Kích thước file: mục tiêu ≤ 300 dòng, giới hạn cứng 400 dòng (trừ file dữ liệu hoặc sinh tự động). Mỗi file một trách nhiệm; không gom nhiều hệ thống vào một file.
+- Ranh giới module: `packages/shared` không phụ thuộc Phaser/NestJS/DOM; `apps/client/src/game` không import React (giao tiếp qua `game/bridge/game-events.ts`); server chia module NestJS trong `src/modules/<tên>/`.
+- Chuỗi UI chỉ đi qua `apps/client/src/i18n/vi.ts`; server trả mã lỗi, client dịch (ngoại lệ: `chat:message.text` và `system:notice.text` hiển thị nguyên văn, [docs/PROTOCOL.md](docs/PROTOCOL.md) mục 5.14); không vẽ chữ vào texture.
+- Cấu hình: mọi thông số đọc từ biến môi trường có mặc định dev, parse bằng zod ở `apps/server/src/infra/config` (D-17). Hằng vật lý và tick là hằng trong `@dw/shared`, không qua env. Frontend chỉ có biến `VITE_*` công khai, không có secret.
+- Test đặt cạnh code: `*.spec.ts` (unit), `test/*.int-spec.ts` (integration). Phần tử UI quan trọng có `data-testid` kebab-case `<màn-hình>-<phần-tử>`; ở dev có `window.__DW_DEBUG__` (D-18).
+- Không có nút giả: không hiển thị phần tử của tính năng chưa có logic, kể cả dạng disabled hay "sắp ra mắt" (D-07).
+- Commit theo Conventional Commits: `feat(server): ...`, `fix(client): ...`, `docs: ...`.
+
+## Nguyên tắc server authoritative
+
+- **Không bao giờ tin vị trí, vận tốc, map hay room từ client.** Client chỉ gửi `move:input` dạng `[seq, buttons]`; server không có event nào cho client đặt toạ độ/map/room; portal do server tự phát hiện.
+- **Không bao giờ nhận sát thương, HP, KI, EXP, vàng, đá quý, chỉ số hay kết quả thao tác vật phẩm từ client.** Client gửi ý định, server tính và trả kết quả.
+- Vật lý chỉ nằm ở `packages/shared/src/physics` (`stepPlayer`): deterministic (không `Math.random`, không `Date`, không Phaser), dùng chung cho dự đoán ở client và mô phỏng ở server.
+- Mọi payload client → server phải validate bằng zod schema trong `@dw/shared` (`protocol/schemas.ts`); sai thì bỏ qua và tính vi phạm; có rate limit; payload ≤ 1 KB (D-08).
+- Vật phẩm và tiền tệ (từ GĐ3): ghi DB trong `prisma.$transaction` **trước**, rồi mới cập nhật RAM; optimistic lock bằng cột `version`; `requestId` idempotent; trừ tiền bằng update có điều kiện; ghi ledger. Chi tiết: [docs/DATABASE.md](docs/DATABASE.md).
+- Snapshot và spawn chỉ chứa trường công khai (D-32).
+
+## Bản quyền và asset
+
+- Game nguyên bản. Không dùng tên, nhân vật, chủng tộc, bản đồ, vật phẩm, kỹ năng, câu thoại, hình ảnh, âm thanh, logo hay giao diện của game/thương hiệu khác.
+- Danh sách từ cấm **chỉ** nằm ở [docs/LEGAL.md](docs/LEGAL.md) (D-22). Đọc nó trước khi đặt tên bất cứ thứ gì. Không chép các từ đó vào file khác, code, comment, dữ liệu seed hay commit message, kể cả để nói "không dùng".
+- Package dùng scope `@dw/*`; không dùng chữ viết tắt trùng tên thư mục repo trong code, tên package, DB, container hay chữ hiển thị (D-23).
+- Asset (ảnh, tileset, font, âm thanh, map) chỉ được tự tạo hoặc dùng giấy phép thuộc danh sách ở [docs/ASSETS.md](docs/ASSETS.md) mục 1.1 (trường hợp khác cần trưởng dự án duyệt theo mục 1.2), và phải đăng ký ở [docs/ASSETS.md](docs/ASSETS.md) trong cùng commit. Đó là nơi duy nhất ghi nguồn gốc và giấy phép (D-25).
+- Trước khi commit: chạy `pnpm lint:copyright` (có từ GĐ1); ở GĐ0 tự quét theo đúng cách so khớp ở [docs/LEGAL.md](docs/LEGAL.md) mục 2 và 5: chuẩn hoá NFD, bỏ dấu (kể cả đ thành d), không phân biệt hoa thường, bỏ gạch ngang, gạch dưới, dấu chấm và khoảng trắng (kể cả xuống dòng), rồi tìm chuỗi con trong toàn văn. Hai từ vô hại ghép lại vẫn có thể thành từ cấm: tuân quy tắc chuỗi con ở LEGAL.md mục 5 (cột tên chuẩn hoá dùng hậu tố `Normalized`).
+
+## QA
+
+- `qa/` và `docs/qa/` thuộc QA (D-21): **không tạo, sửa, xoá hay commit** gì ở đó. Được đọc `docs/qa/TEST_PLAN.md`.
+- `pnpm-workspace.yaml` (tạo ở GĐ1) gồm `apps/*`, `packages/*`, `qa`.
+
+## Quy tắc làm việc
+
+- Chỉ làm việc bên trong repo này.
+- Commit theo Conventional Commits; **không push** khi chưa được yêu cầu.
+- Làm theo giai đoạn; **dừng ở cuối mỗi giai đoạn** để trưởng dự án duyệt, không tự bắt đầu giai đoạn sau.
+- Quyết định đã chốt nằm ở [docs/DECISIONS.md](docs/DECISIONS.md) (D-01..D-38). Chỉ trưởng dự án tạo D-xx mới.
+- Yêu cầu chưa rõ: đưa ra giả định hợp lý và ghi vào [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), không tự tạo hệ thống mâu thuẫn.
+- Hoàn thành nghĩa là có giao diện, logic, kết nối backend, lưu dữ liệu, xử lý lỗi, xử lý mất kết nối, test và chơi thử được.
+- Đổi hằng số, tên event hay bảng DB thì sửa tài liệu tương ứng trong cùng commit.
+- Line ending LF (D-24). Máy dev là Windows 11 + Docker Desktop: script phải chạy được trên PowerShell.
+
+## Tài liệu
+
+| Tài liệu | Nội dung |
+|---|---|
+| [docs/MASTER_SPEC.md](docs/MASTER_SPEC.md) | Đặc tả tổng của game |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Kiến trúc, module, game loop, netcode, AOI, reconnect, scale |
+| [docs/DATABASE.md](docs/DATABASE.md) | Prisma schema toàn game, chống nhân đôi vật phẩm |
+| [docs/PROTOCOL.md](docs/PROTOCOL.md) | Giao thức Socket.IO và REST |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Lộ trình giai đoạn, tiêu chí nghiệm thu |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Quyết định đã chốt (D-01..D-38) |
+| [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) | Giả định và câu hỏi mở |
+| [docs/ASSETS.md](docs/ASSETS.md) | Nguồn gốc, giấy phép asset và hướng dẫn mỹ thuật |
+| [docs/LEGAL.md](docs/LEGAL.md) | Quy tắc bản quyền và danh sách từ cấm |

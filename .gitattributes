@@ -1,0 +1,32 @@
+# Normalize line endings to LF in the repo and working tree (D-24).
+# The dev machine uses core.autocrlf=true; these rules override it.
+* text=auto eol=lf
+
+# Shell scripts and files copied/mounted into containers MUST stay LF.
+*.sh text eol=lf
+*.bash text eol=lf
+*.sql text eol=lf
+Dockerfile text eol=lf
+*.dockerfile text eol=lf
+docker/** text eol=lf
+
+# Windows-only scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.mp3 binary
+*.ogg binary
+*.wav binary
+*.pdf binary
+*.zip binary
