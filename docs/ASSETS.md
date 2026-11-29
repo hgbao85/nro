@@ -91,12 +91,12 @@
 
 | ID | Tệp/thư mục | Loại | Nguồn | Tác giả | Giấy phép | Link | Ngày thêm | Ghi chú |
 |---|---|---|---|---|---|---|---|---|
-| AS-001 | `apps/client/src/game/assets/procedural/` (bộ sinh nhân vật) | Sprite sheet nhân vật, sinh lúc chạy | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-26) | — | chờ GĐ1 | Key `char_{race}_body_g{g}`, `char_{race}_hair_{n}_back_g{g}`, `char_{race}_hair_{n}_front_g{g}`, `char_{race}_h{n}_c{n}_o{n}_g{g}`; 2 dáng theo giới tính, sinh lười khi cần (D-40). GĐ1 chỉ sinh 5 trạng thái `idle`…`fall`. Theo mục 4.2–4.7. |
-| AS-002 | `apps/client/src/game/assets/procedural/` (bộ sinh tileset); bản PNG xuất để chỉnh trong Tiled ở `packages/shared/content/maps/tilesets/` | Tileset ô 32×32 (art 16 px ×2) | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | `tiles_village`, `tiles_meadow`, `tiles_collision`. PNG xuất là bản sao của cùng asset, client GĐ1 không tải. Theo mục 4.8. |
-| AS-003 | `apps/client/src/game/assets/procedural/` (bộ sinh parallax) | Nền parallax 2 lớp | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | `bg_village_far`, `bg_village_near`, `bg_meadow_far`, `bg_meadow_near`. Cặp `bg_village_*` cũng là hình nền màn đăng nhập (theo `bgTheme` của `dawn_village`, [MASTER_SPEC.md](MASTER_SPEC.md) Phần 3). Theo mục 4.9. |
-| AS-004 | `apps/client/src/game/assets/procedural/` (bộ sinh decor và hiệu ứng) | Sprite decor, hiệu ứng cổng | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | `decor_tree`, `decor_house`, `decor_sign`, `decor_rock`, `fx_portal`. Theo mục 4.10. |
+| AS-001 | `apps/client/src/game/assets/procedural/` (bộ sinh nhân vật) | Sprite sheet nhân vật, sinh lúc chạy | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-26) | — | 2026-11-27 | Key `char_{race}_body_g{g}`, `char_{race}_hair_{n}_back_g{g}`, `char_{race}_hair_{n}_front_g{g}`, `char_{race}_h{n}_c{n}_o{n}_g{g}`; 2 dáng theo giới tính, sinh lười khi cần (D-40). GĐ1 chỉ sinh 5 trạng thái `idle`…`fall`. Theo mục 4.2–4.7. |
+| AS-002 | `apps/client/src/game/assets/procedural/` (bộ sinh tileset); bản PNG xuất để chỉnh trong Tiled ở `packages/shared/content/maps/tilesets/` | Tileset ô 32×32 (art 16 px ×2) | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | 2026-11-27 | `tiles_village`, `tiles_meadow`, `tiles_collision`. PNG xuất là bản sao của cùng asset, client GĐ1 không tải. Theo mục 4.8. Bộ sinh đã có (2026-11-27); công cụ xuất PNG trong `tools/` chưa làm ở M2, nên `packages/shared/content/maps/tilesets/*.png` chưa tồn tại (client không tải). |
+| AS-003 | `apps/client/src/game/assets/procedural/` (bộ sinh parallax) | Nền parallax 2 lớp | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | 2026-11-27 | `bg_village_far`, `bg_village_near`, `bg_meadow_far`, `bg_meadow_near`. Cặp `bg_village_*` cũng là hình nền màn đăng nhập (theo `bgTheme` của `dawn_village`, [MASTER_SPEC.md](MASTER_SPEC.md) Phần 3). Theo mục 4.9. Màn đăng nhập dùng `renderParallax('village', 'far')` và `renderParallax('village', 'near')` của cùng bộ sinh (`features/auth/backdrop-render.ts`, chạy trong Web Worker `features/auth/backdrop-layers.worker.ts`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-188); `features/auth/world-backdrop.tsx` hiện kết quả, lặp ngang, lớp gần neo đáy. |
+| AS-004 | `apps/client/src/game/assets/procedural/` (bộ sinh decor và hiệu ứng) | Sprite decor, hiệu ứng cổng | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | 2026-11-27 | `decor_tree`, `decor_house`, `decor_sign`, `decor_rock`, `fx_portal`. Theo mục 4.10. |
 | AS-005 | `packages/shared/content/maps/dawn_village.tmj`, `packages/shared/content/maps/windy_meadow.tmj` | Dữ liệu bản đồ Tiled JSON | Tự tạo, sinh bằng code (`packages/shared/content/maps/tools/`, hướng dẫn ở `README.md` cùng thư mục) | Đội dev Dragon World | Thuộc dự án (A-26) | — | 2026-11-27 | Chỉ dùng tileset AS-002; không dùng tileset mẫu của Tiled. File `.tmj` là đầu ra của bộ sinh: không sửa tay bằng Tiled (`src/map/generated-maps.spec.ts` báo lỗi khi `.tmj` lệch bộ sinh). |
-| AS-006 | Tệp CSS trong `apps/client/src/app/` và `apps/client/src/features/`; icon SVG viết trực tiếp trong component React | Giao diện CSS, icon SVG | Tự tạo, viết tay | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | HUD (thanh HP/KI/EXP), khung chat, joystick ảo, nút nhảy, lớp phủ. Không dùng ảnh bitmap. Hình nền màn đăng nhập là parallax AS-003, không thuộc dòng này. Theo mục 4.11. |
+| AS-006 | Tệp CSS trong `apps/client/src/app/`, `apps/client/src/ui/` và `apps/client/src/features/`; icon SVG viết trực tiếp trong component React | Giao diện CSS, icon SVG | Tự tạo, viết tay | Đội dev Dragon World | Thuộc dự án (A-26) | — | 2026-11-27 | HUD (thanh HP/KI/EXP), khung chat, joystick ảo, nút nhảy, lớp phủ. Không dùng ảnh bitmap. Hình nền màn đăng nhập là parallax AS-003, không thuộc dòng này. Theo mục 4.11. Màn đăng nhập/đăng ký/bảo trì có nền trời CSS theo dải (bảng màu mục 4.9): hiện trong lúc worker sinh parallax AS-003, và giữ nguyên khi không có Worker, không vẽ được canvas hoặc sinh lỗi ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-188); nền chính là parallax AS-003. |
 | AS-007 | `apps/client/public/favicon.svg`; biểu tượng logo dạng SVG | Favicon, logo chữ "Dragon World" | Tự tạo, SVG viết tay | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | Chữ logo dựng bằng font có giấy phép mở AS-008 ([MASTER_SPEC.md](MASTER_SPEC.md) Phần 3). Cần trưởng dự án duyệt ([ASSUMPTIONS.md](ASSUMPTIONS.md) Q-04). |
 | AS-008 | `apps/client/public/fonts/` (dự kiến), kèm `OFL.txt` | Font UI | Be Vietnam Pro (dự kiến) | Ghi theo trang nguồn khi xác minh | SIL Open Font License 1.1 (cần xác minh) | https://fonts.google.com/specimen/Be+Vietnam+Pro | chưa thêm | **Dự kiến — cần xác minh hỗ trợ tiếng Việt và giấy phép OFL trước khi thêm.** Tự host `woff2` các độ đậm 400, 600, 700; không tải từ CDN bên ngoài. Khi chưa thêm, UI dùng font hệ thống (không đóng gói nên không cần đăng ký). |
 | AS-009 | `apps/client/src/game/assets/procedural/audio/` (bộ sinh nhạc nền) | Nhạc nền vòng lặp theo map | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | chờ GĐ1 | Key `bgm_village`, `bgm_meadow` (= thuộc tính map `music`). Giai điệu tự sáng tác. Âm lượng theo thanh nhạc trong Cài đặt (D-45). Theo đoạn "Âm thanh GĐ1" dưới bảng. |
@@ -178,7 +178,7 @@ Thứ tự hàng trong sprite sheet trùng `AnimId` (dùng chung với `deriveAn
 
 `g` là giới tính (0 = `MALE`, 1 = `FEMALE`, D-40). Lớp thân và lớp tóc đều vẽ riêng cho từng dáng vì vai, đầu và tóc khác tỉ lệ (mục 4.2); cả 4 kiểu tóc có ở cả hai dáng.
 
-**Phối màu:** khi một nhân vật cần hiển thị, client ghép 3 lớp theo thứ tự ở trên, sau đó thay **đúng từng màu khoá** (so khớp RGB chính xác, giữ alpha) bằng màu trong bảng màu của tộc ở `packages/shared/src/race/races.ts`, tạo texture `char_{race}_h{hairStyle}_c{hairColor}_o{outfitColor}_g{g}`. Texture nhân vật được **sinh lười** (D-40): không sinh trước mọi tổ hợp lúc khởi động; lớp của một bộ (tộc, giới tính, kiểu tóc) sinh lần đầu có texture phối màu cần tới rồi giữ theo key; texture phối màu sinh khi có entity trong AOI hoặc preview ở màn tạo nhân vật cần. Texture phối màu được giữ khi còn entity dùng và giải phóng sau 30 giây không còn entity nào dùng (tránh tạo lại liên tục khi entity ra vào biên AOI).
+**Phối màu:** khi một nhân vật cần hiển thị, client ghép 3 lớp theo thứ tự ở trên, sau đó thay **đúng từng màu khoá** (so khớp RGB chính xác, giữ alpha) bằng màu trong bảng màu của tộc ở `packages/shared/src/race/races.ts`, tạo texture `char_{race}_h{hairStyle}_c{hairColor}_o{outfitColor}_g{g}`. Lớp được giữ trong bộ nhớ JS theo key lớp (`CharacterSheetFactory`, `apps/client/src/game/assets/procedural/character/character-factory.ts`), không đăng ký vào TextureManager; viền ngoài `#1c1826` thêm từng frame sau khi ghép 3 lớp, trước khi phối màu. Texture nhân vật được **sinh lười** (D-40): không sinh trước mọi tổ hợp lúc khởi động; lớp của một bộ (tộc, giới tính, kiểu tóc) sinh lần đầu có texture phối màu cần tới rồi giữ theo key; texture phối màu sinh khi có entity trong AOI hoặc preview ở màn tạo nhân vật cần. Texture phối màu được giữ khi còn entity dùng và giải phóng sau 30 giây không còn entity nào dùng (tránh tạo lại liên tục khi entity ra vào biên AOI).
 
 | Vùng | Màu khoá sáng | Màu khoá gốc | Màu khoá tối |
 |---|---|---|---|
@@ -190,7 +190,7 @@ Thứ tự hàng trong sprite sheet trùng `AnimId` (dùng chung với `deriveAn
 Màu khoá không được dùng cho bất kỳ chi tiết nào khác. Texture cuối còn sót màu khoá là lỗi (test có thể quét pixel).
 
 ```ts
-// apps/client/src/game/assets/procedural/texture-keys.ts (dự kiến)
+// apps/client/src/game/assets/texture-keys.ts
 // Kiểu Race/Appearance lấy từ packages/shared/src/protocol/payloads.ts (PROTOCOL.md mục 4); bảng màu theo packages/shared/src/race/races.ts.
 export const ART_SCALE = 2;
 
@@ -200,7 +200,7 @@ export const ANIM_STATES = [
 ] as const; // chỉ số trong mảng = AnimId
 export type AnimStateName = (typeof ANIM_STATES)[number];
 
-export const GENDER_INDEX = { MALE: 0, FEMALE: 1 } as const; // hậu tố _g{0|1} (D-40)
+// GENDER_INDEX lấy từ @dw/shared (packages/shared/src/race/appearance-options.ts), hậu tố _g{0|1} (D-40)
 
 export function charTextureKey(
   race: string,
@@ -226,6 +226,8 @@ export function charAnimKey(textureKey: string, state: AnimStateName): string {
 }
 ```
 
+Hàm chính là `characterTextureKey(race: Race, appearance: Appearance)`; `charTextureKey` là tên gọi khác của cùng hàm.
+
 ### 4.5 Đặt tên texture key và atlas
 
 Quy tắc chung: chữ thường, ASCII, `snake_case`, không dấu, không chứa tên thương hiệu hay từ cấm ([LEGAL.md](LEGAL.md)), không dùng chữ viết tắt trùng tên thư mục repo (D-23). `{race}` là id tộc viết thường: `human`, `spirit`, `blood`. `{g}` là giới tính: `0` = `MALE` (nam), `1` = `FEMALE` (nữ) (D-40). `{theme}` là chủ đề map: `village` (`dawn_village`), `meadow` (`windy_meadow`), trùng thuộc tính map `bgTheme`.
@@ -242,6 +244,7 @@ Quy tắc chung: chữ thường, ASCII, `snake_case`, không dấu, không ch�
 | Nền parallax | `bg_{theme}_far`, `bg_{theme}_near` | `bg_meadow_near` | Là giá trị (kiểu `string`) của thuộc tính map `parallaxFar`, `parallaxNear`; hệ số cuộn không nằm trong map mà theo mục 4.9 ([MASTER_SPEC.md](MASTER_SPEC.md) Phần 5.1) |
 | Decor | `decor_{kind}` hoặc `decor_{kind}_{variant}` | `decor_tree`, `decor_tree_2` | `kind` = thuộc tính `kind` của object layer `decor` |
 | Hiệu ứng | `fx_{name}` | `fx_portal` | Được phép bán trong suốt |
+| Frame hiệu ứng | `{state}_{i}` | `spin_0` … `spin_5` | `fx_portal`: animation `fx_portal_spin` |
 | UI vẽ trong canvas Phaser | `ui_{name}` | `ui_nameplate_bg` | GĐ1 chưa cần (UI GĐ1 là CSS) |
 | Nhạc nền | `bgm_{theme}` | `bgm_village` | Giá trị thuộc tính map `music` |
 | Tiếng hiệu ứng | `sfx_{name}` | `sfx_jump`, `sfx_ui_click` | Dùng chung mọi map |
@@ -250,7 +253,7 @@ Quy tắc chung: chữ thường, ASCII, `snake_case`, không dấu, không ch�
 ### 4.6 Quy tắc bảng màu
 
 - Mỗi pixel là một màu đặc: không gradient mượt, không khử răng cưa. Alpha chỉ 0 hoặc 255 với sprite và tile; bán trong suốt chỉ dùng cho lớp hiệu ứng `fx_*`.
-- Nguồn sáng từ trên-trái. Mỗi vật liệu có 3 sắc độ: sáng, gốc, tối. `races.ts` lưu màu gốc; sắc độ tính theo HSL: **sáng** = L + 12 điểm, H lệch 5° về phía vàng; **tối** = L − 15 điểm, H lệch 10° về phía tím-lam, S + 5 điểm. Art thật có thể ghi đè bằng bộ ba màu cụ thể.
+- Nguồn sáng từ trên-trái. Mỗi vật liệu có 3 sắc độ: sáng, gốc, tối. `races.ts` lưu màu gốc; sắc độ tính theo HSL: **sáng** = L + 12 điểm, H lệch 5° về phía vàng; **tối** = L − 15 điểm, H lệch 10° về phía tím-lam, S + 5 điểm. «Tím-lam» = hue 250°; H lệch theo cung ngắn nhất, không vượt hue đích; màu xám (S = 0) giữ nguyên H và S. Art thật có thể ghi đè bằng bộ ba màu cụ thể.
 - Viền ngoài 1 pixel art màu `#1c1826` cho nhân vật và decor (không dùng `#000000`); đường trong dùng sắc độ tối của vật liệu.
 - Giới hạn số màu: texture nhân vật cuối ≤ 24 màu (kể cả viền và màu cố định); tileset ≤ 16 màu; parallax xa ≤ 8 màu; parallax gần ≤ 12 màu; mỗi decor ≤ 12 màu.
 - Phân tầng tương phản từ xa tới gần: parallax xa nhạt nhất (độ bão hoà thấp, sáng) → parallax gần → tile mặt đất → nhân vật, cổng (bão hoà và tương phản cao nhất, có viền). Nhân vật phải nổi bật trên mọi nền.
@@ -275,7 +278,7 @@ Giá trị dưới đây là **đề xuất ban đầu**; giá trị chuẩn n�
 
 #### Linh Tộc (`SPIRIT`) — KI cao, hồi phục và hỗ trợ
 
-- **Dáng:** thanh mảnh, trông cao hơn nhờ áo choàng dài chạm gót và mái tóc dài.
+- **Dáng:** thanh mảnh, trông cao hơn nhờ áo choàng dài chạm gót và mái tóc dài. Bóng đen ở 1×: tóc dài phủ lưng tới eo ở mọi kiểu tóc, vạt áo xoè chữ A kéo đuôi ra sau gót, tay áo rộng rủ chuông ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-185).
 - **Da:** bạc nhạt pha oải hương, phát sáng nhẹ (sắc độ sáng rộng hơn các tộc khác).
 - **Hoa văn:** rune phát quang màu ngọc lam trên trán và trên mu bàn tay, cẳng tay. GĐ1 vẽ rune bằng pixel màu sáng đặc; hiệu ứng nhấp nháy là lớp `fx_*` riêng, thêm sau.
 - **Tóc:** dài, bồng bềnh, điểm trang sức pha lê (kẹp, chuỗi hạt, vòng).
@@ -358,7 +361,7 @@ Cả 4 kiểu tóc dùng được cho cả nam và nữ ở mọi tộc (D-40). 
 | `decor_house` | 96×80 | Nhà gỗ mái ngói, cửa sổ ánh vàng ấm |
 | `decor_sign` | 16×24 | Biển chỉ đường không có chữ; nếu cần chữ thì hiển thị bằng text qua i18n |
 | `decor_rock` | 24×16 | Đá phiến xám ấm |
-| `fx_portal` | 32×48, 6 frame | Xoáy sáng ngọc lam và trắng, 10 FPS lặp, blend cộng (ADD); đặt ở giữa cạnh dưới vùng portal |
+| `fx_portal` | 32×48, 6 frame xếp một hàng cách 2 px (ảnh 202×48), frame `spin_{i}` | Xoáy sáng ngọc lam và trắng, 10 FPS lặp, blend cộng (ADD); đặt ở giữa cạnh dưới vùng portal |
 
 ### 4.11 Giao diện (CSS)
 

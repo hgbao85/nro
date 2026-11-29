@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describeEndpoint, parseDatabaseUrl, resolveDatabaseUrl } from './database-url.mjs';
+import { describeDevUrls } from './dev-ports.mjs';
 import { ensureEnvFile, generateSecret, parseEnvText } from './env-file.mjs';
 import { BootstrapError } from './errors.mjs';
 import { runCommand as defaultRunCommand } from './run-command.mjs';
@@ -105,7 +106,7 @@ export async function runBootstrap(deps) {
     hint: 'Xem lỗi phía trên, sửa rồi chạy lại pnpm bootstrap (seed chạy lại nhiều lần không nhân đôi dữ liệu).',
   });
 
-  log('Xong. Chạy pnpm dev để bật server (http://localhost:3000) và client (http://localhost:5173).');
+  for (const line of describeDevUrls(deps.processEnv, fileVars)) log(line);
 }
 
 /**

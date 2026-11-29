@@ -159,4 +159,20 @@ describe('pnpm bootstrap', () => {
     expect(COMMANDS.seed).toBe('pnpm --filter @dw/server db:seed');
     expect(pkg.scripts['db:seed']).toMatch(/^prisma generate && prisma db seed$/);
   });
+
+  it('thông báo cuối in cổng thật từ apps/server/.env, env tiến trình thắng (QA-P1-03)', async () => {
+    writeExample(`${EXAMPLE}PORT=13000
+CLIENT_PORT=15173
+`);
+    const fromFile = fakes();
+    expect(await main(fromFile.deps)).toBe(0);
+    expect(fromFile.calls.out.at(-1)).toBe(
+      'Xong. Chạy pnpm dev để bật server (http://localhost:13000) và client (http://localhost:15173).',
+    );
+    const fromProcess = fakes({ processEnv: { PORT: '3001' } });
+    expect(await main(fromProcess.deps)).toBe(0);
+    expect(fromProcess.calls.out.at(-1)).toBe(
+      'Xong. Chạy pnpm dev để bật server (http://localhost:3001) và client (http://localhost:15173).',
+    );
+  });
 });

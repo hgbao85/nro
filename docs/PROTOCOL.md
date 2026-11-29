@@ -121,7 +121,7 @@ Middleware `nsp.use(handshakeGuard)` (namespace `/game`, đăng ký trong `after
 | 1 | `protocolVersion === PROTOCOL_VERSION` và `clientVersion` ≥ `MIN_CLIENT_VERSION` | handshake + env | `PROTOCOL_MISMATCH` |
 | 2 | Xác minh JWT: chỉ `algorithms: ['HS256']`, khoá `JWT_ACCESS_SECRET`, có `sub`/`sid`/`role`, `exp` còn hạn (lệch đồng hồ cho phép 5 s) | `@nestjs/jwt` | `AUTH_EXPIRED` nếu chỉ hết hạn; mọi lỗi khác (`alg: none`, sai chữ ký, sai định dạng) → `AUTH_INVALID` |
 | 3 | Số lần kết nối theo tài khoản ≤ `RL_SOCKET_CONNECT_PER_MIN_PER_ACCOUNT` = 10/phút (D-28) | Redis `rl:socket_acc:{accountId}` | `RATE_LIMITED` |
-| 4 | Phiên chưa bị thu hồi | Redis `auth:revoked:sid:{sid}` | `AUTH_INVALID` |
+| 4 | Phiên chưa bị thu hồi | RAM `PendingRevocations` (sid vừa thu hồi mà key Redis chưa ghi xong, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-181) rồi Redis `auth:revoked:sid:{sid}`; vừa khởi động mà danh sách chưa nạp lại xong từ DB thì token có `iat` ≤ lúc khởi động chưa kiểm được | `AUTH_INVALID`; chưa nạp lại xong → `INTERNAL` (như Redis lỗi) |
 | 5 | Tài khoản không bị khoá (`status ≠ BANNED`) | DB `accounts` | `ACCOUNT_BANNED` |
 | 6 | Nếu `MAINTENANCE_MODE=true` thì role (đọc từ DB, không tin claim cũ) phải là `ADMIN` (D-14) | env + DB | `MAINTENANCE` |
 | 7 | `characterId` đúng định dạng UUID, thuộc `sub`, `deletedAt IS NULL` (bước 5–7 là một truy vấn join) | DB `characters` | `CHARACTER_NOT_FOUND` |
@@ -143,7 +143,7 @@ Lỗi do middleware từ chối thì Socket.IO client **không tự kết nối 
 
 | Mã | `message` (vi) | Client làm gì |
 |---|---|---|
-| `PROTOCOL_MISMATCH` | "Đã có phiên bản mới, đang tải lại…" | `location.reload()` một lần (cờ `sessionStorage` `dw:reloaded-for-version` chống vòng lặp); lần sau vẫn lỗi → màn báo lỗi |
+| `PROTOCOL_MISMATCH` | "Đã có phiên bản mới, đang tải lại…" | `location.reload()` một lần (cờ `sessionStorage` `dw:reloaded-for-version` chống vòng lặp, giá trị cờ `handshake`; đã có cờ (kể cả cờ `boot` do Boot đặt) thì không tải lại nữa. Cờ `handshake` chỉ được xoá sau `session:welcome`; Boot chỉ xoá cờ `boot` của chính nó ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-183), nên lần lỗi thứ hai luôn tới được màn báo lỗi); lần sau vẫn lỗi → màn báo lỗi |
 | `AUTH_EXPIRED` | "Phiên đăng nhập hết hạn" | `POST /api/auth/refresh` rồi `socket.connect()`; refresh 401 → màn Login; refresh lỗi mã khác → phân nhánh như §2.4 |
 | `AUTH_INVALID` | "Phiên đăng nhập không hợp lệ" | thử refresh đúng 1 lần; refresh 401 hoặc kết nối lại vẫn `AUTH_INVALID` → xoá token trong RAM, màn Login; refresh lỗi mã khác → phân nhánh như §2.4 |
 | `RATE_LIMITED` | "Kết nối quá nhanh, thử lại sau ít giây" | chờ `retryAfterMs` + ngẫu nhiên 0–500 ms rồi `socket.connect()` |
@@ -172,7 +172,10 @@ async function buildHandshakeAuth(characterId: string): Promise<HandshakeAuth> {
   return { token, characterId, protocolVersion: PROTOCOL_VERSION, clientVersion: import.meta.env.VITE_APP_VERSION };
 }
 
-// getAccessToken ném AuthRefreshError { code }: `error.code` của §10.2, hoặc 'NETWORK' khi không gọi được server.
+// getAccessToken ném AuthRefreshError { code, status, retryAfterSec, hadSession }: `error.code` của §10.2, 'NETWORK' khi không gọi được
+// server, 'BAD_RESPONSE' khi phản hồi sai dạng, hoặc 'ACCOUNT_CHANGED' (chỉ ở client) khi refresh trả tài khoản khác tabAccountId (D-27).
+// Bản dùng chung cho REST, Boot, refresh chủ động và game-socket: apps/client/src/net/refresh-failure.ts, trả nhánh
+// 'logged-out' | 'banned' | 'account-changed' | 'maintenance' | 'transient'; game-socket gọi scheduleReconnect() ở nhánh 'transient'.
 function handleRefreshFailure(err: unknown): void {
   const code = err instanceof AuthRefreshError ? err.code : 'NETWORK';
   switch (code) {
@@ -182,6 +185,9 @@ function handleRefreshFailure(err: unknown): void {
     case 'ACCOUNT_BANNED':                        // 403: về Login kèm thông báo (§2.3)
       authClient.clearAccessToken();
       return showScreen('login', { notice: 'ACCOUNT_BANNED' });
+    case 'ACCOUNT_CHANGED':                       // D-27: tab khác đã đổi tài khoản; không gọi /api/auth/logout
+      authClient.clearAccessToken();
+      return showScreen('login', { notice: 'ACCOUNT_CHANGED' });
     case 'MAINTENANCE':                           // 503: màn bảo trì (§2.3), cookie giữ nguyên (D-43)
       return showScreen('maintenance');
     default:                                      // 503 SERVICE_UNAVAILABLE, 429 RATE_LIMITED, 500, lỗi mạng: không đăng xuất
@@ -698,7 +704,7 @@ export interface KickedPayload { reason: KickReason; message: string }
 | `SERVER_SHUTDOWN` | SIGINT/SIGTERM | đã flush lưu (D-02) | `reconnect-overlay`, tự `socket.connect()` với backoff `RECONNECT_DELAY_MS` → `RECONNECT_DELAY_MAX_MS` (§1.4) |
 | `IDLE_TIMEOUT` | 30 phút (`IDLE_TIMEOUT_MS`) không có `move:input` nào với `buttons ≠ 0` và không chat | lưu + gỡ | thông báo, nút "Vào lại" |
 | `SESSION_REVOKED` | đăng xuất / đặt lại mật khẩu / phát hiện dùng lại refresh token (`TOKEN_REUSE`, D-43) thu hồi phiên (D-30) | lưu + gỡ | xoá token RAM, màn Login |
-| `CHARACTER_DELETED` | nhân vật đang online bị xoá ở tab khác | lưu + gỡ trước khi xoá mềm | về CharacterSelect |
+| `CHARACTER_DELETED` | nhân vật đang online bị xoá ở tab khác | xoá mềm trước, rồi kick + gỡ (lần lưu cuối trả `'gone'`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-152) | về CharacterSelect |
 
 ### 5.16 `error` và `time:pong` (S→C)
 
@@ -1210,9 +1216,10 @@ sequenceDiagram
     participant R as Redis
     participant GW as Game Gateway
     T2->>API: POST /api/auth/logout, /api/auth/reset-password, hoặc /api/auth/refresh bằng token thế hệ cũ (TOKEN_REUSE, D-43)
-    API->>DB: Đánh dấu auth_sessions bị thu hồi
-    API->>R: SET auth:revoked:sid cho từng sid, TTL cố định 905 s bằng ACCESS_TOKEN_TTL_SEC cộng 5 s
+    API->>DB: Đánh dấu auth_sessions bị thu hồi, commit
+    API->>API: Đưa sid vào PendingRevocations trong RAM, hạn 905 s tính từ sau commit (A-181)
     API->>GW: Sự kiện nội bộ SessionRevoked kèm danh sách sid
+    API->>R: SET auth:revoked:sid cho từng sid, TTL 905 s bằng ACCESS_TOKEN_TTL_SEC cộng 5 s, lỗi thì ghi lại nền với TTL còn lại
     GW-->>T1: kicked reason=SESSION_REVOKED
     GW->>GW: disconnect, lưu DB và gỡ entity ngay
     T1->>T1: Xoá access token khỏi RAM, về màn Login
@@ -1287,7 +1294,7 @@ Thuật toán: đường nóng socket dùng bộ đếm **trong RAM theo socket/
 | Kết nối socket theo tài khoản (D-28) | 10 / phút | Redis `rl:socket_acc:{accountId}` | `connect_error RATE_LIMITED` |
 | `POST /api/auth/register` | 5 / giờ / IP (`RL_REGISTER_PER_HOUR_PER_IP`) | `rl:auth_register_ip:{ip}` | 429 `RATE_LIMITED` + `Retry-After` |
 | `POST /api/auth/login` | 20 / 10 phút / IP (`RL_LOGIN_PER_10MIN_PER_IP`) | `rl:auth_login_ip:{ip}` | 429 `RATE_LIMITED` |
-| Khoá đăng nhập theo tài khoản (D-13, D-44) | 5 lần sai / 15 phút → khoá 15 phút (`LOGIN_MAX_FAILS`, `LOGIN_FAIL_WINDOW_MIN`, `LOGIN_LOCK_MIN`); chỉ chặn `POST /api/auth/login`, không chặn refresh và không đá socket đang mở (D-44) | `auth:fail:acc:{accountId}`, `auth:lock:acc:{accountId}` | 429 `TOO_MANY_ATTEMPTS` + `Retry-After` |
+| Khoá đăng nhập theo tài khoản (D-13, D-44) | 5 lần sai / 15 phút → khoá 15 phút (`LOGIN_MAX_FAILS`, `LOGIN_FAIL_WINDOW_MIN`, `LOGIN_LOCK_MIN`); chỉ chặn `POST /api/auth/login`, không chặn refresh và không đá socket đang mở (D-44) | `auth:fail:acc:{accountId}`, `auth:lock:acc:{accountId}`, `auth:try:acc:{accountId}` (lần thử đang verify, A-180) | 429 `TOO_MANY_ATTEMPTS` + `Retry-After` |
 | `POST /api/auth/refresh` | 30 / phút / IP (`RL_REFRESH_PER_MIN_PER_IP`) | `rl:auth_refresh_ip:{ip}` | 429 `RATE_LIMITED` |
 | `POST /api/auth/forgot-password` | 3 / giờ / email và 10 / giờ / IP | `rl:auth_forgot_email:{sha256(email)}`, `rl:auth_forgot_ip:{ip}` | 429 `RATE_LIMITED` (đếm cả email không tồn tại nên không lộ tài khoản) |
 | `POST /api/auth/reset-password` | 10 / giờ / IP (`RL_RESET_PER_HOUR_PER_IP`) | `rl:auth_reset_ip:{ip}` | 429 `RATE_LIMITED` |
@@ -1306,7 +1313,7 @@ Tài khoản bot `bot001`… dùng cho tải (D-20) đã được seed sẵn nê
 ### 10.1 Quy ước chung
 
 - Body JSON, tối đa 16 KB (`express.json({ limit: '16kb' })`), validate bằng `ZodValidationPipe` với schema `.strict()` trong `@dw/shared` (thừa trường như `role`, `gold`, `x` → 400, TC-P1-AUTH-04, TC-P1-CHAR-06). Schema REST theo cùng luật viết schema của §3.4: mọi chuỗi có `.max()` hoặc độ dài cố định.
-- Xác thực: `Authorization: Bearer <accessToken>`; guard kiểm chữ ký HS256, `exp`, rồi Redis `auth:revoked:sid:{sid}`. Access token chỉ giữ trong RAM của tab ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-48).
+- Xác thực: `Authorization: Bearer <accessToken>`; guard kiểm chữ ký HS256, `exp`, danh sách chờ `PendingRevocations` trong RAM (sid vừa thu hồi mà key Redis chưa ghi xong, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-181; vừa khởi động mà danh sách chưa nạp lại xong từ DB thì access token có `iat` ≤ lúc khởi động → 503 `SERVICE_UNAVAILABLE`), rồi Redis `auth:revoked:sid:{sid}`. Access token chỉ giữ trong RAM của tab ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-48).
 - Phong bì lỗi (mọi lỗi, không có stack trace):
 
 ```ts
@@ -1326,7 +1333,7 @@ export interface ApiError { error: { code: ApiErrorCode; message: string; detail
 | 400 | `CONFIRM_NAME_MISMATCH` | `confirmName` không khớp tên nhân vật |
 | 400 | `RESET_TOKEN_INVALID` | token đặt lại mật khẩu sai, hết hạn hoặc đã dùng |
 | 401 | `AUTH_INVALID` | thiếu/sai Bearer, `sid` đã thu hồi |
-| 401 | `AUTH_EXPIRED` | access token hết hạn → client refresh rồi gọi lại đúng 1 lần |
+| 401 | `AUTH_EXPIRED` | access token hết hạn → client refresh rồi gọi lại đúng 1 lần (client làm như vậy với cả `AUTH_INVALID`; lần gọi lại vẫn 401 thì coi là mất phiên, về Login) |
 | 401 | `INVALID_CREDENTIALS` | "Sai tài khoản hoặc mật khẩu" (giống nhau cho tài khoản không tồn tại) |
 | 401 | `REFRESH_INVALID` | cookie thiếu, sai định dạng hoặc MAC sai (không thu hồi gì); phiên hết hạn hoặc đã thu hồi; token thế hệ cũ bị dùng lại (thu hồi cả phiên, D-43). Luôn kèm xoá cookie |
 | 403 | `ACCOUNT_BANNED` | tài khoản `BANNED` (chỉ trả khi mật khẩu đúng hoặc phiên hợp lệ) |
@@ -1340,12 +1347,12 @@ export interface ApiError { error: { code: ApiErrorCode; message: string; detail
 | 409 | `CHARACTER_LIMIT` | đã có `MAX_CHARACTERS_PER_ACCOUNT` = 3 nhân vật còn sống |
 | 413 | `PAYLOAD_TOO_LARGE` | body > 16 KB |
 | 429 | `RATE_LIMITED` | vượt rate limit IP/tài khoản/email; header `Retry-After` (giây) |
-| 429 | `TOO_MANY_ATTEMPTS` | tài khoản đang bị khoá đăng nhập (D-13); thông báo chung "Thử lại sau ít phút" + `Retry-After` |
+| 429 | `TOO_MANY_ATTEMPTS` | tài khoản đang bị khoá đăng nhập (D-13; `Retry-After` = thời gian khoá còn lại), hoặc số lần sai trong cửa sổ cộng số lần thử song song còn đang verify đã bằng `LOGIN_MAX_FAILS` (chưa có khoá; `Retry-After: 2`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-180); thông báo chung "Thử lại sau ít phút" + `Retry-After` |
 | 500 | `INTERNAL` | lỗi không lường trước |
 | 503 | `MAINTENANCE` | `MAINTENANCE_MODE=true` và không phải `ADMIN` (D-14): `register` (luôn bị chặn vì tài khoản mới là `PLAYER`), `login`, `refresh` (không xoay token, không `Set-Cookie`, D-43) |
-| 503 | `SERVICE_UNAVAILABLE` | Redis hoặc PostgreSQL không sẵn sàng ở route cần chúng (fail-closed, [ARCHITECTURE.md](ARCHITECTURE.md) mục 11.3, AR-12); client hiện "Máy chủ đang bận, thử lại sau" và không tự đăng xuất |
+| 503 | `SERVICE_UNAVAILABLE` | Redis hoặc PostgreSQL không sẵn sàng ở route cần chúng (fail-closed, [ARCHITECTURE.md](ARCHITECTURE.md) mục 11.3, AR-12); cả khi `login` verify mật khẩu xong quá hạn giữ chỗ ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-180) hoặc route có Bearer nhận access token cấp trước lúc server khởi động mà danh sách phiên đã thu hồi chưa nạp lại xong (A-181); client hiện "Máy chủ đang bận, thử lại sau" và không tự đăng xuất |
 
-Để khoá tài khoản không thành kênh dò tài khoản, đăng nhập sai với tên/email **không tồn tại** cũng được đếm vào bộ đếm giả lập `auth:fail:acc:nx:{sha256(loginKey)}` (`loginKey` = chuỗi đăng nhập đã trim + lowercase); đủ `LOGIN_MAX_FAILS` lần thì đặt `auth:lock:acc:nx:{sha256(loginKey)}` trong `LOGIN_LOCK_MIN` phút và trả 429 `TOO_MANY_ATTEMPTS` kèm `Retry-After` y như tài khoản thật ([DATABASE.md](DATABASE.md) mục 10.1).
+Để khoá tài khoản không thành kênh dò tài khoản, đăng nhập sai với tên/email **không tồn tại** cũng được đếm vào bộ đếm giả lập `auth:fail:acc:nx:{sha256(loginKey)}` (`loginKey` = chuỗi đăng nhập đã trim + lowercase); đủ `LOGIN_MAX_FAILS` lần thì đặt `auth:lock:acc:nx:{sha256(loginKey)}` trong `LOGIN_LOCK_MIN` phút và trả 429 `TOO_MANY_ATTEMPTS` kèm `Retry-After` y như tài khoản thật; lần thử đang verify cũng được giữ chỗ ở `auth:try:acc:nx:{sha256(loginKey)}` như tài khoản thật ([DATABASE.md](DATABASE.md) mục 10.1).
 
 ### 10.3 Kiểu dữ liệu dùng chung
 
@@ -1403,7 +1410,7 @@ export interface LoginRequest { login: string; password: string; rememberMe: boo
 // → 200 AuthResponse + Set-Cookie dw_rt
 ```
 
-Thứ tự: rate limit IP → đang khoá? (429 `TOO_MANY_ATTEMPTS`) → argon2id verify (luôn chạy hash giả khi không có tài khoản để thời gian phản hồi tương đương, TC-P1-AUTH-06) → sai: tăng `auth:fail:acc`, đủ 5 thì đặt `auth:lock:acc` 15 phút, trả 401 `INVALID_CREDENTIALS` → đúng: reset bộ đếm → `BANNED` 403 → bảo trì và không phải `ADMIN` 503 → tạo `auth_sessions`, ghi audit đăng nhập thành công/thất bại.
+Thứ tự: rate limit IP → giữ chỗ lần thử, nguyên tử trong một script Lua: đang khoá → 429 `TOO_MANY_ATTEMPTS` + thời gian khoá còn lại; số lần sai trong cửa sổ cộng số lần thử đang verify đã bằng 5 → 429 `TOO_MANY_ATTEMPTS` + `Retry-After: 2`; không thì tăng `auth:try:acc` ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-180) → argon2id verify (luôn chạy hash giả khi không có tài khoản để thời gian phản hồi tương đương, TC-P1-AUTH-06; xong quá 20 s sau lúc giữ chỗ thì bỏ kết quả, không đụng bộ đếm, 503 `SERVICE_UNAVAILABLE`) → trả chỗ, và sai: tăng `auth:fail:acc`, lần sai thứ 5 thì đặt `auth:lock:acc` 15 phút, trả 401 `INVALID_CREDENTIALS` → đúng: reset bộ đếm sai (lần đúng không bao giờ bị tính là sai, kể cả khi chạy song song với lần sai) → `BANNED` 403 → bảo trì và không phải `ADMIN` 503 → tạo `auth_sessions` + `last_login_at` trong một transaction chỉ ghi khi `password_hash` vẫn là hash vừa verify (đặt lại mật khẩu commit giữa chừng → 401 `INVALID_CREDENTIALS`, không tạo phiên, A-182) → ghi audit đăng nhập thành công/thất bại.
 
 **`POST /api/auth/refresh`** — cookie `dw_rt`; `Origin` **bắt buộc** thuộc `CORS_ORIGINS`; 30/phút/IP.
 
@@ -1424,9 +1431,9 @@ export type RefreshResponse = AuthResponse;   // trả cả account để tab ph
 
 Không có khoảng ân hạn; client tuần tự hoá refresh giữa các tab bằng `navigator.locks` + promise single-flight trong mỗi tab nên không bao giờ gửi cùng một token hai lần. Hạn chế đã biết: nếu phản hồi refresh bị mất trên đường (server đã xoay nhưng trình duyệt chưa nhận cookie mới), lần refresh sau bị coi là dùng lại và người chơi phải đăng nhập lại. Lỗi hạ tầng: 503 `SERVICE_UNAVAILABLE` (§10.2).
 
-**`POST /api/auth/logout`** — cookie `dw_rt` (Bearer tuỳ chọn); `Origin` bắt buộc; không giới hạn riêng (lưới 300/phút/IP). Thu hồi phiên hiện tại (lấy `sid` từ cookie sau khi kiểm MAC; MAC sai thì không thu hồi gì, D-43), `auth:revoked:sid:{sid}` (TTL = `ACCESS_TOKEN_TTL_SEC` + 5 s = 905 s, cố định — luôn ≥ thời hạn còn lại của mọi access token đã cấp cho `sid`, kể cả token cấp ở lần refresh gần nhất và lệch đồng hồ 5 s; không tính từ token gửi kèm), kick socket còn mở của `sid` (D-30), xoá cookie → luôn `204` (idempotent, kể cả cookie đã hỏng).
+**`POST /api/auth/logout`** — cookie `dw_rt` (Bearer nếu gửi kèm thì bị bỏ qua: phiên luôn lấy từ cookie sau khi kiểm MAC); `Origin` bắt buộc; không giới hạn riêng (lưới 300/phút/IP). Thu hồi phiên hiện tại (lấy `sid` từ cookie sau khi kiểm MAC; MAC sai thì không thu hồi gì, D-43), `auth:revoked:sid:{sid}` (TTL = `ACCESS_TOKEN_TTL_SEC` + 5 s = 905 s, cố định — luôn ≥ thời hạn còn lại của mọi access token đã cấp cho `sid`, kể cả token cấp ở lần refresh gần nhất và lệch đồng hồ 5 s; không tính từ token gửi kèm), kick socket còn mở của `sid` (D-30), xoá cookie → luôn `204` (idempotent, kể cả cookie đã hỏng).
 
-**`POST /api/auth/forgot-password`** — `{ email: string }`; 3/giờ/email, 10/giờ/IP → **luôn** `200 { "ok": true }` dù email có tồn tại hay không. Có tài khoản thì tạo token 256 bit (DB lưu SHA-256, hạn `RESET_TOKEN_TTL_MIN` = 30 phút, dùng 1 lần — D-13) và gửi mail chứa `${PUBLIC_APP_URL}/reset-password?token=…` (Mailpit ở dev). Mỗi yêu cầu mới vô hiệu mọi token chưa dùng trước đó của cùng tài khoản (đặt `usedAt = now()`), nên chỉ link trong email mới nhất còn dùng được; link cũ trả 400 `RESET_TOKEN_INVALID` ([DATABASE.md](DATABASE.md) mục 4.1). Phản hồi `200 { ok: true }` được trả ngay sau bước rate limit; việc tra tài khoản, tạo token và gửi SMTP chạy nền (không `await` trong request) để thời gian phản hồi như nhau dù email có tồn tại hay không.
+**`POST /api/auth/forgot-password`** — `{ email: string }`; 3/giờ/email, 10/giờ/IP → **luôn** `200 { "ok": true }` dù email có tồn tại hay không. Có tài khoản thì tạo token 256 bit (DB lưu SHA-256, hạn `RESET_TOKEN_TTL_MIN` = 30 phút, dùng 1 lần — D-13) và gửi mail chứa `${PUBLIC_APP_URL}/reset-password?token=…` (Mailpit ở dev). Mỗi yêu cầu mới vô hiệu mọi token chưa dùng trước đó của cùng tài khoản (đặt `usedAt = now()`, trong transaction khoá dòng tài khoản nên cả khi nhiều yêu cầu đồng thời, A-182), nên chỉ link trong email mới nhất còn dùng được; link cũ trả 400 `RESET_TOKEN_INVALID` ([DATABASE.md](DATABASE.md) mục 4.1). Phản hồi `200 { ok: true }` được trả ngay sau bước rate limit; việc tra tài khoản, tạo token và gửi SMTP chạy nền (không `await` trong request) để thời gian phản hồi như nhau dù email có tồn tại hay không.
 
 **`POST /api/auth/reset-password`** — `{ token: string (43 ký tự base64url), newPassword: string (8–128) }`; 10/giờ/IP → `200 { "ok": true }`, đánh dấu token đã dùng, thu hồi **mọi** phiên của tài khoản (mỗi `sid` một key `auth:revoked:sid:{sid}`, TTL cố định 905 s như logout) và kick mọi socket (`SESSION_REVOKED`, D-30). Lỗi: 400 `RESET_TOKEN_INVALID`/`VALIDATION_FAILED`, 429.
 
@@ -1444,7 +1451,7 @@ export interface PublicStatusResponse {
 }
 ```
 
-**`GET /api/public/terms`** — không cần auth → `200 { version: string; contentMarkdown: string }` từ `server_settings` (`terms.version`, `terms.content`); client render markdown **không** cho phép HTML thô; `Cache-Control: public, max-age=300`.
+**`GET /api/public/terms`** — không cần auth → `200 { version: string; contentMarkdown: string }` từ `server_settings` (`terms.version`, `terms.content`); client render markdown **không** cho phép HTML thô; `Cache-Control: public, max-age=300`; `server_settings['terms']` thiếu hoặc sai dạng → 500 `INTERNAL`.
 
 **`GET /api/characters`** — Bearer → `200 { characters: CharacterSummary[]; maxCharacters: number }`, chỉ nhân vật còn sống của tài khoản, sắp theo `createdAt` tăng dần.
 
@@ -1464,7 +1471,7 @@ export const CreateCharacterRequestSchema = z.object({
 
 Sau zod, route gọi `toCharacterName(body.name)` và dùng `value.name`, `value.nameNormalized` khi tạo. Lỗi: 400 `VALIDATION_FAILED` (body sai kiểu, thiếu hoặc thừa trường, hoặc `name` dài hơn 64 code unit)/`NAME_INVALID`/`NAME_RESERVED` (theo `code` của `toCharacterName`), 409 `NAME_TAKEN`/`CHARACTER_LIMIT` (kiểm trong transaction nên request song song không vượt 3), 429.
 
-**`DELETE /api/characters/:id`** — Bearer; 10/giờ/tài khoản; body `{ confirmName: string }` so khớp chính xác với tên sau NFC + trim. Nếu nhân vật đang online: `kicked CHARACTER_DELETED`, lưu, gỡ entity, rồi xoá mềm (`deletedAt`, giải phóng tên ngay, D-15), ghi audit → `204`. Lỗi: 404 `CHARACTER_NOT_FOUND`, 400 `CONFIRM_NAME_MISMATCH`, 429.
+**`DELETE /api/characters/:id`** — Bearer; 10/giờ/tài khoản; body `{ confirmName: string }` so khớp chính xác với tên sau NFC + trim. Xoá mềm (`deletedAt`, giải phóng tên ngay, D-15), ghi audit, rồi nếu nhân vật đang online: `kicked CHARACTER_DELETED`, gỡ entity (lần lưu cuối trả `'gone'`, [DATABASE.md](DATABASE.md) mục 11.4) → `204`. Lỗi: 404 `CHARACTER_NOT_FOUND`, 400 `CONFIRM_NAME_MISMATCH`, 429.
 
 **`GET /health`** (đường dẫn gốc, không `/api`, D-19) — không auth, không giới hạn → `200` khi DB và Redis đều up, `503` nếu không.
 
@@ -1601,6 +1608,6 @@ Tên đã đặt sẵn, payload chỉ là phác thảo; mỗi giai đoạn chố
 
 **Quy trình:**
 1. Mỗi lần tăng: cập nhật `PROTOCOL_VERSION` trong `@dw/shared`, ghi mục thay đổi ở đầu tài liệu này, cập nhật test hợp đồng (`schemas.spec.ts`) và bot tải.
-2. `minClientVersion` trong `GET /api/public/status` (env `MIN_CLIENT_VERSION`) cho biết bản client tối thiểu; client so `VITE_APP_VERSION` theo semver **trước** khi đăng nhập, thấp hơn thì hiện "Đã có phiên bản mới" và tải lại (bundle có hash, `index.html` gửi `Cache-Control: no-cache`). Handshake kiểm lại lần nữa (`PROTOCOL_MISMATCH`).
+2. `minClientVersion` trong `GET /api/public/status` (env `MIN_CLIENT_VERSION`) cho biết bản client tối thiểu; client so `VITE_APP_VERSION` theo semver **trước** khi đăng nhập, thấp hơn (hoặc `protocolVersion` trong cùng phản hồi khác `PROTOCOL_VERSION` của bundle, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-183) thì hiện "Đã có phiên bản mới" và tải lại (bundle có hash, `index.html` gửi `Cache-Control: no-cache`). Handshake kiểm lại lần nữa (`PROTOCOL_MISMATCH`).
 3. GĐ1 triển khai bằng restart: client đang chơi nhận `kicked SERVER_SHUTDOWN`, kết nối lại; nếu protocol đã tăng thì nhận `PROTOCOL_MISMATCH` và tự tải lại đúng một lần.
 4. Khi scale nhiều instance (GĐ9), một bản phát hành phải giữ được cả hai phiên bản trong thời gian cuốn chiếu, hoặc chuyển hết người chơi bằng bảo trì; quyết định ghi vào [DECISIONS.md](DECISIONS.md).

@@ -2,7 +2,16 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Chặn phóng to (pinch, double-tap) theo P1-36 / MASTER_SPEC.md Phần 18; viewport-fit cho tai thỏ (safe-area). -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#14121c" />
+    <!-- Không gửi Referer (link đặt lại mật khẩu chứa token, PROTOCOL.md mục 11.5); fetch() vẫn gửi Origin. -->
+    <meta name="referrer" content="no-referrer" />
+    <!-- Chưa có favicon được duyệt (AS-007, Q-04): icon rỗng để trình duyệt không gọi /favicon.ico (404). -->
+    <link rel="icon" href="data:," />
     <title>Dragon World</title>
   </head>
   <body>

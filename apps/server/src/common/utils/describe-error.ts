@@ -11,3 +11,14 @@ export function describeError(err: unknown): string {
   }
   return err.name;
 }
+
+/** Như `describeError` nhưng KHÔNG dùng `message` (message của SMTP/DB có thể chứa email hay dữ liệu người dùng, A-59;
+ *  vd. nodemailer nối phản hồi RCPT TO có địa chỉ vào message): tên lớp lỗi + `code` + `responseCode` nếu có. */
+export function describeErrorKind(err: unknown): string {
+  if (!(err instanceof Error)) return 'unknown';
+  const { code, responseCode } = err as { code?: unknown; responseCode?: unknown };
+  const parts = [err.name];
+  if (typeof code === 'string' || typeof code === 'number') parts.push(String(code));
+  if (typeof responseCode === 'number') parts.push(String(responseCode));
+  return parts.join(' ');
+}

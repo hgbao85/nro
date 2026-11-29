@@ -1,0 +1,207 @@
+/* Màn ngoài game: nền phong cảnh bình minh (bảng màu ASSETS.md mục 4.9), cột nội dung cuộn được (AS-006). */
+.dw-auth {
+  overflow-x: hidden;
+}
+
+.dw-auth-column {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 24px;
+}
+
+.dw-auth-main,
+.dw-auth-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Form + thông báo: cạnh nhau khi đủ rộng, thông báo xuống dưới form khi hẹp. */
+.dw-auth-split {
+  max-width: 900px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.dw-auth-split > .dw-auth-main,
+.dw-auth-split > .dw-auth-aside {
+  flex: 1 1 340px;
+  max-width: 440px;
+}
+
+.dw-auth-aside:empty {
+  display: none;
+}
+
+.dw-auth .dw-logo {
+  position: relative;
+  z-index: 1;
+}
+
+.dw-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* "Ghi nhớ đăng nhập" + nút gửi: xếp dọc; màn ngang thấp thì chung một hàng. */
+.dw-form-submit-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Màn ngang thấp (điện thoại xoay ngang 740×360, A-161): logo nhỏ lại, khoảng đệm hẹp hơn, ô ghi nhớ đứng cạnh nút
+   gửi, để cả form đăng nhập (tới hết nút gửi) nằm trong màn hình đầu tiên. */
+@media (max-height: 500px) {
+  .dw-screen.dw-auth {
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+
+  .dw-auth .dw-logo {
+    margin-top: 0;
+  }
+
+  .dw-auth .dw-logo-title {
+    font-size: 1.5rem;
+  }
+
+  .dw-auth .dw-logo-tagline {
+    display: none;
+  }
+
+  .dw-auth .dw-panel {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .dw-auth .dw-form,
+  .dw-auth .dw-form-submit-row {
+    gap: 8px;
+  }
+
+  .dw-auth .dw-form-submit-row {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .dw-auth .dw-form-submit-row > .dw-check {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .dw-auth .dw-form-submit-row > .dw-btn {
+    flex: 0 0 auto;
+    min-width: 136px;
+  }
+}
+
+.dw-inline-retry {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dw-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Nền trời dự phòng theo dải (≤ 8 dải) cùng bảng màu bình minh, hiện trước khi hai lớp parallax vẽ xong. */
+.dw-backdrop-sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    #9ec3e6 0 18%,
+    #b3b9df 18% 30%,
+    #c8aed2 30% 42%,
+    #e9a0b4 42% 54%,
+    #efa99f 54% 64%,
+    #f6b38a 64% 100%
+  );
+}
+
+/* Hai lớp parallax sinh bằng code (bg_village_far / bg_village_near): lặp ngang, giữ pixel sắc nét. */
+.dw-backdrop-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background-repeat: repeat-x;
+  background-size: auto 100%;
+  background-position: left bottom;
+  image-rendering: pixelated;
+}
+
+.dw-backdrop-layer-far {
+  top: 0;
+  bottom: 0;
+}
+
+/* Lớp gần cao bằng nửa lớp xa (160 / 320 pixel art) và neo ở đáy (ASSETS.md mục 4.9). */
+.dw-backdrop-layer-near {
+  bottom: 0;
+  height: 50%;
+}
+
+.dw-notice {
+  position: relative;
+  z-index: 1;
+  background: var(--dw-color-panel);
+  border: var(--dw-border) solid var(--dw-color-panel-border);
+  border-left-width: 6px;
+  border-radius: var(--dw-radius);
+  padding: 12px 16px;
+}
+
+.dw-notice-maintenance {
+  border-left-color: var(--dw-color-danger);
+}
+
+.dw-notice-event {
+  border-left-color: var(--dw-color-exp);
+}
+
+.dw-notice-title {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.dw-announcement-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dw-announcement-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.dw-announcement-body {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dw-announcement-time {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: var(--dw-color-text-muted);
+}

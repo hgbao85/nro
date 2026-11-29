@@ -120,15 +120,16 @@ D:\nro
 │  │  │  ├─ net/               # api-client.ts (fetch + auto refresh), game-socket.ts (Socket.IO), clock-sync.ts
 │  │  │  ├─ state/             # zustand store tạo bằng zustand/vanilla + hooks.ts cho React (AR-02)
 │  │  │  ├─ features/          # UI React theo module: auth/, character/, hud/, chat/, world-map/, settings/, system-notice/
+│  │  │  ├─ ui/                # thành phần React trình bày dùng chung (Button, TextField, PasswordField, Checkbox, Modal, Panel, MarkdownText, Logo, use-submit-guard, error-text) + ui.css; không giữ state
 │  │  │  ├─ game/              # Phaser — KHÔNG import React
 │  │  │  │  ├─ scenes/         # boot-scene.ts, world-scene.ts, transition-scene.ts
 │  │  │  │  ├─ systems/        # input-system, prediction-system, interpolation-system, camera-system, parallax-system
 │  │  │  │  ├─ entities/       # player-view.ts (sprite + nameplate), entity-registry.ts (pool view)
-│  │  │  │  ├─ assets/         # map-asset-manifest.ts, procedural/ (sinh texture placeholder; audio/ sinh nhạc nền và tiếng hiệu ứng, D-45)
+│  │  │  │  ├─ assets/         # texture-keys.ts, map-asset-manifest.ts, texture-sink.ts, map-texture-loader.ts (refCount theo map), character-texture-cache.ts (sinh lười, giải phóng sau 30 s), phaser-texture-sink.ts, game-texture-services.ts; procedural/ (thuần TS, không Phaser, điểm vào index.ts; audio/ sinh nhạc nền và tiếng hiệu ứng, D-45)
 │  │  │  │  └─ bridge/         # game-events.ts — event bus có kiểu giữa React và Phaser
 │  │  │  ├─ input/             # keyboard-controls.ts, touch-controls (joystick ảo, nút nhảy), input-state.ts (AR-03)
 │  │  │  └─ i18n/              # vi.ts — toàn bộ chuỗi UI tiếng Việt
-│  │  └─ vite.config.ts        # không có thư mục tests/ riêng: unit test client `*.spec.ts` đặt cạnh code
+│  │  └─ vite.config.ts        # không có thư mục tests/ riêng: unit test client `*.spec.ts` đặt cạnh code; vitest.config.ts: môi trường mặc định node, test component React chọn jsdom bằng docblock `// @vitest-environment jsdom`, dùng lại alias `@dw/shared` của vite.config.ts
 │  ├─ server/                  # @dw/server — NestJS 11
 │  │  ├─ prisma/               # schema.prisma, migrations/, seed.ts (xem DATABASE.md)
 │  │  ├─ test/                 # *.int-spec.ts — integration với DB dragonworld_test + Redis DB 1; global-setup.ts, support/reset-test-data.ts (resetTestData, dùng chung với Playwright)
@@ -174,7 +175,8 @@ Quy tắc phụ thuộc. Kiểm bằng ESLint `no-restricted-imports` theo thư 
 | `apps/server` | `@dw/shared`, NestJS, Prisma, ioredis... | `apps/client`, React, Phaser |
 | `apps/client` | `@dw/shared` | `apps/server`, API Node |
 | `client/src/game/**` | `phaser`, `@dw/shared`, `state/*-store.ts` (vanilla), type từ `net/`, `input/input-state.ts` | `react`, `react-dom`, `zustand` (bản hook React), `features/**`, `app/**` |
-| `client/src/features/**` | `react`, `state/**`, `net/**`, `i18n/**`, `game/bridge/**` | `phaser`, `game/scenes/**`, `game/systems/**`, `game/entities/**` |
+| `client/src/features/**` | `react`, `state/**`, `net/**`, `i18n/**`, `ui/**`, `game/bridge/**`, `game/assets/procedural/index.ts` (thuần TS, không Phaser: preview nhân vật, nền màn đăng nhập) | `phaser`, `game/scenes/**`, `game/systems/**`, `game/entities/**` |
+| `client/src/ui/**` | `react`, `i18n/**`, `net/http.ts` (kiểu lỗi) | `phaser`, `game/**`, `features/**`, `app/**`, `state/**` |
 | `client/src/app/**` | Mọi thư mục client; chỉ nạp `game/` qua `import('../game')` (lazy chunk, AR-22) | — |
 | `server/src/modules/<x>` | Service mà module khác đã `exports`, `common/`, `infra/` | File nội bộ của module khác, phụ thuộc vòng, `forwardRef` |
 
@@ -191,16 +193,16 @@ Mỗi module có dạng `modules/<x>/{<x>.module.ts, <x>.service.ts, <x>.control
 | — hạ tầng | `infra/prisma` | `PrismaService` (một `PrismaClient`), đóng kết nối khi tắt | config | 1 |
 | — hạ tầng | `infra/redis` | `RedisService` (ioredis), script Lua cho rate limit cửa sổ trượt, cờ `isReady` | config | 1 |
 | — hạ tầng | `infra/mail` | `MailService` (nodemailer → SMTP; Mailpit khi dev) | config | 1 |
-| — hỗ trợ | `common/` | `JwtAuthGuard`, `RolesGuard`, `ZodValidationPipe`, `RateLimitGuard` + `@RateLimit()`, `AllExceptionsFilter`, `AccessTokenVerifier`, `DomainEventBus` | config, redis | 1 |
-| AuthModule | `modules/auth` | register, login, refresh (rotation + phát hiện dùng lại), logout, forgot/reset, me; khoá tài khoản (D-12, D-13); phát `SessionRevoked` | account, server-status, mail, audit, prisma, redis, common | 1 |
+| — hỗ trợ | `common/` | `JwtAuthGuard`, `RolesGuard`, `ZodValidationPipe`, `RateLimitGuard` + `@RateLimit()`, `AllExceptionsFilter`, `AccessTokenVerifier`, `DomainEventBus` (vị trí: `common/guards/` gồm JwtAuthGuard, RolesGuard + `@Roles`, `@CurrentAuth`, AccessTokenVerifier, key `auth:revoked:sid`, PendingRevocations — danh sách chờ trong RAM của các sid vừa thu hồi, A-181; `common/events/` gồm DomainEventBus và EventsModule global) | config, redis | 1 |
+| AuthModule | `modules/auth` | register, login, refresh (rotation + phát hiện dùng lại), logout, forgot/reset, me; khoá tài khoản (D-12, D-13); phát `SessionRevoked`; export JwtAuthGuard, RolesGuard, AccessTokenVerifier, PendingRevocations, SessionRevoker; module dùng guard phải `imports: [AuthModule]` | account, server-status, mail, audit, prisma, redis, common | 1 |
 | — hỗ trợ | `modules/account` | Tra cứu/tạo tài khoản, role (`PLAYER`/`MODERATOR`/`GM`/`ADMIN`), trạng thái `ACTIVE`/`BANNED` | prisma, audit | 1 |
-| CharacterModule | `modules/character` | REST `/api/characters`, luật tên `toCharacterName` (D-15) và tên cấm (D-42), giới hạn `MAX_CHARACTERS_PER_ACCOUNT`, xoá mềm; `CharacterRepository.loadForPlay`; `character-persistence.service.ts` `saveRuntimeState` (lệnh `updateMany` do `PersistenceService` gọi, [DATABASE.md](DATABASE.md) mục 11.4) | prisma, audit, common | 1 |
+| CharacterModule | `modules/character` | REST `/api/characters`, luật tên `toCharacterName` (D-15) và tên cấm (D-42), giới hạn `MAX_CHARACTERS_PER_ACCOUNT`, xoá mềm; `CharacterRepository.loadForPlay`; `character-persistence.service.ts` `saveRuntimeState` (lệnh `updateMany` do `PersistenceService` gọi, [DATABASE.md](DATABASE.md) mục 11.4); `character-factory.ts` `buildStarterCharacter` (dùng chung với `pnpm seed:bots`), `starter-spawn.ts` (spawn `default` của `dawn_village` đọc từ `@dw/shared/content/maps`, nạp lúc khởi động); phát `CharacterDeleted` sau khi xoá mềm | prisma, audit, common, auth (JwtAuthGuard) | 1 |
 | WorldModule | `modules/world` | `GameLoopService`, `MapInstanceManager`, `AoiService`, `SnapshotBuilder`, `PersistenceService`, `WorldTransport` (AR-07), `MetricsService` (AR-05) | map, movement, character | 1 |
 | MapModule | `modules/map` | Đọc `.tmj` lúc khởi động, `parse-tiled-map` + `validate-map` (lỗi thì không khởi động), dựng `CollisionGrid`, portal, spawn, zone | config | 1 |
 | MovementModule | `modules/movement` | `input-processor.ts`: nhận input vào hàng đợi, token bucket và ngân sách di chuyển (D-35), gọi `stepPlayer`, `deriveAnim` (mục 9.1) | map | 1 |
 | ChatModule | `modules/chat` | `chat:send` kênh `map` (D-11), `normalizeChatText`; interface `ChatBus` với `LocalChatBus` (GĐ1), `RedisChatBus` (GĐ6/9) | world | 1 (bản đồ), 6 (đầy đủ) |
 | — hỗ trợ | `modules/session` | `GameGateway` `/game`: handshake, presence, kick đăng nhập trùng, LINKDEAD/grace, định tuyến event, `ViolationTracker`, rate limit trong RAM (theo socket; chat theo `PlayerEntity`) | common, world, movement, chat, character, server-status, redis, audit | 1 |
-| — hỗ trợ | `modules/server-status` | `MAINTENANCE_MODE` (D-14), `announcements`, điều khoản trong `server_settings`; `GET /api/public/status`, `GET /api/public/terms` | prisma, config | 1 |
+| — hỗ trợ | `modules/server-status` | `MAINTENANCE_MODE` (D-14), `announcements`, điều khoản trong `server_settings`; `GET /api/public/status`, `GET /api/public/terms`; `ServerStatusService.isMaintenanceMode()`, `currentTermsVersion()` cho auth và gateway | prisma, config | 1 |
 | — hỗ trợ | `modules/audit` | `AuditService.record({ action, actorAccountId, targetId, ip, meta })` ghi `audit_logs` bất đồng bộ | prisma | 1 |
 | — hỗ trợ | `modules/health` | `GET /health` (D-19) | prisma, redis | 1 |
 | — hỗ trợ | `modules/dev-tools` | Chỉ đăng ký khi `NODE_ENV=development` và `DEV_TOOLS=true`, nếu không route không tồn tại (404): `POST /api/dev/characters/:id/stats` (D-16), `GET /api/dev/metrics` (D-19) | character, world, audit | 1 |
@@ -248,7 +250,7 @@ flowchart LR
   acc --> prs & aud
   sts --> prs
   ath --> acc & sts & mail & cmn & aud
-  chr --> prs & aud & cmn
+  chr --> prs & aud & cmn & ath
   mov --> mapm
   wld --> mapm & mov & chr
   cht --> wld
@@ -256,9 +258,10 @@ flowchart LR
   hlt --> prs & rds
   dev --> chr & wld & aud
   ath -.->|"DomainEventBus: SessionRevoked"| ses
+  chr -.->|"DomainEventBus: CharacterDeleted"| ses
 ```
 
-Đường nét đứt là domain event, không phải import: `auth` chỉ phát event qua `common`, còn `session` đăng ký nhận. `world` gửi dữ liệu xuống client qua `WorldTransport`: `GameGateway` gắn `Namespace` `/game` (đối tượng NestJS truyền vào `afterInit(nsp)` khi gateway khai báo namespace) vào `WorldTransport`, còn option engine Socket.IO đi qua `GameIoAdapter` ([PROTOCOL.md](PROTOCOL.md) mục 1.4); nhờ vậy `world` không phải import `session` (AR-07).
+Đường nét đứt là domain event, không phải import: `auth` (`SessionRevoked`) và `character` (`CharacterDeleted`) chỉ phát event qua `common`, còn `session` đăng ký nhận. `world` gửi dữ liệu xuống client qua `WorldTransport`: `GameGateway` gắn `Namespace` `/game` (đối tượng NestJS truyền vào `afterInit(nsp)` khi gateway khai báo namespace) vào `WorldTransport`, còn option engine Socket.IO đi qua `GameIoAdapter` ([PROTOCOL.md](PROTOCOL.md) mục 1.4); nhờ vậy `world` không phải import `session` (AR-07).
 
 ## 6. Module frontend
 
@@ -293,30 +296,35 @@ stateDiagram-v2
   Boot --> Login: không có phiên hợp lệ (refresh 401) hoặc refresh 403 ACCOUNT_BANNED
   Boot --> Maintenance: refresh 503 MAINTENANCE
   Boot --> ResetPassword: URL reset-password có token
+  Boot --> Boot: refresh lỗi tạm thời (503 SERVICE_UNAVAILABLE, 429, 500, lỗi mạng), nút Thử lại
   Login --> Register: bấm Đăng ký
   Register --> CharacterSelect: đăng ký xong (đăng nhập luôn)
   Register --> Login: quay lại
   Login --> ForgotPassword: bấm Quên mật khẩu
   ForgotPassword --> Login: đã gửi yêu cầu
   ResetPassword --> Login: đổi mật khẩu xong
+  ResetPassword --> ForgotPassword: token không hợp lệ, gửi lại liên kết
   Login --> CharacterSelect: đăng nhập thành công
   CharacterSelect --> CharacterCreate: tạo nhân vật
   CharacterCreate --> CharacterSelect: tạo xong hoặc huỷ
+  CharacterSelect --> CharacterCreate: danh sách rỗng (kể cả sau khi xoá nhân vật cuối)
+  CharacterCreate --> Login: đăng xuất (khi chưa có nhân vật)
   CharacterSelect --> Game: bấm Vào game
   Game --> CharacterSelect: kicked LOGGED_IN_ELSEWHERE, PROTOCOL_VIOLATION, IDLE_TIMEOUT hoặc CHARACTER_DELETED
   Game --> CharacterSelect: connect_error SERVER_FULL hoặc CHARACTER_NOT_FOUND, kể cả khi nối lại
   Game --> Login: đăng xuất, refresh 401, ban (kể cả refresh 403), phiên bị thu hồi
   Game --> Maintenance: MAINTENANCE, kể cả refresh 503 MAINTENANCE
   Maintenance --> CharacterSelect: hết bảo trì
+  Maintenance --> Login: bấm Đăng nhập tài khoản khác
   CharacterSelect --> Login: đăng xuất
 ```
 
-Boot gọi `GET /api/public/status` (bảo trì, thông báo, `protocolVersion`, `minClientVersion`), sau đó gọi `POST /api/auth/refresh` một lần. Màn Game nạp chunk Phaser bằng dynamic import để màn đăng nhập tải nhanh (AR-22).
+Boot gọi `GET /api/public/status` (bảo trì, thông báo, `protocolVersion`, `minClientVersion`); bản client (`VITE_APP_VERSION`) thấp hơn `minClientVersion` hoặc `protocolVersion` khác `PROTOCOL_VERSION` của bundle thì tải lại trang một lần thay vì refresh ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-183), không thì gọi `POST /api/auth/refresh` một lần. URL `/reset-password?token=…` thì Boot không refresh: đọc token vào RAM, xoá khỏi URL ngay bằng `history.replaceState` ([PROTOCOL.md](PROTOCOL.md) mục 11.5) rồi mở ResetPassword. Router màn hình nằm trong RAM (`state/screen-store.ts`), không đổi URL ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-159). Màn Game nạp chunk Phaser bằng dynamic import để màn đăng nhập tải nhanh (AR-22).
 
 ### 6.3 Cầu nối React ↔ Phaser
 
 Có ba kênh, mỗi kênh một mục đích:
-1. **Store zustand vanilla** (`state/*-store.ts`, tạo bằng `createStore` của `zustand/vanilla`) cho dữ liệu tần suất thấp mà cả hai phía cần: `session-store` (`accessToken` chỉ trong RAM theo A-48, `account`, `tabAccountId` cho D-27), `character-store` (danh sách, `selectedId`), `hud-store` (stats, `mapId`, `instanceNo`, `pingMs`, `connection`), `chat-store` (tối đa 100 dòng), `settings-store` (`musicVolume`, `sfxVolume`, `showNames`, `controlMode`; lưu localStorage, đọc/ghi trong try/catch, D-45). React dùng hook trong `state/hooks.ts`; Phaser dùng `store.getState()` / `store.subscribe()` (AR-02).
+1. **Store zustand vanilla** (`state/*-store.ts`, tạo bằng `createStore` của `zustand/vanilla`) cho dữ liệu tần suất thấp mà cả hai phía cần: `session-store` (`accessToken` chỉ trong RAM theo A-48, `account`, `tabAccountId` cho D-27), `character-store` (danh sách, `selectedId`), `hud-store` (stats, `mapId`, `instanceNo`, `pingMs`, `connection`), `chat-store` (tối đa 100 dòng), `settings-store` (`musicVolume`, `sfxVolume`, `showNames`, `controlMode`; lưu localStorage, đọc/ghi trong try/catch, D-45). React dùng hook trong `state/hooks.ts`; Phaser dùng `store.getState()` / `store.subscribe()` (AR-02). Ngoài ra: `screen-store` (màn hiện tại, `notice`, `resetToken`; `showScreen()` dùng được từ `net/` và `game/`), `status-store` (kết quả `GET /api/public/status`) và `state/reset-client-state.ts` (xoá state gắn với phiên; store của các mốc sau thêm vào đây). `hud-store`, `chat-store` có từ M3; `settings-store` có từ M4 (P1-46).
 2. **Event bus có kiểu** `game/bridge/game-events.ts` cho sự kiện rời rạc.
 3. **`InputState` dùng chung** (`input/input-state.ts`): bàn phím và joystick React ghi bitmask `buttons`, `input-system` đọc ở mỗi bước cố định. Không đi qua bus để không tạo object 20 lần/giây (AR-03).
 
@@ -375,10 +383,10 @@ Thứ tự trong `WorldScene.update(time, deltaMs)`:
 `map-asset-manifest.ts` khai báo `Record<MapId, { tilemapUrl: string; textures: TextureKey[] }>`. URL `.tmj` lấy bằng `import url from '@dw/shared/content/maps/dawn_village.tmj?url'`.
 
 1. Nhận `map:enter` → ngừng gửi `move:input` và `chat:send` (D-29, D-36; ô `chat-input` vẫn giữ chữ đang gõ), `TransitionScene` fade-out 300 ms (bỏ qua khi `resume` và scene vẫn đúng map), xoá entity khác và buffer pending, đặt nhân vật tại `spawn`.
-2. `needed = manifest[mapId].textures`; chỉ tải hoặc sinh phần chưa có trong `textures`. Mỗi key có bộ đếm tham chiếu `refCount`.
+2. `needed = manifest[mapId].textures`; chỉ tải hoặc sinh phần chưa có trong `textures`. Mỗi key có bộ đếm tham chiếu `refCount`: `MapTextureLoader` (`game/assets/map-texture-loader.ts`) gọi `acquire(mapId)` khi nhận `map:enter`.
 3. Dựng tilemap và layer, so `mapVersion` trong `map:enter` với thuộc tính `version` của file `.tmj` đã bundle; lệch thì tải lại trang vì client đã cũ ([PROTOCOL.md](PROTOCOL.md) mục 5).
 4. Gửi `map:ready`; không gửi lại `move:input` hay `chat:send` trước khi nhận ack `{ ok: true }`; nhận ack thì `connection` sang `active` và gửi lại ngay, không chờ snapshot (D-29, mục 13.1); fade-in 300 ms sau `world:snapshot` đầu tiên.
-5. Sau fade-in, giảm `refCount` các key của map cũ. Key về 0 và không nằm trong `SHARED_TEXTURE_KEYS` (nhân vật, UI) thì `textures.remove(key)`, đồng thời `cache.tilemap.remove(oldMapKey)`.
+5. Sau fade-in, `MapTextureLoader.release(oldMapId)` giảm `refCount` các key của map cũ; key dùng chung (ví dụ `decor_tree`, `fx_portal`) vẫn giữ refCount ≥ 1 nên không bị gỡ; key về 0 thì `textures.remove(key)`, đồng thời `cache.tilemap.remove(oldMapKey)`. Texture nhân vật không thuộc manifest map: `CharacterTextureCache` quản lý (`ensureCharacterTexture`/`releaseCharacterTexture` trong `game/assets/game-texture-services.ts`, giải phóng sau 30 giây không còn entity dùng, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-172).
 
 Âm thanh GĐ1 (D-45; key và bộ sinh ở [ASSETS.md](ASSETS.md) AS-009, AS-010, "Âm thanh GĐ1"):
 - Mọi âm thanh sinh bằng code (Web Audio API) trong `game/assets/procedural/audio/`: mỗi map một nhạc nền `bgm_*` theo thuộc tính `music`, tiếng nhảy `sfx_jump` (nhân vật của mình bắt đầu nhảy) và tiếng bấm nút `sfx_ui_click`.
@@ -882,8 +890,9 @@ Vùng đệm 200 px ngăn thực thể đứng ngay mép tầm bị spawn rồi 
 
 | Key | Kiểu | TTL | Ghi bởi |
 |---|---|---|---|
-| `auth:fail:acc:{accountId}` | string (INCR) | 15 phút (`LOGIN_FAIL_WINDOW_MIN`), cửa sổ cố định: TTL chỉ đặt ở lần sai đầu (`SET {key} 0 EX {cửa sổ} NX` rồi `INCR` trong một `MULTI`), các lần sai sau không gia hạn | auth |
-| `auth:fail:acc:nx:{sha256(loginKey)}` | string (INCR) | như trên; khoá giả lập cho tên/email không tồn tại | auth ([PROTOCOL.md](PROTOCOL.md) mục 10.2) |
+| `auth:fail:acc:{accountId}` | string (INCR) | 15 phút (`LOGIN_FAIL_WINDOW_MIN`), cửa sổ cố định: TTL chỉ đặt ở lần sai đầu (`SET {key} 0 EX {cửa sổ} NX` rồi `INCR`, trong script Lua chạy sau verify), các lần sai sau không gia hạn | auth (D-13, A-180) |
+| `auth:try:acc:{accountId}` | string (INCR/DECR) | 30 s, làm mới mỗi lần giữ chỗ; số lần thử đang verify mật khẩu, giữ chỗ TRƯỚC khi verify (script Lua cùng kiểm `auth:lock:acc`), `auth:fail` + `auth:try` đã bằng `LOGIN_MAX_FAILS` → 429; verify xong quá 20 s sau lúc giữ chỗ thì bỏ kết quả và không trả chỗ | auth ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-180) |
+| `auth:fail:acc:nx:{sha256(loginKey)}`, `auth:try:acc:nx:{sha256(loginKey)}` | string | như hai dòng trên; khoá giả lập cho tên/email không tồn tại | auth ([PROTOCOL.md](PROTOCOL.md) mục 10.2) |
 | `auth:lock:acc:{accountId}` | string | 15 phút (`LOGIN_LOCK_MIN`) | auth (D-13) |
 | `auth:lock:acc:nx:{sha256(loginKey)}` | string | 15 phút (`LOGIN_LOCK_MIN`); khoá giả lập cho tên/email không tồn tại, trả `TOO_MANY_ATTEMPTS` như tài khoản thật | auth ([PROTOCOL.md](PROTOCOL.md) mục 10.2) |
 | `auth:revoked:sid:{sid}` | string | `ACCESS_TOKEN_TTL_SEC` + 5 s (905 s), cố định — ≥ thời hạn còn lại của mọi access token của `sid` (cộng 5 s lệch đồng hồ cho phép khi xác minh JWT) | auth |
@@ -899,7 +908,7 @@ Tên `scope:key` của rate limit theo [PROTOCOL.md](PROTOCOL.md) mục 9, ví d
 
 ### 11.3 Khi Redis hoặc PostgreSQL không sẵn sàng
 
-Nguyên tắc chung là fail-closed (A-51): sự cố hạ tầng không được mở đường vượt rate limit, khoá đăng nhập hay thu hồi phiên.
+Nguyên tắc chung là fail-closed (A-51): sự cố hạ tầng không được mở đường vượt rate limit, khoá đăng nhập hay thu hồi phiên. Thu hồi phiên đã commit ở DB mà Redis lỗi đúng lúc ghi `auth:revoked:sid`: guard chặn bằng danh sách chờ trong RAM, `SessionRevoked` vẫn phát, key được ghi lại nền; khởi động lại thì nạp lại từ DB các phiên vừa thu hồi (chờ lần nạp đầu tối đa 2 s trước khi listen), DB lỗi lúc đó thì thử lại nền tới khi được, và trong lúc chờ thì guard trả 503 (handshake `INTERNAL`) cho access token cấp trước lúc khởi động thay vì chấp nhận ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-181). Khoá đăng nhập không phụ thuộc độ trễ verify: lần verify xong quá hạn giữ chỗ bị bỏ kết quả (503, A-180).
 
 | Sự cố | REST | Socket / game | Phục hồi |
 |---|---|---|---|
@@ -920,7 +929,7 @@ Nguyên tắc chung là fail-closed (A-51): sự cố hạ tầng không đượ
 Quy tắc nhất quán:
 1. Entity đang có trong RAM (ACTIVE hoặc LINKDEAD) thì RAM là nguồn đúng (A-54). Handshake, resume, đăng nhập trùng đều gắn vào entity đó, **không bao giờ** nạp lại từ DB đè lên.
 2. Mỗi nhân vật chỉ có một lệnh ghi đang chạy; bản mới nhất thắng. Nhân vật có bản chờ lưu thì phải flush xong mới được nạp từ DB (AR-14).
-3. Xoá nhân vật đang online (từ tab khác): `kicked CHARACTER_DELETED`, lưu, gỡ entity, **rồi** mới xoá mềm (`deletedAt`) ([PROTOCOL.md](PROTOCOL.md) mục 10.5).
+3. Xoá nhân vật (kể cả đang online ở tab khác): (1) `updateMany({ where: { id, accountId, deletedAt: null }, data: { deletedAt: now, nameNormalized: null, version: { increment: 1 } } })` + audit `character.delete`; (2) phát domain event `CharacterDeleted { accountId, characterId }` qua `DomainEventBus`; gateway gửi `kicked { reason: 'CHARACTER_DELETED' }`, lưu (`saveRuntimeState` trả `'gone'`, không ghi lại) và gỡ entity ([PROTOCOL.md](PROTOCOL.md) mục 10.5, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-152).
 4. Khi nạp ([DATABASE.md](DATABASE.md) mục 11.4): `mapId` không có trong `map-registry` → spawn `default` của `dawn_village`; toạ độ ngoài biên hoặc hitbox chồng tile rắn → spawn `default` của map đó. Mỗi lần đặt lại ghi log `character.position_reset` (AR-15).
 5. **Từ GĐ3:** thao tác vật phẩm/tiền tệ chạy trong `prisma.$transaction` **trước** (khoá dòng, `version`, `requestId`); thành công mới áp vào RAM và gửi `inv:changed`; thất bại thì RAM giữ nguyên và ack `{ ok: false, code }`. Tiến độ tần suất cao (EXP, power, potential, HP/KI, vị trí) vẫn đi theo RAM + autosave, nên khi server sập mất tối đa 10 s tiến độ. Chi tiết chống dupe: [DATABASE.md](DATABASE.md).
 
@@ -1016,7 +1025,7 @@ Theo [PROTOCOL.md](PROTOCOL.md) mục 2.3 và 5.15:
 | `CHARACTER_NOT_FOUND` | Về CharacterSelect, tải lại danh sách | Không |
 | `ACCOUNT_BANNED` (handshake hoặc `kicked`) | Đăng xuất cục bộ, màn Login kèm thông báo | Không |
 | `MAINTENANCE` (handshake hoặc `kicked`) | Màn bảo trì, gọi `GET /api/public/status` mỗi 30 s; hết bảo trì thì về CharacterSelect | Không |
-| `PROTOCOL_MISMATCH` | `location.reload()` một lần (cờ `sessionStorage` `dw:reloaded-for-version`); vẫn lỗi thì màn báo lỗi | Không |
+| `PROTOCOL_MISMATCH` | `location.reload()` một lần (cờ `sessionStorage` `dw:reloaded-for-version`, giá trị `handshake`, chỉ xoá sau `session:welcome`; Boot chỉ xoá cờ `boot` của nó, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-183); vẫn lỗi thì màn báo lỗi | Không |
 | `kicked SERVER_SHUTDOWN` | `reconnect-overlay` "Máy chủ đang khởi động lại", tự `socket.connect()` theo backoff | **Có** |
 | `kicked LOGGED_IN_ELSEWHERE` | `kicked-dialog`, nút về CharacterSelect | **Không** |
 | `kicked PROTOCOL_VIOLATION` | `kicked-dialog`, về CharacterSelect | **Không** |
@@ -1059,13 +1068,13 @@ Chi tiết event, mã lỗi, ngưỡng: [PROTOCOL.md](PROTOCOL.md) mục 8b–11
 
 Parse bằng zod ở `apps/server/src/infra/config` (D-17). Thiếu `.env` thì dùng mặc định dev (D-03). `NODE_ENV=production` mà thiếu biến bắt buộc thì tiến trình in **tên** biến thiếu (không in giá trị) và thoát mã 1 (AR-20). `NODE_ENV=test` mặc định dùng `DATABASE_URL_TEST` và Redis DB `/1` (AR-21); `REDIS_URL` trỏ DB index khác 1 thì báo lỗi cấu hình `REDIS_URL`, lượt test dừng ngay chứ không chạy trên Redis dev. Hằng số vật lý không đọc từ env.
 
-Nạp `.env`: chỉ `loadEnvFileIfPresent` (`infra/config/env-file.ts`, gọi ở `main.ts` và `prisma/seed.ts`) nạp `.env` của **thư mục làm việc**, biến đã có trong env thắng; khi `NODE_ENV=test` không nạp, lượt test chỉ cấu hình bằng env của tiến trình. Prisma Client 6 tự nạp `apps/server/.env` (đường dẫn ghi cứng lúc `prisma generate` nếu file có) ở hai chỗ: khi `@prisma/client` được require lần đầu và trong **mỗi** `new PrismaClient()`. Vì vậy `infra/prisma/prisma-dotenv-guard.ts` require Prisma rồi trả env về ảnh chụp trước đó (gỡ biến mới, trả lại giá trị bị ghi đè); guard phải là import đầu tiên của `main.ts`, `prisma/seed.ts`, `test/global-setup.ts`, `setupFiles` của hai cấu hình Vitest server và `e2e/global-setup.ts` (GĐ1 M5). Mọi chỗ tạo client dùng `withPrismaEnvGuard(() => new PrismaClient(...))`; `PrismaService` gọi `snapshotEnv()` trước `super()` và `restoreEnv()` ngay sau ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-132). Thiếu guard thì `REDIS_URL=…/0` của dev lọt vào lượt test; hai hàng rào chặn lại: `resetTestData` từ chối chạy và `loadConfig` báo lỗi `REDIS_URL`.
+Nạp `.env`: chỉ `loadEnvFileIfPresent` (`infra/config/env-file.ts`, gọi ở `main.ts`, `prisma/seed.ts` và `prisma/seed-bots.ts`) nạp `.env` của **thư mục làm việc**, biến đã có trong env thắng; khi `NODE_ENV=test` không nạp, lượt test chỉ cấu hình bằng env của tiến trình. Prisma Client 6 tự nạp `apps/server/.env` (đường dẫn ghi cứng lúc `prisma generate` nếu file có) ở hai chỗ: khi `@prisma/client` được require lần đầu và trong **mỗi** `new PrismaClient()`. Vì vậy `infra/prisma/prisma-dotenv-guard.ts` require Prisma rồi trả env về ảnh chụp trước đó (gỡ biến mới, trả lại giá trị bị ghi đè); guard phải là import đầu tiên của `main.ts`, `prisma/seed.ts`, `prisma/seed-bots.ts`, `test/global-setup.ts`, `setupFiles` của hai cấu hình Vitest server; `e2e/global-setup.ts` (file ESM ở gốc) nạp guard bằng `createRequire(import.meta.url)` ở câu lệnh đầu tiên, vì từ ESM, `import` tĩnh sang code server CommonJS (TS) không qua bộ biên dịch của Playwright (cả `playwright.config.ts` cũng nạp `test/support/test-targets.ts` theo cách này). Mọi chỗ tạo client dùng `withPrismaEnvGuard(() => new PrismaClient(...))`; `PrismaService` gọi `snapshotEnv()` trước `super()` và `restoreEnv()` ngay sau ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-132). Thiếu guard thì `REDIS_URL=…/0` của dev lọt vào lượt test; hai hàng rào chặn lại: `resetTestData` từ chối chạy và `loadConfig` báo lỗi `REDIS_URL`.
 
 | Biến | Ý nghĩa | Mặc định dev | Production |
 |---|---|---|---|
 | `NODE_ENV` | `development` \| `test` \| `production` | `development` | `production` |
-| `PORT` | Cổng HTTP + Socket.IO | `3000` | Tuỳ hạ tầng |
-| `CLIENT_PORT` | Cổng Vite dev; đọc bởi `apps/client/vite.config.ts` và `playwright.config.ts` | `5173` | Không dùng |
+| `PORT` | Cổng HTTP + Socket.IO; Vite dev cũng đọc để đặt đích proxy `/api`, `/socket.io` | `3000` | Tuỳ hạ tầng |
+| `CLIENT_PORT` | Cổng Vite dev (và `vite preview` của client E2E, A-176); đọc bởi `apps/client/vite.config.ts` (xem đoạn dưới bảng) và `playwright.config.ts` | `5173` (`pnpm dev`); `5180` khi Playwright tự bật client ([ROADMAP.md](ROADMAP.md) P1-52) | Không dùng |
 | `CORS_ORIGINS` | Origin cho phép, phân tách bằng dấu phẩy; dùng cho CORS, Socket.IO, kiểm `Origin` (D-06) | `http://localhost:5173,http://127.0.0.1:5173` | Bắt buộc |
 | `DATABASE_URL` | PostgreSQL chính | `postgresql://dw:dw_dev_password@localhost:5432/dragonworld?schema=public&connection_limit=10` | Bắt buộc |
 | `DATABASE_URL_TEST` | DB cho `test:e2e` (D-04) | `postgresql://dw:dw_dev_password@localhost:5432/dragonworld_test?schema=public&connection_limit=10` | Không dùng |
@@ -1120,6 +1129,10 @@ Nạp `.env`: chỉ `loadEnvFileIfPresent` (`infra/config/env-file.ts`, gọi �
 | `SEED_BOT_PASSWORD` | Mật khẩu chung của bot `bot001…` (D-20) | `pnpm bootstrap` sinh ngẫu nhiên | Không dùng |
 | `SEED_BOT_COUNT` | Số tài khoản bot | `20` | Không dùng |
 
+Vite dev đọc `PORT` và `CLIENT_PORT` cùng nguồn với server (`apps/client/config/dev-server-env.ts`): env của tiến trình (kể cả giá trị rỗng) > `apps/server/.env` > mặc định `3000`/`5173`; giá trị rỗng nghĩa là mặc định, cổng không hợp lệ thì Vite dừng với thông báo nêu tên biến. Vite chỉ đọc file, không nạp file vào `process.env`. Thông báo cuối của `pnpm bootstrap` in URL theo cùng thứ tự (`tools/bootstrap/dev-ports.mjs`).
+
+Biến chỉ test đọc, không thuộc schema của server: `MAILPIT_URL` là gốc API Mailpit mà test integration của server và e2e dùng để đọc thư, mặc định `http://localhost:8025`. Lượt test không nạp `.env` (xem trên), nên đặt biến này trong env của tiến trình; `.env.example` chỉ ghi nó ở dạng comment. Biến cổng host của Docker Compose (`DW_*_HOST_PORT`) ở mục 15.3.
+
 Client chỉ có biến công khai `VITE_APP_VERSION` (gửi trong `clientVersion`). Không có bí mật nào ở frontend.
 
 ### 15.2 Khởi động và lệnh
@@ -1129,19 +1142,19 @@ docker compose up -d   # postgres, redis, mailpit (D-03, D-33)
 pnpm install
 pnpm bootstrap         # tools/bootstrap: tạo apps/server/.env từ .env.example nếu chưa có (sinh SEED_*_PASSWORD),
                        # chờ Postgres sẵn sàng (≤ 60 s), prisma migrate deploy, seed; chạy lại nhiều lần vẫn an toàn
-pnpm dev               # shared tsc --watch + server :3000 + client :5173
+pnpm dev               # shared tsc --watch + server :3000 + client :5173 (cổng theo PORT, CLIENT_PORT ở mục 15.1)
 ```
 
 | Lệnh | Việc làm |
 |---|---|
 | `pnpm test:unit` | Vitest unit của mọi package; không cần Docker (D-04) |
-| `pnpm test:e2e` | Vitest integration của server trên `dragonworld_test` + Redis `/1`, sau đó `playwright install chromium firefox webkit` (chỉ tải ở lần đầu, cần mạng) rồi Playwright; Playwright tự bật server/client bằng `webServer`, `globalSetup` (`e2e/global-setup.ts`) reset `dragonworld_test` + Redis `/1` và seed tối thiểu (điều khoản, thông báo) bằng cùng hàm `resetTestData()` với Vitest integration ([DATABASE.md](DATABASE.md) mục 8.6); cần Docker đang chạy (D-04) |
+| `pnpm test:e2e` | Vitest integration của server trên `dragonworld_test` + Redis `/1`, sau đó `playwright install chromium firefox webkit` (chỉ tải ở lần đầu, cần mạng) rồi Playwright; Playwright tự bật server (bản build) và client (bản build qua `vite preview`, A-176) bằng `webServer`, `globalSetup` (`e2e/global-setup.ts`) reset `dragonworld_test` + Redis `/1` và seed tối thiểu (điều khoản, thông báo) bằng cùng hàm `resetTestData()` với Vitest integration ([DATABASE.md](DATABASE.md) mục 8.6); cần Docker đang chạy (D-04). Máy không tải được trình duyệt của Playwright: đặt `DW_E2E_CHANNEL=msedge` (hoặc `chrome`) để project `chromium` chạy trên trình duyệt cài sẵn rồi chạy riêng phần Playwright bằng `pnpm test:playwright --project=chromium` (không gọi `playwright install`); `MAILPIT_URL` (mặc định `http://localhost:8025`) là gốc API Mailpit mà test integration và E2E đọc thư |
 | `pnpm test` | Chạy `test:unit` rồi `test:e2e` |
 | `pnpm db:migrate` / `db:seed` / `db:reset` | Prisma migrate dev / seed / reset; `db:reset` phá dữ liệu nên chỉ người dùng chạy ([DATABASE.md](DATABASE.md) mục 8.1) |
 | `pnpm db:backup` (GĐ3) | pg_dump ([DATABASE.md](DATABASE.md) mục 9) |
 | `pnpm seed:bots` | Tạo `bot001…botNNN` (luôn 3 chữ số, `SEED_BOT_COUNT` 1–999), mỗi tài khoản 1 nhân vật (D-20, D-46) |
 | `pnpm bots --count 20 --map dawn_village --duration 300 --spread 600` | Bot tải `tools/load-bot` (lệnh nghiệm thu NT1-38; tham số `--duration`, `--spread` ở [ROADMAP.md](ROADMAP.md) P1-53). Mỗi bot đăng nhập bằng mật khẩu qua `POST /api/auth/login` từ cùng một IP, nên mọi lần chạy tải (NT1-37, NT1-38) đặt `RL_LOGIN_PER_10MIN_PER_IP=1000` trong `apps/server/.env` của lần chạy đó (mặc định 20 lần/10 phút/IP, D-17); chạy nhiều bot hơn `SEED_BOT_COUNT` thì tăng biến này rồi chạy lại `pnpm seed:bots` |
-| `pnpm typecheck` / `lint` / `format` | tsc, ESLint (kèm quét bản quyền), Prettier |
+| `pnpm typecheck` / `lint` / `format` | tsc (cả `e2e/tsconfig.json`), ESLint (kèm quét bản quyền), Prettier |
 
 Thứ tự build: clone sạch chưa có `packages/shared/dist`, nên các script `bootstrap`, `seed:bots`, `test:unit`, `test:e2e`, `typecheck`, `build` chạy `pnpm --filter @dw/shared build` trước. `pnpm dev` build shared một lần, rồi chạy song song `tsc --watch` của shared, server ở chế độ watch (theo dõi cả `packages/shared/dist` để khởi động lại khi shared đổi) và Vite.
 
@@ -1163,6 +1176,12 @@ packages:
 | `postgres` | `postgres:16-alpine`; db `dragonworld`, user `dw`, mật khẩu dev `dw_dev_password` | `127.0.0.1:5432` | `dw-pg-data`; mount `./docker/postgres/init` vào `/docker-entrypoint-initdb.d` (tạo `dragonworld_test`) | `pg_isready -U dw -d dragonworld` |
 | `redis` | `redis:7-alpine` | `127.0.0.1:6379` | `dw-redis-data` | `redis-cli ping` |
 | `mailpit` | `axllent/mailpit` (ghim tag v1.x) | `127.0.0.1:1025` (SMTP), `127.0.0.1:8025` (UI) | — | healthcheck có sẵn của image (`/mailpit readyz`) |
+
+Chạy stack thứ hai song song trên cùng máy (ví dụ QA trên bản clone, A-139):
+
+- Đổi tên project bằng `COMPOSE_PROJECT_NAME` hoặc `docker compose -p <tên>`. Hai cách này ưu tiên hơn khoá `name`, nên container và volume có tên riêng (ví dụ `<tên>_dw-pg-data`).
+- Đổi cổng host bằng `DW_PG_HOST_PORT`, `DW_REDIS_HOST_PORT`, `DW_SMTP_HOST_PORT`, `DW_MAILPIT_UI_HOST_PORT` (mặc định 5432, 6379, 1025, 8025; vẫn bind `127.0.0.1`). Đặt trong môi trường của shell hoặc file `.env` ở thư mục gốc repo (Compose tự đọc; đã có trong `.gitignore`).
+- Trỏ server và test sang cổng mới bằng các biến sẵn có: `DATABASE_URL`, `DATABASE_URL_TEST`, `REDIS_URL` (test vẫn phải là DB index 1), `SMTP_PORT`, `MAILPIT_URL` (test đọc thư), `PORT`, `CLIENT_PORT`, `CORS_ORIGINS`, `PUBLIC_APP_URL`. Đặt trong `apps/server/.env` của bản đó, hoặc trong môi trường tiến trình (biến môi trường tiến trình luôn ưu tiên hơn `.env`).
 
 ### 15.4 Vite khi dev: proxy và alias `@dw/shared`
 
@@ -1259,7 +1278,7 @@ interface DwDebug {
 
 Ngoài các trường của D-18, tài liệu này thêm `renderTick`, `latestSnapshotTick`, `entities[].serverX/serverY`, `transition` và `textureCount` (chỉ ở dev) để đo [ROADMAP.md](ROADMAP.md) NT1-19, NT1-20, NT1-23: độ trễ nội suy = `(latestSnapshotTick − renderTick) × 50 ms` ([PROTOCOL.md](PROTOCOL.md) mục 7.4); độ lệch D-01 của người khác = khoảng cách từ `x, y` tới `serverX, serverY`, của chính mình = từ `self.predicted` tới `self.server`; thời gian chuyển map = `fadeInDoneAt − mapEnterAt` (server gửi `map:enter` ngay trong tick phát hiện chạm portal, mục 8.2 bước 3, nên mốc này chỉ trễ hơn lúc phát hiện bằng thời gian truyền gói).
 
-`data-testid` viết kebab-case theo mẫu `<màn-hình>-<phần-tử>`. Danh sách D-18 (ví dụ `login-username`, `char-play`, `hud-hp-bar`, `chat-input`, `reconnect-overlay`, `joystick`, `btn-jump`, `rotate-device-overlay`) cộng các id trong [MASTER_SPEC.md](MASTER_SPEC.md) Phần 17 (kể cả hai thanh âm lượng `settings-music-volume`, `settings-sfx-volume` của D-45), cộng `char-create-gender-male`, `char-create-gender-female` ([MASTER_SPEC.md](MASTER_SPEC.md) Phần 4.5, D-40, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-124). Tài liệu này thêm `reconnect-retry` và `kicked-dialog` (AR-16).
+`data-testid` viết kebab-case theo mẫu `<màn-hình>-<phần-tử>`. Danh sách D-18 (ví dụ `login-username`, `char-play`, `hud-hp-bar`, `chat-input`, `reconnect-overlay`, `joystick`, `btn-jump`, `rotate-device-overlay`) cộng các id trong [MASTER_SPEC.md](MASTER_SPEC.md) Phần 17 (kể cả hai thanh âm lượng `settings-music-volume`, `settings-sfx-volume` của D-45), cộng `char-create-gender-male`, `char-create-gender-female` ([MASTER_SPEC.md](MASTER_SPEC.md) Phần 4.5, D-40, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-124). Tài liệu này thêm `reconnect-retry` và `kicked-dialog` (AR-16). Các id của màn đăng nhập, đăng ký, điều khoản, quên/đặt lại mật khẩu, bảo trì, chọn/tạo/xoá nhân vật (M2) liệt kê ở [MASTER_SPEC.md](MASTER_SPEC.md) Phần 3 và 4.5, đầy đủ ở [ASSUMPTIONS.md](ASSUMPTIONS.md) A-175; lỗi theo ô dùng mẫu `<testid-của-ô>-error` (ví dụ `login-username-error`, `char-create-name-error`); danh sách mà E2E dùng nằm ở `e2e/support/test-ids.ts`.
 
 Kiểm thử "2 trình duyệt" (D-06): `CORS_ORIGINS` mặc định gồm cả `http://localhost:5173` và `http://127.0.0.1:5173`, nên Playwright hoặc QA mở hai origin này là có 2 phiên độc lập trên cùng máy. QA chạy stack riêng (cổng khác, DB `dragonworld_qa`, Redis DB khác) chỉ bằng cách đổi env (D-17), không phải sửa code.
 

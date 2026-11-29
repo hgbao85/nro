@@ -25,7 +25,14 @@ export function configureApp(app: NestExpressApplication, config: AppConfig): vo
   app.set('trust proxy', false); // GĐ1 không tin X-Forwarded-For (AR-17)
   app.disable('x-powered-by');
   app.use(helmet());
-  app.enableCors({ origin: [...config.CORS_ORIGINS], credentials: true });
+  app.enableCors({
+    origin: [...config.CORS_ORIGINS],
+    credentials: true,
+    methods: ['GET', 'POST', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    exposedHeaders: ['Retry-After'], // client đọc được Retry-After của 429 khi khác origin (PROTOCOL.md mục 11.5)
+    maxAge: 600,
+  });
   app.use(cookieParser());
   app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
   app.use(bodyParserErrorHandler); // 413 PAYLOAD_TOO_LARGE / 400 INVALID_JSON trước khi tới router

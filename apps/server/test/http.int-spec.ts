@@ -90,7 +90,12 @@ describe('HTTP bootstrap', () => {
         .set('Access-Control-Request-Method', 'GET');
       expect(res.headers['access-control-allow-origin']).toBe(origin);
       expect(res.headers['access-control-allow-credentials']).toBe('true');
+      expect(res.headers['access-control-allow-methods']).toBe('GET,POST,DELETE');
+      expect(res.headers['access-control-allow-headers']).toBe('Content-Type,Authorization');
+      expect(res.headers['access-control-max-age']).toBe('600');
     }
+    const simple = await http().get('/api/probe/plain').set('Origin', 'http://localhost:5173');
+    expect(simple.headers['access-control-expose-headers']).toBe('Retry-After'); // PROTOCOL.md mục 11.5
     const evil = await http().get('/api/probe/plain').set('Origin', 'http://evil.example');
     expect(evil.headers['access-control-allow-origin']).toBeUndefined();
   });

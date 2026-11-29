@@ -1,0 +1,118 @@
+/* Biến và nền chung của UI (ASSETS.md mục 4.11, AS-006): CSS viết tay, không ảnh bitmap. */
+:root {
+  --dw-font-ui:
+    'Be Vietnam Pro', system-ui, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif; /* font đầu tiên chỉ có khi AS-008 được thêm */
+  --dw-color-bg: #14121c;
+  --dw-color-panel: rgba(24, 20, 36, 0.86);
+  --dw-color-panel-border: #5c4f86;
+  --dw-color-text: #f3efe6;
+  --dw-color-text-muted: #b8b1c8;
+  --dw-color-accent: #46c1b5;
+  --dw-color-warning: #e8a93b;
+  --dw-color-danger: #e0524f;
+  --dw-color-hp: #d94a4a;
+  --dw-color-ki: #3f9fe0;
+  --dw-color-exp: #d9b23a;
+  --dw-radius: 4px;
+  --dw-border: 2px;
+  --dw-touch-min: 48px;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+  height: 100%;
+}
+
+body {
+  background: var(--dw-color-bg);
+  color: var(--dw-color-text);
+  font-family: var(--dw-font-ui);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--dw-color-accent);
+  outline-offset: 2px;
+}
+
+.dw-screen {
+  position: relative;
+  min-height: 100%;
+  min-height: 100dvh;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.dw-screen-center {
+  justify-content: center;
+}
+
+.dw-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+.dw-boot-loading {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  font-weight: 600;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* Màn Game: chỗ gắn canvas Phaser (M3). */
+.dw-game-screen {
+  background: #0f0d16;
+}
+
+.dw-game-host {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+.dw-game-screen .dw-panel {
+  position: relative;
+  z-index: 1;
+}

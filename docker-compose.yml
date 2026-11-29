@@ -1,6 +1,9 @@
 # Dragon World — dịch vụ dev (D-03, D-33; ARCHITECTURE.md mục 15.3).
 # `name` cố định để tên project/container không lấy theo tên thư mục repo (D-23, AR-18).
 # Cổng chỉ bind 127.0.0.1 (A-63).
+# Chạy stack thứ hai song song (ví dụ QA trên bản clone): đổi project bằng COMPOSE_PROJECT_NAME hoặc `-p`
+# (ưu tiên hơn `name`, nên container và volume tách riêng) và đổi cổng host bằng các biến DW_*_HOST_PORT bên dưới
+# (đặt trong môi trường hoặc file `.env` ở thư mục gốc repo). Mặc định giữ nguyên (ARCHITECTURE.md mục 15.3, A-139).
 name: dragonworld
 
 services:
@@ -11,7 +14,7 @@ services:
       POSTGRES_USER: dw
       POSTGRES_PASSWORD: dw_dev_password
     ports:
-      - '127.0.0.1:5432:5432'
+      - '127.0.0.1:${DW_PG_HOST_PORT:-5432}:5432'
     volumes:
       - dw-pg-data:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
@@ -24,7 +27,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - '127.0.0.1:6379:6379'
+      - '127.0.0.1:${DW_REDIS_HOST_PORT:-6379}:6379'
     volumes:
       - dw-redis-data:/data
     healthcheck:
@@ -36,8 +39,8 @@ services:
   mailpit:
     image: axllent/mailpit:v1.34
     ports:
-      - '127.0.0.1:1025:1025'
-      - '127.0.0.1:8025:8025'
+      - '127.0.0.1:${DW_SMTP_HOST_PORT:-1025}:1025'
+      - '127.0.0.1:${DW_MAILPIT_UI_HOST_PORT:-8025}:8025'
     healthcheck:
       test: ['CMD', '/mailpit', 'readyz']
       interval: 5s

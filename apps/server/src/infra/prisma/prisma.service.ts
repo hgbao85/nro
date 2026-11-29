@@ -11,7 +11,17 @@ export const PRISMA_GLOBAL_OMIT = {
   passwordResetToken: { tokenHash: true },
 } as const;
 
-type PrismaServiceOptions = { datasourceUrl: string; omit: typeof PRISMA_GLOBAL_OMIT };
+/**
+ * Mặc định cho mọi interactive transaction: chờ kết nối của pool tối đa 5 s (mặc định Prisma 2 s dễ hết khi tải dồn,
+ * ví dụ E2E song song), chạy tối đa 10 s. Hết hạn chờ → P2028 → 503 SERVICE_UNAVAILABLE (infra-errors.ts).
+ */
+export const PRISMA_TX_OPTIONS = { maxWait: 5_000, timeout: 10_000 } as const;
+
+type PrismaServiceOptions = {
+  datasourceUrl: string;
+  omit: typeof PRISMA_GLOBAL_OMIT;
+  transactionOptions: typeof PRISMA_TX_OPTIONS;
+};
 
 @Injectable()
 export class PrismaService extends PrismaClient<PrismaServiceOptions> implements OnModuleInit, OnApplicationShutdown {
@@ -20,7 +30,7 @@ export class PrismaService extends PrismaClient<PrismaServiceOptions> implements
   constructor(@InjectConfig() config: AppConfig) {
     // new PrismaClient() nạp lại apps/server/.env vào process.env: trả env về như trước (prisma-dotenv-guard.ts).
     const envBefore = snapshotEnv();
-    super({ datasourceUrl: config.DATABASE_URL, omit: PRISMA_GLOBAL_OMIT });
+    super({ datasourceUrl: config.DATABASE_URL, omit: PRISMA_GLOBAL_OMIT, transactionOptions: PRISMA_TX_OPTIONS });
     restoreEnv(envBefore);
   }
 

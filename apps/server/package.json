@@ -15,6 +15,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma generate && prisma db seed",
+    "seed:bots": "prisma generate && tsx prisma/seed-bots.ts",
     "db:reset": "prisma migrate reset --force"
   },
   "prisma": {
