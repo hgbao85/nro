@@ -57,6 +57,11 @@ export const ADMIN_SEED_MESSAGES: Readonly<Record<AdminSeedResult, string>> = {
   updated: 'Đã cập nhật mật khẩu tài khoản admin theo SEED_ADMIN_PASSWORD.',
   unchanged: 'Tài khoản admin đã có, không đổi.',
   skipped_production: 'NODE_ENV=production: không tạo tài khoản admin.',
-  skipped_no_password: 'Cảnh báo: thiếu SEED_ADMIN_PASSWORD, bỏ qua tài khoản admin (chạy pnpm bootstrap để sinh).',
+  // Đúng cả khi apps/server/.env đã có sẵn (QA-P1-06): bootstrap điền khoá SEED_* đang trống hoặc thiếu.
+  skipped_no_password:
+    'Cảnh báo: thiếu SEED_ADMIN_PASSWORD (chưa đặt hoặc để trống), bỏ qua tài khoản admin. Cách sửa: chạy ' +
+    'pnpm bootstrap (điền mật khẩu ngẫu nhiên cho SEED_ADMIN_PASSWORD, SEED_BOT_PASSWORD đang trống hoặc thiếu ' +
+    'trong apps/server/.env, không đổi giá trị đã có), hoặc tự đặt SEED_ADMIN_PASSWORD dài ' +
+    `${PASSWORD_MIN_LEN}–${PASSWORD_MAX_LEN} ký tự trong apps/server/.env hay biến môi trường rồi chạy pnpm db:seed.`,
   skipped_invalid_password: `Cảnh báo: SEED_ADMIN_PASSWORD phải dài ${PASSWORD_MIN_LEN}–${PASSWORD_MAX_LEN} ký tự, bỏ qua tài khoản admin.`,
 };

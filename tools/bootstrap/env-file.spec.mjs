@@ -122,13 +122,14 @@ describe('ensureEnvFile', () => {
     expect(readFileSync(examplePath, 'utf8')).toBe(EXAMPLE);
   });
 
-  it('không bao giờ sửa .env đã có', async () => {
+  it('không bao giờ đổi giá trị đã có: .env đủ SEED_* thì không ghi file (khoá trống mới được điền, QA-P1-06)', async () => {
     writeFileSync(examplePath, EXAMPLE);
-    writeFileSync(envPath, 'SEED_ADMIN_PASSWORD=\nCUSTOM=1\n');
+    const own = 'SEED_ADMIN_PASSWORD=my-own-password\nCUSTOM=1\nSEED_BOT_PASSWORD="bot pass" # của tôi\n';
+    writeFileSync(envPath, own);
     const before = statSync(envPath).mtimeMs;
     const result = await ensureEnvFile({ examplePath, envPath, makeSecret: () => generateSecret() });
     expect(result).toEqual({ status: 'kept' });
-    expect(readFileSync(envPath, 'utf8')).toBe('SEED_ADMIN_PASSWORD=\nCUSTOM=1\n');
+    expect(readFileSync(envPath, 'utf8')).toBe(own);
     expect(statSync(envPath).mtimeMs).toBe(before);
   });
 
@@ -149,8 +150,13 @@ describe('ensureEnvFile', () => {
   });
 
   it('đã có .env thì không cần .env.example', async () => {
-    writeFileSync(envPath, 'A=1\n');
+    writeFileSync(envPath, 'A=1\nSEED_ADMIN_PASSWORD=a-password\nSEED_BOT_PASSWORD=b-password\n');
     expect(await ensureEnvFile({ examplePath, envPath, makeSecret: () => 'x' })).toEqual({ status: 'kept' });
+    writeFileSync(envPath, 'A=1\n');
+    expect(await ensureEnvFile({ examplePath, envPath, makeSecret: () => 'x' })).toEqual({
+      status: 'filled',
+      generated: ['SEED_ADMIN_PASSWORD', 'SEED_BOT_PASSWORD'],
+    });
   });
 });
 

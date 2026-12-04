@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '@prisma/client';
-import { seedAdmin } from './admin.seed';
+import { PASSWORD_MAX_LEN, PASSWORD_MIN_LEN } from '@dw/shared';
+import { ADMIN_SEED_MESSAGES, seedAdmin } from './admin.seed';
 import { buildSeedAnnouncements, SEED_ANNOUNCEMENT_IDS, seedAnnouncements } from './announcements.seed';
 import { readTermsContent, seedTerms, TERMS_VERSION } from './terms.seed';
 
@@ -57,6 +58,16 @@ describe('admin seed (DATABASE.md mục 11.3, AR-19)', () => {
     expect(await seedAdmin(prisma, { nodeEnv: 'development', password: undefined })).toBe('skipped_no_password');
     expect(await seedAdmin(prisma, { nodeEnv: 'development', password: 'short' })).toBe('skipped_invalid_password');
     expect(account.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('cảnh báo thiếu mật khẩu chỉ đúng hai cách sửa: pnpm bootstrap, hoặc tự đặt rồi pnpm db:seed (QA-P1-06)', () => {
+    const text = ADMIN_SEED_MESSAGES.skipped_no_password;
+    expect(text).toMatch(/^Cảnh báo: thiếu SEED_ADMIN_PASSWORD/);
+    expect(text).toContain('chạy pnpm bootstrap (điền mật khẩu ngẫu nhiên');
+    expect(text).toContain('không đổi giá trị đã có');
+    expect(text).toContain(`tự đặt SEED_ADMIN_PASSWORD dài ${PASSWORD_MIN_LEN}–${PASSWORD_MAX_LEN} ký tự`);
+    expect(text).toMatch(/rồi chạy pnpm db:seed\.$/);
+    expect(text).not.toContain('để sinh');
   });
 
   it('tạo khi chưa có; chạy lại cùng mật khẩu → không đổi; mật khẩu mới → cập nhật hash', async () => {

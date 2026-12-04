@@ -1,6 +1,9 @@
-// Playwright E2E (D-04, ROADMAP P1-52, ARCHITECTURE.md mục 15.2): `webServer` tự bật server NestJS ở :3001 trên DB
-// dragonworld_test + Redis /1 và client Vite ở :CLIENT_PORT (mặc định 5180) với proxy /api, /socket.io trỏ tới 3001;
-// `globalSetup` reset dữ liệu test bằng resetTestData() (DATABASE.md mục 8.6).
+// Playwright E2E (D-04, ROADMAP P1-52, ARCHITECTURE.md mục 15.2): `webServer` tự bật server NestJS ở
+// :DW_E2E_SERVER_PORT (mặc định 3001) trên DB dragonworld_test + Redis /1 và client Vite ở :CLIENT_PORT (mặc định 5180)
+// với proxy /api, /socket.io trỏ tới cổng server đó; `globalSetup` reset dữ liệu test bằng resetTestData()
+// (DATABASE.md mục 8.6). Hai cổng chỉ đọc từ env của tiến trình (không đọc apps/server/.env), để lượt e2e thứ hai
+// (bản clone khác, ROADMAP R1-09) đổi cổng được; DB test và Redis của lượt đó phải là đích riêng (ARCHITECTURE.md
+// mục 15.3): resetTestData() của lượt này xoá sạch DB test và Redis /1 mà lượt kia đang dùng.
 // Chạy trên trình duyệt có sẵn của máy thay cho Chromium của Playwright: DW_E2E_CHANNEL=msedge (hoặc chrome).
 import { createRequire } from 'node:module';
 import { defineConfig, devices } from '@playwright/test';
@@ -11,8 +14,27 @@ const { assertTestDatabaseUrl, assertTestRedisUrl, resolveTestTargets } = loadSe
   './apps/server/test/support/test-targets',
 ) as typeof import('./apps/server/test/support/test-targets');
 
-const SERVER_PORT = 3001;
-const CLIENT_PORT = Number(process.env.CLIENT_PORT ?? 5180);
+/**
+ * Cổng lấy từ env của tiến trình; rỗng hoặc chỉ có khoảng trắng nghĩa là mặc định, cổng sai thì dừng với thông báo
+ * nêu tên biến (cùng quy tắc với apps/client/config/dev-server-env.ts).
+ */
+function portFromEnv(name: string, fallback: number): number {
+  const value = process.env[name]?.trim();
+  if (value === undefined || value === '') return fallback;
+  const port = Number(value);
+  if (!/^\d+$/.test(value) || port < 1 || port > 65_535) {
+    throw new Error(`${name}="${value}" không phải cổng hợp lệ (1–65535). Sửa trong env của shell trước khi chạy e2e.`);
+  }
+  return port;
+}
+
+const SERVER_PORT = portFromEnv('DW_E2E_SERVER_PORT', 3001);
+const CLIENT_PORT = portFromEnv('CLIENT_PORT', 5180);
+if (SERVER_PORT === CLIENT_PORT) {
+  throw new Error(
+    `DW_E2E_SERVER_PORT và CLIENT_PORT đang trùng nhau (${SERVER_PORT}); server và client e2e cần hai cổng khác nhau.`,
+  );
+}
 const CLIENT_URL = `http://localhost:${CLIENT_PORT}`; // = PUBLIC_APP_URL: link đặt lại mật khẩu trỏ về đây
 const CLIENT_URL_IPV4 = `http://127.0.0.1:${CLIENT_PORT}`; // origin thứ hai cho kiểm thử "2 trình duyệt" (D-06)
 const IS_CI = process.env.CI !== undefined && process.env.CI !== '' && process.env.CI !== 'false';
@@ -108,7 +130,8 @@ export default defineConfig({
       // thay cho vài trăm module ES, nên tải trang ổn định khi nhiều worker chạy song song trên máy bận. Build vào
       // apps/client/dist/e2e (đã nằm trong ignore) với NODE_ENV=development để giữ import.meta.env.DEV như lúc dev
       // (D-18). `vite preview` dùng lại host 127.0.0.1 và proxy /api, /socket.io của mục server trong vite.config.ts;
-      // đích proxy đọc PORT (ARCHITECTURE.md mục 15.4).
+      // đích proxy đọc PORT, ở đây là cổng server e2e (ARCHITECTURE.md mục 15.4). Env của tiến trình thắng
+      // apps/server/.env nên PORT, CLIENT_PORT trong file đó không kéo client e2e về cổng dev.
       command:
         'pnpm --filter @dw/client exec vite build --outDir dist/e2e --emptyOutDir && ' +
         `pnpm --filter @dw/client exec vite preview --outDir dist/e2e --port ${CLIENT_PORT} --strictPort`,

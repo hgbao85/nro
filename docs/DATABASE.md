@@ -2059,7 +2059,7 @@ RC = `ReadCommitted` (mặc định PostgreSQL). "Retry" = số lần chạy l�
 | `pnpm db:reset` | `prisma migrate reset --force` | Xoá sạch DB dev, migrate lại, seed. Lệnh phá dữ liệu: chỉ người dùng chạy; session Code (AI agent) không tự chạy và không tự đặt biến đồng ý thay người dùng, vì từ Prisma 6.15 CLI chặn lệnh này khi phát hiện đang chạy dưới AI agent |
 | `pnpm db:seed` | `prisma generate` rồi `prisma db seed` → `tsx prisma/seed.ts` | Chạy lại seed (idempotent) |
 
-`DATABASE_URL` dev mặc định: `postgresql://dw:dw_dev_password@localhost:5432/dragonworld?schema=public&connection_limit=10` (chỉ dev, D-17); test dùng `DATABASE_URL_TEST` trỏ DB `dragonworld_test` (D-04).
+`DATABASE_URL` dev mặc định: `postgresql://dw:dw_dev_password@127.0.0.1:5432/dragonworld?schema=public&connection_limit=10` (chỉ dev, D-17; host `127.0.0.1` vì PostgreSQL của compose chỉ bind IPv4, A-63, còn Prisma nối `localhost` qua `::1` trước nên chậm thêm khoảng 2 s mỗi kết nối trên Windows); test dùng `DATABASE_URL_TEST` trỏ DB `dragonworld_test` (D-04).
 
 ### 8.2 Đặt tên
 

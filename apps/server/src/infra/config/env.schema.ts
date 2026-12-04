@@ -134,6 +134,7 @@ export const envSchema = z.object({
   MAINTENANCE_MODE: flag(false),
   DEV_TOOLS: flag(false),
   METRICS_LOG_INTERVAL_MS: int(10_000, 1000, DAY_MS),
+  // `localhost` theo D-17; MailService nối `localhost` qua 127.0.0.1 (QA-P1-07, mail/smtp-transport-options.ts)
   SMTP_HOST: z.string().min(1).default('localhost'),
   SMTP_PORT: int(1025, 1, 65_535),
   MAIL_FROM: z.string().min(3).default(DEV_MAIL_FROM),

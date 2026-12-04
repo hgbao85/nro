@@ -79,6 +79,53 @@ describe('pnpm bootstrap', () => {
     expect(calls.out.join('\n')).toContain('giữ nguyên, không ghi đè');
   });
 
+  it('.env đã có với SEED_* trống/thiếu (QA-P1-06): điền, chỉ in tên khoá, không in giá trị; lần hai giữ nguyên', async () => {
+    writeExample();
+    const own = '# copy từ .env.example để đổi cổng\r\nPORT=13000\r\nSEED_ADMIN_PASSWORD=\r\n';
+    writeFileSync(envPath, own);
+    const markers = ['LeakCheckAdminValue0123456789abcd', 'LeakCheckBotValue0123456789abcdef'];
+    const { deps, calls } = fakes();
+    expect(await main({ ...deps, makeSecret: () => markers.shift() ?? 'unexpected' })).toBe(0);
+    const env = readFileSync(envPath, 'utf8');
+    expect(env).toBe(
+      '# copy từ .env.example để đổi cổng\r\nPORT=13000\r\nSEED_ADMIN_PASSWORD=LeakCheckAdminValue0123456789abcd\r\n' +
+        'SEED_BOT_PASSWORD=LeakCheckBotValue0123456789abcdef\r\n',
+    );
+    const output = [...calls.out, ...calls.err].join('\n');
+    expect(output).toContain(
+      'chỉ điền mật khẩu ngẫu nhiên cho khoá đang trống hoặc thiếu: SEED_ADMIN_PASSWORD, SEED_BOT_PASSWORD',
+    );
+    expect(output).not.toMatch(/LeakCheck/);
+    expect(calls.commands).toEqual(ALL_COMMANDS);
+
+    const again = fakes();
+    expect(await main(again.deps)).toBe(0);
+    expect(readFileSync(envPath, 'utf8')).toBe(env);
+    expect(again.calls.out.join('\n')).toContain('giữ nguyên, không ghi đè');
+  });
+
+  it('SEED_* đặt ở biến môi trường của tiến trình: không điền khoá đó vào .env, không in giá trị', async () => {
+    writeExample();
+    writeFileSync(envPath, 'SEED_ADMIN_PASSWORD=\nSEED_BOT_PASSWORD=\n');
+    const { deps, calls } = fakes({ processEnv: { SEED_ADMIN_PASSWORD: 'FromProcessEnvValue123' } });
+    expect(await main({ ...deps, makeSecret: () => 'GeneratedBotValue0123456789abcdef' })).toBe(0);
+    expect(readFileSync(envPath, 'utf8')).toBe(
+      'SEED_ADMIN_PASSWORD=\nSEED_BOT_PASSWORD=GeneratedBotValue0123456789abcdef\n',
+    );
+    const output = calls.out.join('\n');
+    expect(output).toContain('SEED_ADMIN_PASSWORD đã đặt ở biến môi trường của tiến trình');
+    expect(output).not.toMatch(/FromProcessEnvValue|GeneratedBotValue/);
+  });
+
+  it('không điền được .env (file UTF-16): cảnh báo rồi vẫn chạy tiếp các bước', async () => {
+    writeExample();
+    writeFileSync(envPath, Buffer.from('SEED_ADMIN_PASSWORD=\r\n', 'utf16le'));
+    const { deps, calls } = fakes();
+    expect(await main(deps)).toBe(0);
+    expect(calls.out.join('\n')).toContain('Cảnh báo: apps/server/.env có byte NUL');
+    expect(calls.commands).toEqual(ALL_COMMANDS);
+  });
+
   it('không truyền DATABASE_URL cho lệnh con khi .env đã có (Prisma tự đọc .env)', async () => {
     writeExample();
     const { deps, calls } = fakes({ processEnv: { PATH: 'x' } });
@@ -90,7 +137,7 @@ describe('pnpm bootstrap', () => {
     writeExample('SEED_ADMIN_PASSWORD=\nSEED_BOT_PASSWORD=\n');
     const { deps, calls } = fakes();
     expect(await main(deps)).toBe(0);
-    expect(calls.waits[0]?.target).toEqual({ host: 'localhost', port: 5432, user: 'dw', database: 'dragonworld' });
+    expect(calls.waits[0]?.target).toEqual({ host: '127.0.0.1', port: 5432, user: 'dw', database: 'dragonworld' });
     expect(calls.envs[1]?.DATABASE_URL).toMatch(/^postgresql:\/\/dw:/);
   });
 

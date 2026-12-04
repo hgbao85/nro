@@ -1,10 +1,12 @@
 // Lấy DATABASE_URL cho bước chờ PostgreSQL và migrate (ARCHITECTURE.md mục 15.1, DATABASE.md mục 8.1).
 // Thứ tự ưu tiên giống Prisma và dotenv: biến môi trường của tiến trình > apps/server/.env > mặc định dev.
 // Không bao giờ in mật khẩu trong URL: thông báo lỗi chỉ nêu host và cổng.
+// Mặc định trùng DEV_DATABASE_URL của server (apps/server/src/infra/config/dev-defaults.ts): host 127.0.0.1 vì
+// PostgreSQL của compose chỉ bind IPv4 (A-63), còn Prisma nối `localhost` qua `::1` trước (QA-P1-07).
 import { BootstrapError } from './errors.mjs';
 
 export const DEFAULT_DATABASE_URL =
-  'postgresql://dw:dw_dev_password@localhost:5432/dragonworld?schema=public&connection_limit=10';
+  'postgresql://dw:dw_dev_password@127.0.0.1:5432/dragonworld?schema=public&connection_limit=10';
 const DEFAULT_PORT = 5432;
 
 /**

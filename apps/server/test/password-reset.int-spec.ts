@@ -22,7 +22,7 @@ import {
   sidOf,
   type TestUser,
 } from './support/auth-http';
-import { countMessagesFor, resetLinkOf, waitForMessage } from './support/auth-mailpit';
+import { countMessagesFor, messageIdsFor, resetLinkOf, waitForNewMessage } from './support/auth-mailpit';
 import { failNextMultiExec } from './support/redis-faults';
 import { resetTestData } from './support/reset-test-data';
 import { createTestApp, type TestApp } from './support/test-app';
@@ -49,13 +49,21 @@ const forgot = (email: string) => http(t.app).post('/api/auth/forgot-password').
 const reset = (token: string, newPassword = NEW_PASSWORD) =>
   http(t.app).post('/api/auth/reset-password').send({ token, newPassword });
 
-async function requestToken(user: TestUser, count = 1): Promise<string> {
+/** Gửi quên mật khẩu, trả token trong ĐÚNG thư do yêu cầu này sinh ra (thư có ID mới, không đoán theo thời gian). */
+async function requestToken(user: TestUser): Promise<string> {
+  const before = await messageIdsFor(user.email);
   const res = await forgot(user.email);
   expect([res.status, res.body]).toEqual([200, { ok: true }]);
   await t.app.get(PasswordResetService).flush();
-  const mail = await waitForMessage(user.email, 5000, count);
+  const mail = await waitForNewMessage(user.email, before);
   return resetLinkOf(mail.text).token;
 }
+
+/** Hash của các token chưa dùng của tài khoản (yêu cầu mới nhất phải là token sống duy nhất). */
+const liveTokenHashes = async (accountId: string): Promise<string[]> =>
+  (await prisma.passwordResetToken.findMany({ where: { accountId, usedAt: null }, select: { tokenHash: true } })).map(
+    (r) => r.tokenHash,
+  );
 
 describe('POST /api/auth/forgot-password + /api/auth/reset-password (NT1-11)', () => {
   it('mail tới Mailpit ≤ 5 s với link ${PUBLIC_APP_URL}/reset-password?token=<43>; DB chỉ lưu SHA-256, hạn 30 phút', async () => {
@@ -63,7 +71,7 @@ describe('POST /api/auth/forgot-password + /api/auth/reset-password (NT1-11)', (
     const started = Date.now();
     const res = await forgot(`  ${user.email.toUpperCase()} `);
     expect([res.status, res.body]).toEqual([200, { ok: true }]);
-    const mail = await waitForMessage(user.email, 5000);
+    const mail = await waitForNewMessage(user.email); // người nhận mới tinh: chưa có thư nào
     expect(Date.now() - started).toBeLessThan(5000);
     const { link, token } = resetLinkOf(mail.text);
     expect(link).toBe(`${t.config.PUBLIC_APP_URL}/reset-password?token=${token}`);
@@ -172,9 +180,11 @@ describe('POST /api/auth/forgot-password + /api/auth/reset-password (NT1-11)', (
 
   it('token dùng lại, sửa 1 ký tự, hết hạn, hoặc cũ hơn token mới nhất → 400 RESET_TOKEN_INVALID', async () => {
     const { user, accountId } = await registered(t.app, newUser('rt'));
-    const first = await requestToken(user, 1);
-    const latest = await requestToken(user, 2);
+    const first = await requestToken(user);
+    expect(await liveTokenHashes(accountId)).toEqual([sha256Hex(first)]);
+    const latest = await requestToken(user);
     expect(latest).not.toBe(first);
+    expect(await liveTokenHashes(accountId)).toEqual([sha256Hex(latest)]); // thư vừa đọc mang đúng token sống
     const old = await reset(first);
     expect([old.status, errorCodeOf(old)]).toEqual([400, 'RESET_TOKEN_INVALID']);
     const flipped = `${latest.slice(0, -1)}${latest.endsWith('A') ? 'B' : 'A'}`;
@@ -182,7 +192,8 @@ describe('POST /api/auth/forgot-password + /api/auth/reset-password (NT1-11)', (
     expect((await reset(latest)).status).toBe(200);
     expect(errorCodeOf(await reset(latest, 'another-pass-99'))).toBe('RESET_TOKEN_INVALID');
 
-    const third = await requestToken(user, 3);
+    const third = await requestToken(user);
+    expect(await liveTokenHashes(accountId)).toEqual([sha256Hex(third)]);
     await prisma.passwordResetToken.updateMany({
       where: { accountId, usedAt: null },
       data: { expiresAt: new Date(Date.now() - 1000) },

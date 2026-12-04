@@ -1076,8 +1076,8 @@ Nạp `.env`: chỉ `loadEnvFileIfPresent` (`infra/config/env-file.ts`, gọi �
 | `PORT` | Cổng HTTP + Socket.IO; Vite dev cũng đọc để đặt đích proxy `/api`, `/socket.io` | `3000` | Tuỳ hạ tầng |
 | `CLIENT_PORT` | Cổng Vite dev (và `vite preview` của client E2E, A-176); đọc bởi `apps/client/vite.config.ts` (xem đoạn dưới bảng) và `playwright.config.ts` | `5173` (`pnpm dev`); `5180` khi Playwright tự bật client ([ROADMAP.md](ROADMAP.md) P1-52) | Không dùng |
 | `CORS_ORIGINS` | Origin cho phép, phân tách bằng dấu phẩy; dùng cho CORS, Socket.IO, kiểm `Origin` (D-06) | `http://localhost:5173,http://127.0.0.1:5173` | Bắt buộc |
-| `DATABASE_URL` | PostgreSQL chính | `postgresql://dw:dw_dev_password@localhost:5432/dragonworld?schema=public&connection_limit=10` | Bắt buộc |
-| `DATABASE_URL_TEST` | DB cho `test:e2e` (D-04) | `postgresql://dw:dw_dev_password@localhost:5432/dragonworld_test?schema=public&connection_limit=10` | Không dùng |
+| `DATABASE_URL` | PostgreSQL chính | `postgresql://dw:dw_dev_password@127.0.0.1:5432/dragonworld?schema=public&connection_limit=10` | Bắt buộc |
+| `DATABASE_URL_TEST` | DB cho `test:e2e` (D-04) | `postgresql://dw:dw_dev_password@127.0.0.1:5432/dragonworld_test?schema=public&connection_limit=10` | Không dùng |
 | `REDIS_URL` | Redis, DB index nằm trong URL | `redis://localhost:6379/0` (test: `/1`) | Bắt buộc |
 | `JWT_ACCESS_SECRET` | Khoá HS256 | chuỗi dev cố định trong `.env.example` | Bắt buộc, ≥ 32 ký tự |
 | `REFRESH_TOKEN_SECRET` | Khoá HMAC-SHA256 ký refresh token `dw_rt` (D-17, D-43); dùng khoá riêng, không dùng chung với `JWT_ACCESS_SECRET`. Đổi khoá thì mọi refresh token đang có thành MAC sai (401, không thu hồi phiên), người chơi phải đăng nhập lại | chuỗi dev cố định trong `.env.example` | Bắt buộc, ≥ 32 ký tự |
@@ -1120,18 +1120,20 @@ Nạp `.env`: chỉ `loadEnvFileIfPresent` (`infra/config/env-file.ts`, gọi �
 | `MAINTENANCE_MODE` | Chặn đăng ký, đăng nhập, refresh (không xoay token, D-43) và kết nối game trừ `ADMIN`; đăng ký luôn bị chặn; đổi cần restart (D-14, D-31) | `false` | |
 | `DEV_TOOLS` | Bật `/api/dev/*`; bị bỏ qua nếu `NODE_ENV` khác `development` (D-16, D-19) | `false` | Bị bỏ qua |
 | `METRICS_LOG_INTERVAL_MS` | Chu kỳ ghi log metrics (D-19) | `10000` | |
-| `SMTP_HOST` / `SMTP_PORT` | SMTP | `localhost` / `1025` (Mailpit) | Bắt buộc |
+| `SMTP_HOST` / `SMTP_PORT` | SMTP. `SMTP_HOST=localhost` (không phân biệt hoa thường, cho phép dấu chấm cuối) được `MailService` nối tới `127.0.0.1`; SNI và kiểm chứng chỉ TLS vẫn theo `localhost` (`apps/server/src/infra/mail/smtp-transport-options.ts`, QA-P1-07) | `localhost` / `1025` (Mailpit) | Bắt buộc |
 | `MAIL_FROM` | Người gửi | `Dragon World <no-reply@dragonworld.local>` | Bắt buộc |
 | `PUBLIC_APP_URL` | Gốc URL trong link đặt lại mật khẩu | `http://localhost:5173` | Bắt buộc |
 | `GAME_INSTANCE_ID` | Định danh tiến trình game (presence, log, metrics) | `game-1` | Duy nhất mỗi tiến trình |
 | `LOG_LEVEL` | Mức log pino | `info` | |
-| `SEED_ADMIN_PASSWORD` | Mật khẩu admin seed; không có mặc định trong code | `pnpm bootstrap` sinh ngẫu nhiên (AR-19) | Không dùng (seed không tạo admin khi `NODE_ENV=production`, [DATABASE.md](DATABASE.md) mục 11.3) |
-| `SEED_BOT_PASSWORD` | Mật khẩu chung của bot `bot001…` (D-20) | `pnpm bootstrap` sinh ngẫu nhiên | Không dùng |
+| `SEED_ADMIN_PASSWORD` | Mật khẩu admin seed; không có mặc định trong code | `pnpm bootstrap` sinh ngẫu nhiên khi tạo `.env` hoặc khi khoá đang trống/thiếu (AR-19) | Không dùng (seed không tạo admin khi `NODE_ENV=production`, [DATABASE.md](DATABASE.md) mục 11.3) |
+| `SEED_BOT_PASSWORD` | Mật khẩu chung của bot `bot001…` (D-20) | `pnpm bootstrap` sinh ngẫu nhiên khi tạo `.env` hoặc khi khoá đang trống/thiếu | Không dùng |
 | `SEED_BOT_COUNT` | Số tài khoản bot | `20` | Không dùng |
+
+Host mặc định khi nối tới dịch vụ compose (chỉ bind `127.0.0.1`, A-63): PostgreSQL dùng `127.0.0.1`; Redis và SMTP giữ `localhost` theo D-17. Lý do (đo trên Windows 11 + Node 22, nơi `localhost` phân giải ra `::1` trước): nodemailer tự phân giải host rồi chỉ nối một địa chỉ (`::1`), nên không tới được Mailpit; vì vậy `MailService` nối `localhost` qua `127.0.0.1`. Query engine của Prisma thử lần lượt các địa chỉ, nhưng lần nối bị từ chối tới `::1` mất khoảng 2 s, nên mỗi kết nối mới của pool chậm thêm khoảng 2 s (`mail.int-spec` từ 14,4 s xuống 6,2 s sau khi đổi sang `127.0.0.1`). ioredis, `fetch` (đọc API Mailpit) và proxy Vite đi qua `net.connect` của Node 22 (`autoSelectFamily` bật sẵn) nên tự thử `127.0.0.1` ngay khi `::1` bị từ chối, không cần đổi ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-190).
 
 Vite dev đọc `PORT` và `CLIENT_PORT` cùng nguồn với server (`apps/client/config/dev-server-env.ts`): env của tiến trình (kể cả giá trị rỗng) > `apps/server/.env` > mặc định `3000`/`5173`; giá trị rỗng nghĩa là mặc định, cổng không hợp lệ thì Vite dừng với thông báo nêu tên biến. Vite chỉ đọc file, không nạp file vào `process.env`. Thông báo cuối của `pnpm bootstrap` in URL theo cùng thứ tự (`tools/bootstrap/dev-ports.mjs`).
 
-Biến chỉ test đọc, không thuộc schema của server: `MAILPIT_URL` là gốc API Mailpit mà test integration của server và e2e dùng để đọc thư, mặc định `http://localhost:8025`. Lượt test không nạp `.env` (xem trên), nên đặt biến này trong env của tiến trình; `.env.example` chỉ ghi nó ở dạng comment. Biến cổng host của Docker Compose (`DW_*_HOST_PORT`) ở mục 15.3.
+Biến chỉ test đọc, không thuộc schema của server: `MAILPIT_URL` là gốc API Mailpit mà test integration của server và e2e dùng để đọc thư, mặc định `http://localhost:8025`. Lượt test không nạp `.env` (xem trên), nên đặt biến này trong env của tiến trình; `.env.example` chỉ ghi nó ở dạng comment. Mailpit chạy ở cổng hoặc máy khác thì đặt cả `SMTP_PORT` (và `SMTP_HOST` nếu khác máy) lẫn `MAILPIT_URL` trong env của tiến trình test, vì lượt test không nạp `.env`. Biến chỉ `playwright.config.ts` đọc, không thuộc schema của server: `DW_E2E_SERVER_PORT` là cổng của server mà Playwright tự bật, mặc định `3001`. `webServer` truyền nó thành `PORT` cho server và cho client E2E (đích proxy `/api`, `/socket.io`) và dùng nó cho `webServer.url`; `CLIENT_PORT` (mặc định `5180` khi chạy Playwright) sinh `CORS_ORIGINS` và `PUBLIC_APP_URL` của server E2E. Hai biến này chỉ lấy từ env của tiến trình (Playwright không đọc `apps/server/.env`); giá trị rỗng nghĩa là mặc định; cổng ngoài 1–65535 hoặc hai cổng trùng nhau thì Playwright dừng ngay với thông báo nêu tên biến. `DW_E2E_CHANNEL` ở mục 15.2. Biến cổng host của Docker Compose (`DW_*_HOST_PORT`) ở mục 15.3.
 
 Client chỉ có biến công khai `VITE_APP_VERSION` (gửi trong `clientVersion`). Không có bí mật nào ở frontend.
 
@@ -1140,7 +1142,8 @@ Client chỉ có biến công khai `VITE_APP_VERSION` (gửi trong `clientVersio
 ```bash
 docker compose up -d   # postgres, redis, mailpit (D-03, D-33)
 pnpm install
-pnpm bootstrap         # tools/bootstrap: tạo apps/server/.env từ .env.example nếu chưa có (sinh SEED_*_PASSWORD),
+pnpm bootstrap         # tools/bootstrap: tạo apps/server/.env từ .env.example nếu chưa có (sinh SEED_*_PASSWORD);
+                       # .env đã có thì chỉ điền SEED_*_PASSWORD đang trống hoặc thiếu, không đổi giá trị đã có (A-192);
                        # chờ Postgres sẵn sàng (≤ 60 s), prisma migrate deploy, seed; chạy lại nhiều lần vẫn an toàn
 pnpm dev               # shared tsc --watch + server :3000 + client :5173 (cổng theo PORT, CLIENT_PORT ở mục 15.1)
 ```
@@ -1148,7 +1151,7 @@ pnpm dev               # shared tsc --watch + server :3000 + client :5173 (cổn
 | Lệnh | Việc làm |
 |---|---|
 | `pnpm test:unit` | Vitest unit của mọi package; không cần Docker (D-04) |
-| `pnpm test:e2e` | Vitest integration của server trên `dragonworld_test` + Redis `/1`, sau đó `playwright install chromium firefox webkit` (chỉ tải ở lần đầu, cần mạng) rồi Playwright; Playwright tự bật server (bản build) và client (bản build qua `vite preview`, A-176) bằng `webServer`, `globalSetup` (`e2e/global-setup.ts`) reset `dragonworld_test` + Redis `/1` và seed tối thiểu (điều khoản, thông báo) bằng cùng hàm `resetTestData()` với Vitest integration ([DATABASE.md](DATABASE.md) mục 8.6); cần Docker đang chạy (D-04). Máy không tải được trình duyệt của Playwright: đặt `DW_E2E_CHANNEL=msedge` (hoặc `chrome`) để project `chromium` chạy trên trình duyệt cài sẵn rồi chạy riêng phần Playwright bằng `pnpm test:playwright --project=chromium` (không gọi `playwright install`); `MAILPIT_URL` (mặc định `http://localhost:8025`) là gốc API Mailpit mà test integration và E2E đọc thư |
+| `pnpm test:e2e` | Vitest integration của server trên `dragonworld_test` + Redis `/1` (kèm ngưỡng độ phủ dòng `modules/auth` ≥ 80%, NT1-06, A-189), sau đó `playwright install chromium firefox webkit` (chỉ tải ở lần đầu, cần mạng) rồi Playwright; Playwright tự bật server (bản build) và client (bản build qua `vite preview`, A-176) bằng `webServer`, `globalSetup` (`e2e/global-setup.ts`) reset `dragonworld_test` + Redis `/1` và seed tối thiểu (điều khoản, thông báo) bằng cùng hàm `resetTestData()` với Vitest integration ([DATABASE.md](DATABASE.md) mục 8.6); cần Docker đang chạy (D-04). Máy không tải được trình duyệt của Playwright: đặt `DW_E2E_CHANNEL=msedge` (hoặc `chrome`) để project `chromium` chạy trên trình duyệt cài sẵn rồi chạy riêng phần Playwright bằng `pnpm test:playwright --project=chromium` (không gọi `playwright install`); `MAILPIT_URL` (mặc định `http://localhost:8025`) là gốc API Mailpit mà test integration và E2E đọc thư; cổng của stack E2E là `DW_E2E_SERVER_PORT` (server, mặc định `3001`) và `CLIENT_PORT` (client, mặc định `5180`), đặt trong env của tiến trình (mục 15.1, 15.3) |
 | `pnpm test` | Chạy `test:unit` rồi `test:e2e` |
 | `pnpm db:migrate` / `db:seed` / `db:reset` | Prisma migrate dev / seed / reset; `db:reset` phá dữ liệu nên chỉ người dùng chạy ([DATABASE.md](DATABASE.md) mục 8.1) |
 | `pnpm db:backup` (GĐ3) | pg_dump ([DATABASE.md](DATABASE.md) mục 9) |
@@ -1182,6 +1185,7 @@ Chạy stack thứ hai song song trên cùng máy (ví dụ QA trên bản clone
 - Đổi tên project bằng `COMPOSE_PROJECT_NAME` hoặc `docker compose -p <tên>`. Hai cách này ưu tiên hơn khoá `name`, nên container và volume có tên riêng (ví dụ `<tên>_dw-pg-data`).
 - Đổi cổng host bằng `DW_PG_HOST_PORT`, `DW_REDIS_HOST_PORT`, `DW_SMTP_HOST_PORT`, `DW_MAILPIT_UI_HOST_PORT` (mặc định 5432, 6379, 1025, 8025; vẫn bind `127.0.0.1`). Đặt trong môi trường của shell hoặc file `.env` ở thư mục gốc repo (Compose tự đọc; đã có trong `.gitignore`).
 - Trỏ server và test sang cổng mới bằng các biến sẵn có: `DATABASE_URL`, `DATABASE_URL_TEST`, `REDIS_URL` (test vẫn phải là DB index 1), `SMTP_PORT`, `MAILPIT_URL` (test đọc thư), `PORT`, `CLIENT_PORT`, `CORS_ORIGINS`, `PUBLIC_APP_URL`. Đặt trong `apps/server/.env` của bản đó, hoặc trong môi trường tiến trình (biến môi trường tiến trình luôn ưu tiên hơn `.env`).
+- Lượt Playwright của bản thứ hai: đặt `DW_E2E_SERVER_PORT` và `CLIENT_PORT` trong env của tiến trình (ví dụ PowerShell `$env:DW_E2E_SERVER_PORT='3002'; $env:CLIENT_PORT='5181'`), vì `playwright.config.ts` không đọc `apps/server/.env` và tự sinh `PORT`, `CORS_ORIGINS`, `PUBLIC_APP_URL` của server E2E từ hai biến này; `DATABASE_URL_TEST`, `REDIS_URL` (DB index 1) và `MAILPIT_URL` cũng đặt trong env của tiến trình. Hai lượt E2E chỉ chạy song song được khi mỗi lượt ở một bản checkout riêng (cùng bản thì dùng chung `apps/client/dist/e2e`, `test-results/`, `playwright-report/`) và có DB test, Redis riêng: `test:int` và `globalSetup` gọi `resetTestData()`, xoá sạch DB test và Redis `/1` mà lượt kia đang dùng. Mailpit dùng chung được cho phần Playwright vì spec E2E lọc thư theo địa chỉ người nhận duy nhất ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-191).
 
 ### 15.4 Vite khi dev: proxy và alias `@dw/shared`
 
@@ -1401,7 +1405,7 @@ Các lựa chọn ở GĐ1 giúp scale được về sau:
 | AR-16 | Overlay mất kết nối hiện sau 1 s; nút "Thử lại" sau 60 s; thêm `data-testid` `reconnect-retry`, `kicked-dialog` |
 | AR-17 | GĐ1 `trust proxy = false`, IP lấy từ socket TCP (`req.socket.remoteAddress`, `socket.handshake.address`), không tin `X-Forwarded-For`, proxy Vite không bật `xfwd`; GĐ9 sau reverse proxy: `trust proxy` = danh sách IP proxy cụ thể qua env `TRUST_PROXY_IPS`, không dùng `'loopback'` |
 | AR-18 | `docker-compose.yml` có `name: dragonworld` |
-| AR-19 | `pnpm bootstrap` sinh ngẫu nhiên `SEED_ADMIN_PASSWORD` và `SEED_BOT_PASSWORD` khi tạo `.env`; thiếu `SEED_ADMIN_PASSWORD` thì `pnpm db:seed` bỏ qua admin và log cảnh báo; thiếu `SEED_BOT_PASSWORD` thì `pnpm seed:bots` thoát mã 1; production không tạo admin và `seed:bots` từ chối chạy ([DATABASE.md](DATABASE.md) mục 11.3, NT1-41) |
+| AR-19 | `pnpm bootstrap` sinh ngẫu nhiên `SEED_ADMIN_PASSWORD` và `SEED_BOT_PASSWORD` khi tạo `.env`; `.env` đã có thì điền hai khoá này khi đang trống hoặc thiếu (không đổi giá trị đã có, log chỉ in tên khoá, không in giá trị; [ASSUMPTIONS.md](ASSUMPTIONS.md) A-192); thiếu `SEED_ADMIN_PASSWORD` thì `pnpm db:seed` bỏ qua admin và log cảnh báo kèm cách sửa (chạy `pnpm bootstrap`, hoặc tự đặt `SEED_ADMIN_PASSWORD` trong `apps/server/.env` hay biến môi trường rồi chạy `pnpm db:seed`); thiếu `SEED_BOT_PASSWORD` thì `pnpm seed:bots` thoát mã 1; production không tạo admin và `seed:bots` từ chối chạy ([DATABASE.md](DATABASE.md) mục 11.3, NT1-41) |
 | AR-20 | Production: thiếu biến bắt buộc thì thoát mã 1; `JWT_ACCESS_SECRET` và `REFRESH_TOKEN_SECRET` ≥ 32 ký tự (D-17, D-43); `COOKIE_SECURE` phải `true` |
 | AR-21 | `NODE_ENV=test` dùng `DATABASE_URL_TEST` và Redis DB 1 |
 | AR-22 | Phaser nạp lười (chunk riêng) khi vào màn Game |

@@ -1,14 +1,17 @@
 // Quy trình `pnpm bootstrap` (P1-04; D-03, D-33; ARCHITECTURE.md mục 15.2; DATABASE.md mục 8.1):
-//   1. tạo apps/server/.env từ .env.example nếu chưa có (không bao giờ ghi đè),
+//   1. tạo apps/server/.env từ .env.example nếu chưa có; .env đã có thì chỉ điền SEED_ADMIN_PASSWORD,
+//      SEED_BOT_PASSWORD đang trống hoặc thiếu, không đổi giá trị nào đã có (QA-P1-06, ./env-file.mjs),
 //   2. build @dw/shared, 3. chờ PostgreSQL ≤ 60 s, 4. prisma migrate deploy, 5. prisma db seed.
-// Chạy lại nhiều lần vẫn an toàn: .env giữ nguyên, migrate deploy không làm gì khi đã cập nhật, seed idempotent.
+// Chạy lại nhiều lần vẫn an toàn: lần sau không còn khoá trống nên .env giữ nguyên từng byte, migrate deploy không
+// làm gì khi đã cập nhật, seed idempotent.
 // Không bao giờ chạy `prisma migrate reset` / `pnpm db:reset`.
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describeEndpoint, parseDatabaseUrl, resolveDatabaseUrl } from './database-url.mjs';
 import { describeDevUrls } from './dev-ports.mjs';
-import { ensureEnvFile, generateSecret, parseEnvText } from './env-file.mjs';
+import { SEED_SECRET_KEYS, ensureEnvFile, generateSecret, parseEnvText } from './env-file.mjs';
+import { describeEnvResult } from './env-report.mjs';
 import { BootstrapError } from './errors.mjs';
 import { runCommand as defaultRunCommand } from './run-command.mjs';
 import { makeSecretFilter } from './secret-filter.mjs';
@@ -48,17 +51,15 @@ export async function runBootstrap(deps) {
   const step = (index, text) => log(`[${index}/${TOTAL_STEPS}] ${text}`);
 
   step(1, 'Chuẩn bị apps/server/.env');
+  // Biến môi trường của tiến trình thắng .env: khoá đã đặt ở đó thì không điền vào file (./env-file.mjs).
+  const fromProcessEnv = SEED_SECRET_KEYS.filter((key) => (deps.processEnv[key] ?? '').trim() !== '');
   const envResult = await ensureEnvFile({
     examplePath: join(serverDir, '.env.example'),
     envPath,
     makeSecret: deps.makeSecret,
+    skipKeys: fromProcessEnv,
   });
-  if (envResult.status === 'kept') {
-    log('      Đã có apps/server/.env: giữ nguyên, không ghi đè.');
-  } else {
-    const filled = envResult.generated.length > 0 ? `; sinh ngẫu nhiên ${envResult.generated.join(', ')}` : '';
-    log(`      Đã tạo apps/server/.env từ apps/server/.env.example${filled}.`);
-  }
+  for (const line of describeEnvResult(envResult, fromProcessEnv)) log(`      ${line}`);
 
   step(2, 'Build @dw/shared');
   await runOrThrow(deps, COMMANDS.buildShared, {

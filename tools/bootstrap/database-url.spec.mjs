@@ -5,7 +5,7 @@ import { BootstrapError } from './errors.mjs';
 describe('parseDatabaseUrl', () => {
   it('đọc host, cổng, user, database từ URL mặc định dev', () => {
     expect(parseDatabaseUrl(DEFAULT_DATABASE_URL)).toEqual({
-      host: 'localhost',
+      host: '127.0.0.1',
       port: 5432,
       user: 'dw',
       database: 'dragonworld',

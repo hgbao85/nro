@@ -1,4 +1,6 @@
 // P1-16: MailService → SMTP Mailpit, đọc lại thư qua API Mailpit (http://localhost:8025/api/v1, D-03).
+// Không đặt SMTP_HOST thì dùng mặc định `localhost`: kiểm luôn QA-P1-07 trên Mailpit thật (chỉ bind 127.0.0.1, A-63),
+// kể cả khi `localhost` phân giải ra `::1` trước. Bản giả lập không cần Docker ở src/infra/mail/mail.service.spec.ts.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';

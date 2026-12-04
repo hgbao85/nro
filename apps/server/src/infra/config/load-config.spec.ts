@@ -58,6 +58,15 @@ describe('loadConfig', () => {
     expect(Object.isFrozen(c)).toBe(true);
   });
 
+  it('host mặc định: PostgreSQL 127.0.0.1 (compose chỉ bind IPv4, A-63; QA-P1-07), Redis và SMTP `localhost` (D-17)', () => {
+    const c = loadConfig({});
+    expect(new URL(c.DATABASE_URL).hostname).toBe('127.0.0.1');
+    expect(new URL(c.DATABASE_URL_TEST).hostname).toBe('127.0.0.1');
+    expect(new URL(c.REDIS_URL).hostname).toBe('localhost');
+    expect(c.SMTP_HOST).toBe('localhost');
+    expect(c.SMTP_PORT).toBe(1025);
+  });
+
   it('chuỗi rỗng (KEY= trong .env) coi như chưa đặt', () => {
     const c = loadConfig({ SEED_ADMIN_PASSWORD: '', PORT: '' });
     expect(c.SEED_ADMIN_PASSWORD).toBeUndefined();

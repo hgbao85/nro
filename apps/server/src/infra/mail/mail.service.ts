@@ -2,6 +2,7 @@
 import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
 import { type AppConfig, InjectConfig } from '../config/app-config';
+import { smtpTransportOptions } from './smtp-transport-options';
 
 export interface MailMessage {
   to: string;
@@ -14,21 +15,13 @@ export interface MailSendResult {
   messageId: string;
 }
 
-const SMTPS_PORT = 465;
-
 @Injectable()
 export class MailService implements OnApplicationShutdown {
   private readonly transporter: Transporter;
 
   constructor(@InjectConfig() private readonly config: AppConfig) {
-    this.transporter = createTransport({
-      host: config.SMTP_HOST,
-      port: config.SMTP_PORT,
-      secure: config.SMTP_PORT === SMTPS_PORT,
-      connectionTimeout: 5000,
-      greetingTimeout: 5000,
-      socketTimeout: 10_000,
-    });
+    // `localhost` → 127.0.0.1 khi nối SMTP (QA-P1-07): lý do ở smtp-transport-options.ts.
+    this.transporter = createTransport(smtpTransportOptions(config));
   }
 
   /** Reject khi SMTP lỗi; nơi gọi tự quyết định có báo lỗi cho người dùng hay không (vd. quên mật khẩu luôn trả 200). */
