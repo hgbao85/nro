@@ -3,8 +3,8 @@
 | Mục | Giá trị |
 |---|---|
 | Tài liệu | `docs/qa/TEST_PLAN.md` (QA sở hữu, D-21) |
-| Phiên bản | 0.3 |
-| Ngày | 2026-11-27 |
+| Phiên bản | 0.4 |
+| Ngày | 2026-12-05 |
 | Người soạn | Session QA (kiểm thử độc lập) |
 | Người duyệt | Session Prompt (trưởng dự án) |
 | Căn cứ | Bộ tài liệu GĐ0 tại commit `53ab0cb`: [ROADMAP.md](../ROADMAP.md) (NT1-01..NT1-51), [PROTOCOL.md](../PROTOCOL.md), [DECISIONS.md](../DECISIONS.md) (D-01..D-43; D-44 và D-45 đã được trưởng dự án chốt, sẽ vào DECISIONS ở commit sau), [ARCHITECTURE.md](../ARCHITECTURE.md), [DATABASE.md](../DATABASE.md), [MASTER_SPEC.md](../MASTER_SPEC.md), [ASSUMPTIONS.md](../ASSUMPTIONS.md), [ASSETS.md](../ASSETS.md), [LEGAL.md](../LEGAL.md) |
@@ -16,6 +16,7 @@
 |---|---|
 | 0.1 | Bản đầu, soạn trước khi có tài liệu GĐ0 |
 | 0.2 | Căn theo tài liệu tại `9e20adb`: tên event, mã lỗi, hằng số, mã NT1-xx thật. Viết lại AC-05/06 theo D-35. Thêm case cho D-35 (đứng chờ tối đa 10 tick rồi bước trung tính), D-36 (`readyReceived`), D-38 (portal) và D-30 (kick khi thu hồi phiên). Thêm cột NT và ma trận NT1 → TC. Đánh dấu G-xx đã xử lý bằng D-xx nào. Giữ nguyên mọi ID cũ, vì tài liệu của đội dev đang trỏ tới chúng; case mới được đánh số tiếp theo. |
+| 0.4 | Căn theo mốc M3 (`e864e6b`): WLD-05 và WLD-17 dùng hố của `windy_meadow` (cột tile 114–116; `dawn_village` không có hố, A-214); HUD-07 đếm điểm theo `hud-minimap-self`/`-player`/`-portal` và toạ độ `data-world-x`/`data-world-y` (A-235); HUD-08 dùng `character-info-window`, `world-map-window` (A-235, A-266), Cài đặt (O) là P1-46 mốc M4 (A-215); MOB-02 theo bán kính 56 CSS px, vùng chết 15 %, ngưỡng đi bộ 50 % (MASTER_SPEC Phần 18, A-227); MOB-08 dùng `btn-fullscreen`, chỉ ở chế độ cảm ứng (A-226). Giữ nguyên mọi ID. |
 | 0.3 | Căn theo `53ab0cb` và quyết định D-39..D-45: giới tính `MALE`/`FEMALE` (D-40), bảng màu Nhân Tộc không có cam (D-41), tên cấm 2 lớp (D-42), phát hiện dùng lại refresh token ở mọi thế hệ và kiểm bảo trì/cấm trước khi xoay (D-43), khoá tạm không chặn refresh (D-44), âm thanh GĐ1 (D-45), entity `LINKDEAD` rơi khỏi map (D-39). Gắn NT1-49 (handshake), NT1-50 (đăng xuất), NT1-51 (vị trí sau khi thoát). Thêm CHAR-17, NET-10. Bỏ mọi ghi chú "chờ QA-P0-xx". |
 
 ---
@@ -274,7 +275,7 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-WLD-02 | Trọng lực | Đi ra mép vực, rơi từ điểm cao nhất; ghi `vy` qua snapshot | Gia tốc 1800 px/s², vận tốc rơi tối đa 900 px/s; tiếp đất đúng mặt sàn, không rung | A/M | P0 [R] | NT1-17 |
 | TC-P1-WLD-03 | Va chạm | Chạy vào tường hai chiều; nhảy đụng trần; nhảy lên platform một chiều (tile 2) từ dưới; rơi 900 px/s (45 px/bước) xuống sàn dày 1 tile | Không xuyên tile rắn; platform chỉ đỡ khi đang rơi; không xuyên sàn khi rơi nhanh; tường vô hình hai bên map | A/M | P0 [R] | NT1-17 |
 | TC-P1-WLD-04 | Nhảy | Nhảy khi đứng đất; nhảy trong 100 ms sau khi rời mép (coyote 2 tick); bấm nhảy 100 ms trước khi chạm đất (buffer 2 tick); bấm liên tục khi đang bay | Đỉnh nhảy 107 ± 2 px (106,75 px theo tích phân hình thang); coyote và buffer hoạt động đúng 2 tick; không nhảy đôi | A/M | P0 [R] | NT1-17 |
-| TC-P1-WLD-05 | Rơi khỏi đáy map | Rơi xuống hố (nếu map có) | `map:enter { reason: 'respawn' }` về spawn `default`, cùng khu (D-38) | A/M | P1 [R] | NT1-19 |
+| TC-P1-WLD-05 | Rơi khỏi đáy map | Ở `windy_meadow`, đi từ spawn `from_dawn_village` sang phải rồi rơi xuống hố (cột tile 114–116, x 3648–3744; A-214) | `map:enter { reason: 'respawn' }` về spawn `default`, cùng `mapId` và `instanceId` (D-38) | A/M | P1 [R] | NT1-19 |
 | TC-P1-WLD-06 | Camera | 1366×768, 1920×1080, 740×360, resize; đi tới 4 góc map | Không lộ vùng ngoài map; zoom = clamp(chiều cao CSS / 640, 1, 3) × DPR | A/M | P0 [R] | NT1-18 |
 | TC-P1-WLD-07 | Parallax 2 lớp | Di chuyển ngang toàn map, chụp màn hình ở hai đầu | `far` 0.15, `near` 0.45; không hở mép, không đường nối | A/M | P1 [R] | NT1-18 |
 | TC-P1-WLD-08 | Chuyển map qua portal | Đi vào portal 10 lần mỗi chiều; đọc `__DW_DEBUG__.transition` | Fade-out 300 ms → `map:enter { reason: 'portal' }` → `map:ready` ack → fade-in; `fadeInDoneAt − mapEnterAt` ≤ 2 s trên localhost; không có `move:input` nào gửi đi từ `map:enter` tới ack | A/M | P0 [R] | NT1-19 |
@@ -286,7 +287,7 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-WLD-14 | Cooldown portal (D-38) | Vừa `map:enter` xong đã chồng lên portal (spawn sát portal hoặc quay lại ngay) | Trong `PORTAL_COOLDOWN_MS` = 1000 ms: không chuyển, không đẩy lùi, không `system:notice` | A | P0 [R] | NT1-19 |
 | TC-P1-WLD-15 | Map đích đầy (D-38) | Chế độ I `MAP_INSTANCE_CAPACITY=1`, `MAX_INSTANCES_PER_MAP=1`: A ở `windy_meadow`, B chạy vào portal và đứng đè lên portal 3 s; C kết nối thẳng vào nhân vật đã lưu ở `windy_meadow` | B bị đẩy ra sát ngoài portal, `vx = 0`, nhận `system:notice` `warning` "... đang đầy, hãy thử lại sau" tối đa 1 lần mỗi 1000 ms; khu không bao giờ vượt 1 người; C nhận `connect_error SERVER_FULL` | A | P0 [R] | NT1-19 |
 | TC-P1-WLD-16 | Chưa đạt `minLevel` (D-38) | GĐ1 cả hai portal thật có `minLevel` = 1 nên hộp đen không tạo được; QA đọc và chạy test integration `portal` (map fixture `minLevel` > 1) | Có test cho nhánh này; thông báo "Cần đạt cấp {minLevel} để vào {tên bản đồ}", đẩy lùi, tối đa 1 lần/1000 ms | M | P1 [R] | NT1-19 |
-| TC-P1-WLD-17 | Respawn giữ khu (D-38) | Chế độ I `MAP_INSTANCE_CAPACITY=1`, `MAX_INSTANCES_PER_MAP=2`: A ở `dawn_village:1`, B ở `dawn_village:2`; B rơi khỏi đáy | B vẫn ở `dawn_village:2` (`instanceId` trong `map:enter` không đổi) | A | P1 [R] | NT1-19 |
+| TC-P1-WLD-17 | Respawn giữ khu (D-38) | Chế độ I `MAP_INSTANCE_CAPACITY=1`, `MAX_INSTANCES_PER_MAP=2`: A qua cổng trước vào `windy_meadow:1`, B qua cổng sau vào `windy_meadow:2`; B rơi xuống hố của `windy_meadow` (A-214) | B nhận `map:enter { reason: 'respawn' }` với `instanceId` vẫn là `windy_meadow:2`; A (khu 1) không nhận `entity:spawn` của B | A | P1 [R] | NT1-19 |
 | TC-P1-WLD-18 | Âm thanh (D-45) | Vào game, chưa thao tác gì; thao tác đầu tiên; nhảy; bấm nút; đổi map; kéo riêng thanh âm lượng nhạc và thanh hiệu ứng; tải lại trang | Chưa thao tác thì không phát; sau thao tác đầu tiên có nhạc nền theo thuộc tính `music` của từng map; có tiếng nhảy và tiếng bấm nút; hai thanh âm lượng nhạc và hiệu ứng tách riêng, đổi gain thật, lưu `localStorage`, giữ sau khi tải lại | M | P1 [R] | NT1-34 |
 
 ### 5.6 MP – Multiplayer, đồng bộ, room, lưu vị trí
@@ -341,8 +342,8 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-HUD-04 | Thông báo hệ thống | Kích hoạt: mất kết nối, kết nối lại, rate limit chat, thông báo bảo trì/sự kiện khi vào game lần đầu, portal bị chặn | `system-notice` hiện đúng lúc, mặc định 5000 ms hoặc `ttlMs`; `reconnect-overlay` khi mất kết nối; thông báo `maintenance` được chép vào khung chat kênh `system`; không chặn thao tác | M | P1 [R] | — |
 | TC-P1-HUD-05 | Bố cục | 1366×768, 1920×1080, 740×360; đo diện tích HUD ở 1280×720 khi chat thu gọn | Không chồng joystick/nút; HUD ≤ 15% diện tích ở 1280×720 | A/M | P0 [R] | NT1-18 |
 | TC-P1-HUD-06 | Cấp nhất quán | So cấp ở HUD, trên đầu, danh sách nhân vật | Giống nhau | M | P2 | — |
-| TC-P1-HUD-07 | Mini-map | Đếm điểm trong `hud-minimap` khi có 0, 1, 3 người trong AOI; di chuyển | Đúng 1 điểm cho mình, 1 cho mỗi người trong AOI, 1 cho mỗi portal; điểm di chuyển theo | A | P0 [R] | NT1-21 |
-| TC-P1-HUD-08 | Cửa sổ C/M/O | Mở Thông tin nhân vật (C), Bản đồ thế giới (M), Cài đặt (O) | Thông tin chỉ đọc; bản đồ có 2 map và vị trí hiện tại; Cài đặt: âm lượng nhạc và âm lượng hiệu ứng riêng (D-45), hiện tên, chế độ điều khiển auto/PC/mobile, đăng xuất, đều có tác dụng thật | A/M | P0 [R] | NT1-34, NT1-35 |
+| TC-P1-HUD-07 | Mini-map | Đếm `hud-minimap-self`, `hud-minimap-player`, `hud-minimap-portal` trong `hud-minimap` khi có 0, 1, 3 người trong AOI; di chuyển; qua cổng | Đúng 1 điểm mình, 1 điểm cho mỗi người trong AOI, 1 điểm cho mỗi portal của map; `data-world-x`/`data-world-y` của điểm mình khớp vị trí server, điểm portal nằm trong vùng portal của `.tmj`; `data-map-width`/`data-map-height` của khung bằng kích thước map hiện tại (A-235) | A | P0 [R] | NT1-21 |
+| TC-P1-HUD-08 | Cửa sổ C/M/O | Mở Thông tin nhân vật (C, `character-info-window`), Bản đồ thế giới (M, `world-map-window`), Cài đặt (O); bấm lại phím, nút HUD, nút đóng `-close`, Esc | Thông tin chỉ đọc, 13 dòng `character-info-*` có `data-value` gốc khớp `player:stats` (A-266); bản đồ có 2 `world-map-node`, đúng 1 nút `aria-current="location"` chứa `world-map-current`; khi cửa sổ mở phím di chuyển bị khoá (A-224); Cài đặt (từ M4, P1-46, A-215): âm lượng nhạc và âm lượng hiệu ứng riêng (D-45), hiện tên, chế độ điều khiển auto/PC/mobile, đăng xuất, đều có tác dụng thật; trước M4 không có phím O, nút hay cửa sổ Cài đặt (D-07) | A/M | P0 [R] | NT1-34, NT1-35 |
 | TC-P1-HUD-09 | Ping, tên map + khu | Đọc `hud-ping`, tên map | Ping khớp `__DW_DEBUG__.pingMs`; hiện tên map và số khu | M | P2 | — |
 
 ### 5.9 CTL – Điều khiển PC
@@ -360,13 +361,13 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | ID | Mô tả | Bước | Kết quả mong đợi | Loại | Ưu tiên | NT |
 |---|---|---|---|---|---|---|
 | TC-P1-MOB-01 | Màn hình ngang | 740×360 (built-in), Playwright `Pixel 7 landscape`, `iPhone 13 landscape`; desktop dùng chuột | `pointer: coarse`: có `joystick` động nửa trái, `btn-jump`, nút menu; desktop chuột: không hiện | A/M | P0 [R] | NT1-36 |
-| TC-P1-MOB-02 | Joystick | Kéo trái/phải ít (< 50%) và nhiều, nhả, kéo ra ngoài vùng, kéo dọc | < 50% đi bộ, còn lại chạy; nhả thì dừng; kéo ra ngoài vẫn điều khiển | A/M | P0 [R] | NT1-36 |
+| TC-P1-MOB-02 | Joystick | Đọc `JOYSTICK_RADIUS_PX`, `JOYSTICK_DEAD_ZONE`, `JOYSTICK_WALK_THRESHOLD` từ `apps/client/src/input/joystick.ts` và đối chiếu tài liệu (56 CSS px, 15 %, 50 %; A-227); kéo ngang 10 %, 30 %, 80 % bán kính, sang trái, ra ngoài vùng (3 lần bán kính), kéo dọc, nhả | Dưới 15 % đứng yên, 15–50 % đi bộ 110 px/s, từ 50 % chạy 220 px/s (đo theo bước mỗi input như A-275); đế `joystick-base` hiện tại điểm chạm; kéo ra ngoài vẫn điều khiển; kéo dọc không di chuyển; nhả thì dừng | A/M | P0 [R] | NT1-36 |
 | TC-P1-MOB-03 | Đa chạm | Giữ joystick và chạm `btn-jump` cùng lúc (CDP) | Vừa chạy vừa nhảy | A | P0 [R] | NT1-36 |
 | TC-P1-MOB-04 | Trình duyệt không chiếm thao tác | Cuộn, pinch, double-tap, kéo tải lại, nhấn giữ; kiểm CSS `touch-action: none`, `overscroll-behavior`, `user-select`, meta viewport | Không cuộn, zoom, tải lại, menu ngữ cảnh, bôi đen | A/M | P0 [R] | NT1-36 |
 | TC-P1-MOB-05 | Màn dọc | 375×812 rồi xoay ngang | `rotate-device-overlay` hiện, điều khiển tạm dừng; xoay lại không tải lại trang | A/M | P0 [R] | NT1-36 |
 | TC-P1-MOB-06 | Form trên mobile | Đăng ký, đăng nhập, tạo nhân vật bằng bàn phím ảo | Không vỡ bố cục; ô nhập `font-size` ≥ 16px | M | P1 | — |
 | TC-P1-MOB-07 | Chat trên mobile | Mở chat, gõ, gửi, đóng | Joystick không kích hoạt khi đang gõ | M | P1 | — |
-| TC-P1-MOB-08 | Nút toàn màn hình | Chromium (có Fullscreen API) và WebKit/iOS giả lập | Nút chỉ hiện khi `document.fullscreenEnabled`; bấm thì vào toàn màn hình thật | A/M | P1 [R] | NT1-34 |
+| TC-P1-MOB-08 | Nút toàn màn hình | Chromium (có Fullscreen API) và WebKit/iOS giả lập, chế độ cảm ứng và desktop | `btn-fullscreen` 48×48 ở hàng nút góc trên phải chỉ hiện ở chế độ cảm ứng và khi `document.fullscreenEnabled` (A-226); bấm thì vào toàn màn hình thật, bấm lại thì thoát | A/M | P1 [R] | NT1-34 |
 | TC-P1-MOB-09 | Chế độ điều khiển | Đổi Cài đặt auto/PC/mobile trên desktop và mobile | Giao diện điều khiển đổi theo, dùng được | M | P2 | — |
 | TC-P1-MOB-10 | 30 người trên mobile giả lập | `SEED_BOT_COUNT=30` + `pnpm seed:bots`, `RL_LOGIN_PER_10MIN_PER_IP=1000`, 30 bot `--spread 600`; Chromium 740×360, CPU 4× | ≥ 30 fps; không có thiết bị thật thì ghi rủi ro (R1-05) | A | P0 [R] | NT1-37 |
 | TC-P1-MOB-11 | Kích thước nút, safe-area | Đo bounding box của nút cảm ứng; giả lập tai thỏ | Mọi nút ≥ 48×48 CSS px; không bị safe-area che | A | P0 [R] | NT1-36 |
