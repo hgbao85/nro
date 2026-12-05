@@ -47,19 +47,19 @@ const races: PerRace<{ name: string; role: string }> = {
 
 // Chỉ số = appearance.hairStyle / hairColor / outfitColor (MASTER_SPEC.md Phần 4.2, races.ts).
 const hairStyles: PerRace<readonly string[]> = {
-  HUMAN: ['Ngắn gọn gàng', 'Đuôi ngựa', 'Rối tự nhiên', 'Búi tròn sau gáy'],
-  SPIRIT: ['Dài thẳng kẹp pha lê', 'Dài gợn sóng', 'Tết dài một bên', 'Buộc nửa đầu'],
-  BLOOD: ['Cắt sát', 'Vuốt ra sau', 'Buộc đuôi thấp', 'Tết hai bên'],
+  HUMAN: ['Nhọn vuốt ngược', 'Xù, khăn buộc trán', 'Đuôi ngựa buộc cao', 'Dài buộc thấp'],
+  SPIRIT: ['Dài thẳng kẹp pha lê', 'Đuôi ngựa chuỗi hạt', 'Tết dài một bên', 'Mái nhọn vuốt ngược'],
+  BLOOD: ['Ngắn nhọn vuốt ngược', 'Dài vuốt ngược', 'Buộc đuôi thấp', 'Tết hai bên'],
 };
 const hairColors: PerRace<readonly string[]> = {
-  HUMAN: ['Đen than', 'Nâu hạt dẻ', 'Nâu đỏ', 'Nâu khói'],
-  SPIRIT: ['Trắng bạc', 'Tím nhạt', 'Ngọc lam nhạt', 'Lam đêm'],
-  BLOOD: ['Đen ánh tím', 'Đỏ thẫm', 'Xám bạc', 'Nâu đồng'],
+  HUMAN: ['Đen ánh lam', 'Nâu hạt dẻ', 'Đỏ son', 'Lam đậm'],
+  SPIRIT: ['Trắng bạc', 'Tím', 'Ngọc lam', 'Lam đậm'],
+  BLOOD: ['Đen ánh tím', 'Đỏ thẫm', 'Bạc', 'Trắng tro'],
 };
 const outfitColors: PerRace<readonly string[]> = {
-  HUMAN: ['Xanh lam, đai nâu', 'Xanh rêu, đai be', 'Lam chàm, đai nâu'],
-  SPIRIT: ['Trắng ngà, viền ngọc lam', 'Ngọc lam, viền trắng ngà', 'Tím nhạt, viền bạc'],
-  BLOOD: ['Đen sắt, viền đỏ thẫm', 'Xám thép, viền đỏ thẫm', 'Đồng sẫm, viền đỏ sẫm'],
+  HUMAN: ['Đỏ thẫm, viền trắng', 'Lam chàm, viền trắng', 'Xanh rêu, viền đen'],
+  SPIRIT: ['Trắng ngà, viền ngọc lam', 'Tím nhạt, viền bạc', 'Lam đêm, viền ngọc lam'],
+  BLOOD: ['Đen sắt, viền đỏ thẫm', 'Xám thép, viền đỏ thẫm', 'Đồng sẫm, viền đen'],
 };
 
 export const vi = {

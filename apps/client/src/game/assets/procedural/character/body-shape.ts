@@ -1,6 +1,6 @@
-// Dáng người theo tộc × giới tính (ASSETS.md mục 4.2, 4.7; D-40): khung 32×32, chân chạm hàng 31, thân từ gót tới
-// đỉnh đầu 22 pixel art (hàng 10..31), rộng khoảng 10 pixel art. Dáng nữ vai hẹp hơn dáng nam cùng tộc, đầu to hơn
-// tương đối. Hai dáng dùng chung frame, gốc, đường chân và chiều cao thân.
+// Dáng người chibi theo tộc × giới tính (D-48, ASSETS.md mục 4.2, 4.7; D-40): khung 32×32, chân chạm hàng 31, thân
+// từ gót tới đỉnh đầu 22 pixel art (hàng 10..31). Đầu cao 10 pixel art (đầu : thân ≈ 1 : 2,2), rộng 10 ở dáng nam,
+// 11 ở dáng nữ (mặt tròn hơn, mắt xa nhau hơn); thân áo 6 hàng (20..25), chân 6 hàng (26..31). Dáng nữ vai hẹp hơn.
 import type { Gender, Race } from '@dw/shared';
 
 export interface Box {
@@ -11,69 +11,53 @@ export interface Box {
 }
 
 export interface BodyShape {
+  readonly race: Race;
+  readonly female: boolean;
   readonly head: Box;
   readonly torsoTop: number; // hàng vai
-  readonly shoulderW: number; // độ rộng chẵn, căn giữa trục x = 15.5
-  readonly chestW: number;
-  readonly waistW: number;
-  readonly hipW: number;
-  readonly legBackX: number;
-  readonly legFrontX: number;
-  readonly legW: number;
-  readonly armW: number;
-  readonly lean: number; // đổ người về trước (Huyết Tộc)
-  readonly female: boolean;
+  readonly torsoRows: readonly number[]; // độ rộng thân (chẵn) từ hàng vai tới HIP_Y
+  readonly shoulderW: number;
+  readonly backLegX: number; // cột giữa của chân sau (chân 3 cột)
+  readonly frontLegX: number; // cột giữa của chân trước
+  readonly lean: number; // đổ người về trước sẵn có của tộc
 }
 
 export const HEAD_TOP = 10;
+export const HEAD_H = 10;
+export const TORSO_TOP = 20;
+export const BELT_Y = 24; // hàng đai võ phục
+export const HIP_Y = 25; // vạt áo / hông
+export const LEG_TOP = 26;
 export const GROUND_Y = 31; // hàng đế giày
-export const HIP_Y = 24; // hàng đai/hông
-export const LEG_TOP = 25;
 export const BODY_CENTER_X = 16; // cột bên phải trục giữa 15.5
+export const HEAD_FRONT_X = 20; // cột trước của mặt (cả hai dáng)
+export const ARM_W = 2; // tay rộng 2 pixel; chân rộng 3 pixel (limb-kit.ts)
 
-interface GenderBase {
-  head: Box;
-  torsoTop: number;
-  shoulderW: number;
-  chestW: number;
-  waistW: number;
-  hipW: number;
-}
-
-const GENDER_BASE: Readonly<Record<Gender, GenderBase>> = {
-  MALE: { head: { x: 12, y: HEAD_TOP, w: 8, h: 8 }, torsoTop: 18, shoulderW: 10, chestW: 8, waistW: 8, hipW: 8 },
-  FEMALE: { head: { x: 11, y: HEAD_TOP, w: 9, h: 9 }, torsoTop: 19, shoulderW: 8, chestW: 8, waistW: 6, hipW: 8 },
+/** Độ rộng thân theo hàng 20..25: vai, vai, ngực, eo, đai, hông. */
+const TORSO_ROWS: Readonly<Record<Race, Readonly<Record<Gender, readonly number[]>>>> = {
+  HUMAN: { MALE: [8, 8, 8, 8, 8, 8], FEMALE: [6, 6, 6, 6, 6, 8] }, // cân đối
+  SPIRIT: { MALE: [8, 8, 8, 6, 6, 8], FEMALE: [6, 6, 6, 4, 4, 6] }, // thanh mảnh, eo thắt
+  BLOOD: { MALE: [10, 10, 10, 8, 8, 8], FEMALE: [8, 8, 8, 6, 6, 8] }, // vai rộng, thân chắc
 };
 
-interface RaceBuild {
-  shoulder: number;
-  chest: number;
-  legSpread: number;
-  lean: number;
-}
-
-const RACE_BUILD: Readonly<Record<Race, RaceBuild>> = {
-  HUMAN: { shoulder: 0, chest: 0, legSpread: 0, lean: 0 }, // cân đối
-  SPIRIT: { shoulder: -2, chest: -2, legSpread: 0, lean: 0 }, // thanh mảnh
-  BLOOD: { shoulder: 2, chest: 2, legSpread: 1, lean: 1 }, // vai rộng, thân chắc, đổ người về trước
-};
+const LEG_SPREAD: Readonly<Record<Race, number>> = { HUMAN: 0, SPIRIT: 0, BLOOD: 1 };
+const RACE_LEAN: Readonly<Record<Race, number>> = { HUMAN: 0, SPIRIT: 0, BLOOD: 1 };
 
 export function bodyShape(race: Race, gender: Gender): BodyShape {
-  const g = GENDER_BASE[gender];
-  const r = RACE_BUILD[race];
+  const female = gender === 'FEMALE';
+  const w = female ? 11 : 10;
+  const rows = TORSO_ROWS[race][gender];
+  const spread = LEG_SPREAD[race];
   return {
-    head: g.head,
-    torsoTop: g.torsoTop,
-    shoulderW: g.shoulderW + r.shoulder,
-    chestW: Math.max(6, g.chestW + r.chest),
-    waistW: g.waistW,
-    hipW: g.hipW,
-    legBackX: 13 - r.legSpread,
-    legFrontX: 16 + r.legSpread,
-    legW: 3,
-    armW: 2,
-    lean: r.lean,
-    female: gender === 'FEMALE',
+    race,
+    female,
+    head: { x: HEAD_FRONT_X - w + 1, y: HEAD_TOP, w, h: HEAD_H },
+    torsoTop: TORSO_TOP,
+    torsoRows: rows,
+    shoulderW: rows[0] ?? 8,
+    backLegX: 13 - spread,
+    frontLegX: 18 + spread,
+    lean: RACE_LEAN[race],
   };
 }
 
@@ -83,12 +67,8 @@ export function spanX(width: number): { x0: number; x1: number } {
   return { x0, x1: x0 + width - 1 };
 }
 
-/** Độ rộng thân tại hàng `y` (chưa tính tư thế): vai 2 hàng, ngực, eo, hông ở hàng HIP_Y. */
+/** Độ rộng thân tại hàng `y` (chưa đặt tư thế). */
 export function torsoWidthAt(shape: BodyShape, y: number): number | undefined {
   if (y < shape.torsoTop || y > HIP_Y) return undefined;
-  const row = y - shape.torsoTop;
-  if (y === HIP_Y) return shape.hipW;
-  if (row < 2) return shape.shoulderW;
-  if (row < (shape.female ? 3 : 4)) return shape.chestW;
-  return shape.waistW;
+  return shape.torsoRows[y - shape.torsoTop];
 }

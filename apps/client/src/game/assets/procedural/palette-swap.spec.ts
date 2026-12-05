@@ -1,7 +1,7 @@
 // Phối màu (ASSETS.md mục 4.4): thay đúng từng màu khoá (RGB chính xác, giữ alpha), không đụng màu khác.
 import { HAIR_COLOR_COUNT, hairColorHex, OUTFIT_COLOR_COUNT, outfitPalette, RACE_IDS, RACES } from '@dw/shared';
 import { describe, expect, it } from 'vitest';
-import { hexToRgba, shadesOf, withAlpha } from './color';
+import { characterShades, hexToRgba, withAlpha } from './color';
 import { ALL_KEY_COLORS, isKeyColor, KEY_COLORS, OUTLINE_COLOR, SHADE_NAMES } from './key-colors';
 import { applySwap, buildSwapTable, swappedColor } from './palette-swap';
 import { createImage, getPixel, setPixel } from './pixel-image';
@@ -20,10 +20,10 @@ describe('palette swap', () => {
     const race = 'SPIRIT';
     const look = { hairColor: 2, outfitColor: 1 };
     const expected = {
-      skin: shadesOf(RACES[race].palette.skin),
-      hair: shadesOf(hairColorHex(race, look.hairColor)),
-      outfit: shadesOf(outfitPalette(race, look.outfitColor).main),
-      trim: shadesOf(outfitPalette(race, look.outfitColor).trim),
+      skin: characterShades(RACES[race].palette.skin),
+      hair: characterShades(hairColorHex(race, look.hairColor)),
+      outfit: characterShades(outfitPalette(race, look.outfitColor).main),
+      trim: characterShades(outfitPalette(race, look.outfitColor).trim),
     };
     const img = createImage(16, 2);
     ALL_KEY_COLORS.forEach((c, i) => setPixel(img, i, 0, c));

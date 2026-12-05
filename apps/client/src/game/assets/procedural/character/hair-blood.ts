@@ -1,44 +1,112 @@
-// Kiểu tóc Huyết Tộc (ASSETS.md mục 4.7): 0 cắt sát, 1 dài vuốt ra sau giữa hai sừng, 2 buộc đuôi thấp, 3 tết hai
-// bên. Hàng trên đỉnh đầu chừa chỗ cho hai sừng (sừng nằm ở lớp thân).
+// Kiểu tóc Huyết Tộc (D-48, ASSETS.md mục 4.7): 0 cắt ngắn nhọn vuốt ngược về sau, 1 dài vuốt ngược giữa hai sừng,
+// 2 buộc đuôi thấp, 3 tết hai bên. Sừng (lớp thân) được vẽ lại lên trên mũ tóc để luôn rõ ở mọi kiểu tóc.
 import { setPixel } from '../pixel-image';
-import { paintBraid, paintCap, paintStrand, type HairStyleArt } from './hair-kit';
-import { HAIR } from './paint-kit';
+import { paintBraid, paintStrand, paintTemplate, tpl, type HairTemplate, type HairStyleArt } from './hair-kit';
+import { TRIM, type RaceFixedColors } from './paint-kit';
+import { paintHorns } from './race-blood';
+import type { Rig } from './rig';
+import type { PixelImage } from '../pixel-image';
 
-const HORN_INSET = 2; // hàng y0 − 1 chỉ phủ giữa hai sừng
+const CROP = tpl(3, 4, [
+  '...............',
+  '...............',
+  '.h.............',
+  '.hHh..h..h.....',
+  'hHHHHHHLHHHh...',
+  '.hHHHHHLHHHHH..',
+  '..hHHHHHHHHHHh.',
+  '..hHHHh.H.hH...',
+  '...Hh..........',
+  '...h...........',
+]);
+
+const SLICK = tpl(3, 4, [
+  '...............',
+  '...............',
+  '...............',
+  '....HHHHHH.....',
+  '..hHHHLLLHHh...',
+  '.hHHHHHHHLHHH..',
+  '.hHHHHHHHHHHh..',
+  '..HHHH.........',
+  '..HHHh.........',
+  '..hHH..........',
+]);
+
+const LOW_TAIL = tpl(3, 4, [
+  '...............',
+  '...............',
+  '...............',
+  '....HHHHHH.....',
+  '..hHHHLLHHHh...',
+  '.hHHHHHHLHHHH..',
+  '..HHHHHHHHHHHh.',
+  '..HHHHHh.Hh.H..',
+  '..HHH..........',
+  '..hHH..........',
+  '...T...........',
+]);
+
+const BRAIDS = tpl(3, 4, [
+  '...............',
+  '...............',
+  '...............',
+  '....HHHHHH.....',
+  '..hHHHLLHHHh...',
+  '.hHHHHHLHHHHH..',
+  '..HHHHHHHHHHHh.',
+  '..HHHHhH.hH.H..',
+  '..HHH..........',
+]);
+
+/** Mũ tóc rồi vẽ lại sừng lên trên. */
+const withHorns =
+  (t: HairTemplate) =>
+  (img: PixelImage, rig: Rig, fixed: RaceFixedColors): void => {
+    paintTemplate(img, rig, t, fixed);
+    paintHorns(img, rig, fixed);
+  };
+
+const len = (female: boolean, male: number, fem: number): number => (female ? fem : male);
 
 export const BLOOD_HAIR: readonly HairStyleArt[] = [
   {
-    // 0 — cắt sát: một lớp mỏng ôm đầu
-    back: () => undefined,
-    front: (img, rig) => paintCap(img, rig, { top: false, rows: 1, backDepth: 2, fringe: 'none' }),
+    // 0 — cắt ngắn, chỏm nhọn vuốt ngược về sau; dáng nữ thêm lọn gáy
+    back: (img, rig) => {
+      if (!rig.shape.female) return;
+      const { x, y } = rig.head;
+      paintStrand(img, rig, { x: x - 1, y: y + 4, length: 5, width: 2, sweep: 1, taper: true });
+    },
+    front: withHorns(CROP),
   },
   {
-    // 1 — dài vuốt ra sau, giữa hai sừng
+    // 1 — dài vuốt ngược giữa hai sừng, bờm rủ sau lưng
     back: (img, rig) => {
       const { x, y } = rig.head;
-      paintStrand(img, rig, { x: x - 2, y: y, length: rig.shape.female ? 9 : 7, width: 2, sweep: 2, taper: true });
+      const f = rig.shape.female;
+      paintStrand(img, rig, { x: x - 3, y: y + 1, length: len(f, 8, 12), width: 3, sweep: 2, taper: true });
     },
-    front: (img, rig) => paintCap(img, rig, { top: true, topInset: HORN_INSET, backDepth: 3, fringe: 'none' }),
+    front: withHorns(SLICK),
   },
   {
     // 2 — buộc đuôi thấp ở gáy
     back: (img, rig) => {
       const { x, y } = rig.head;
-      setPixel(img, x - 1, y + 5, HAIR.dark); // dây buộc
-      paintStrand(img, rig, { x: x - 2, y: y + 5, length: rig.shape.female ? 8 : 6, width: 2, taper: true });
+      paintStrand(img, rig, { x: x - 1, y: y + 7, length: len(rig.shape.female, 6, 9), width: 2, taper: true });
+      setPixel(img, x, y + 7, TRIM.dark);
     },
-    front: (img, rig) => paintCap(img, rig, { top: true, topInset: HORN_INSET, backDepth: 4, fringe: 'none' }),
+    front: withHorns(LOW_TAIL),
   },
   {
-    // 3 — tết hai bên: một bím sau gáy, một bím trước tai
+    // 3 — tết hai bên: một bím trước tai, một bím sau gáy
     back: (img, rig) => {
       const { x, y } = rig.head;
-      paintBraid(img, rig, x - 1, y + 3, rig.shape.female ? 9 : 7);
+      paintBraid(img, rig, x - 1, y + 4, len(rig.shape.female, 7, 10));
     },
-    front: (img, rig) => {
-      paintCap(img, rig, { top: true, topInset: HORN_INSET, backDepth: 3, fringe: 'none' });
+    front: (img, rig, fixed) => {
+      withHorns(BRAIDS)(img, rig, fixed);
       const { x, y } = rig.head;
-      paintBraid(img, rig, x + 2, y + 5, rig.shape.female ? 7 : 5, 0.5);
+      paintBraid(img, rig, x + 1, y + 5, len(rig.shape.female, 6, 8), 0.5);
     },
   },
 ];

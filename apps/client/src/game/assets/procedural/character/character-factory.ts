@@ -3,11 +3,11 @@
 import type { Appearance, Gender, Race } from '@dw/shared';
 import { charLayerKeys, characterTextureKey } from '../../texture-keys';
 import type { GeneratedTexture } from '../generated-texture';
-import { OUTLINE_COLOR } from '../key-colors';
-import { addOutline } from '../outline';
+import { addSelectiveOutline } from '../outline';
 import { applySwap, buildSwapTable } from '../palette-swap';
 import { blit, createImage, type PixelImage } from '../pixel-image';
 import { renderCharacterLayer, type CharacterLayerKind } from './character-layers';
+import { characterOutlinePicker } from './character-outline';
 import { CHARACTER_SHEET_HEIGHT, CHARACTER_SHEET_WIDTH, characterAnims, characterFrames } from './sheet-layout';
 
 export class CharacterSheetFactory {
@@ -29,14 +29,15 @@ export class CharacterSheetFactory {
     return img;
   }
 
-  /** Sheet đã ghép 3 lớp (tóc sau → thân → tóc trước), thêm viền ngoài từng frame và phối màu theo tộc. */
+  /** Sheet đã ghép 3 lớp (tóc sau → thân → tóc trước), thêm viền chọn lọc từng frame (D-48) và phối màu theo tộc. */
   composeSheet(race: Race, appearance: Appearance): PixelImage {
     const { gender, hairStyle } = appearance;
     const out = createImage(CHARACTER_SHEET_WIDTH, CHARACTER_SHEET_HEIGHT);
     blit(out, this.layer(race, gender, hairStyle, 'hairBack'), 0, 0);
     blit(out, this.layer(race, gender, hairStyle, 'body'), 0, 0);
     blit(out, this.layer(race, gender, hairStyle, 'hairFront'), 0, 0);
-    for (const f of characterFrames()) addOutline(out, OUTLINE_COLOR, f);
+    const pick = characterOutlinePicker(race, appearance);
+    for (const f of characterFrames()) addSelectiveOutline(out, f, pick);
     applySwap(out, buildSwapTable(race, appearance));
     return out;
   }

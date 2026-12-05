@@ -111,7 +111,7 @@ Bảo trì GĐ1: đặt `MAINTENANCE_MODE=true` rồi restart server (D-14, D-31
 - Chỉ làm việc bên trong repo này.
 - Commit theo Conventional Commits; **không push** khi chưa được yêu cầu.
 - Làm theo giai đoạn; **dừng ở cuối mỗi giai đoạn** để trưởng dự án duyệt, không tự bắt đầu giai đoạn sau.
-- Quyết định đã chốt nằm ở [docs/DECISIONS.md](docs/DECISIONS.md) (D-01..D-47). Chỉ trưởng dự án tạo D-xx mới. DECISIONS chỉ được sửa tại chỗ khi đổi câu chữ mà không đổi nghĩa; đổi nghĩa thì cần D-xx mới.
+- Quyết định đã chốt nằm ở [docs/DECISIONS.md](docs/DECISIONS.md) (D-01..D-48). Chỉ trưởng dự án tạo D-xx mới. DECISIONS chỉ được sửa tại chỗ khi đổi câu chữ mà không đổi nghĩa; đổi nghĩa thì cần D-xx mới.
 - Yêu cầu chưa rõ: đưa ra giả định hợp lý và ghi vào [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), không tự tạo hệ thống mâu thuẫn.
 - Hoàn thành nghĩa là có giao diện, logic, kết nối backend, lưu dữ liệu, xử lý lỗi, xử lý mất kết nối, test và chơi thử được.
 - Đổi hằng số, tên event hay bảng DB thì sửa tài liệu tương ứng trong cùng commit.
@@ -126,7 +126,7 @@ Bảo trì GĐ1: đặt `MAINTENANCE_MODE=true` rồi restart server (D-14, D-31
 | [docs/DATABASE.md](docs/DATABASE.md) | Prisma schema toàn game, chống nhân đôi vật phẩm |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | Giao thức Socket.IO và REST |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Lộ trình giai đoạn, tiêu chí nghiệm thu |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Quyết định đã chốt (D-01..D-47) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Quyết định đã chốt (D-01..D-48) |
 | [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) | Giả định và câu hỏi mở |
 | [docs/ASSETS.md](docs/ASSETS.md) | Nguồn gốc, giấy phép asset và hướng dẫn mỹ thuật |
 | [docs/LEGAL.md](docs/LEGAL.md) | Quy tắc bản quyền và danh sách từ cấm |

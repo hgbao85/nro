@@ -2,9 +2,9 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Phiên bản | 1.0 |
-| Ngày | 2026-11-27 |
-| Căn cứ | [MASTER_SPEC.md](MASTER_SPEC.md) mục "Điều chỉnh so với bản yêu cầu gốc", điểm 6 (chính sách asset); D-07, D-22, D-23, D-25, D-40, D-41, D-45, D-47 trong [DECISIONS.md](DECISIONS.md) |
+| Phiên bản | 1.1 (hướng mỹ thuật nhân vật anime võ thuật theo D-48: mục 4.2, 4.3, 4.6, 4.7). Bản 1.0: bản đầu |
+| Ngày | 2026-12-05 |
+| Căn cứ | [MASTER_SPEC.md](MASTER_SPEC.md) mục "Điều chỉnh so với bản yêu cầu gốc", điểm 6 (chính sách asset); D-07, D-22, D-23, D-25, D-40, D-41, D-45, D-47, D-48 trong [DECISIONS.md](DECISIONS.md) |
 | Người soạn | Đội dev (session Code) |
 | Liên quan | [LEGAL.md](LEGAL.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [MASTER_SPEC.md](MASTER_SPEC.md) · [ARCHITECTURE.md](ARCHITECTURE.md) |
 
@@ -91,7 +91,7 @@
 
 | ID | Tệp/thư mục | Loại | Nguồn | Tác giả | Giấy phép | Link | Ngày thêm | Ghi chú |
 |---|---|---|---|---|---|---|---|---|
-| AS-001 | `apps/client/src/game/assets/procedural/` (bộ sinh nhân vật) | Sprite sheet nhân vật, sinh lúc chạy | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-26) | — | 2026-11-27 | Key `char_{race}_body_g{g}`, `char_{race}_hair_{n}_back_g{g}`, `char_{race}_hair_{n}_front_g{g}`, `char_{race}_h{n}_c{n}_o{n}_g{g}`; 2 dáng theo giới tính, sinh lười khi cần (D-40). GĐ1 chỉ sinh 5 trạng thái `idle`…`fall`. Theo mục 4.2–4.7. |
+| AS-001 | `apps/client/src/game/assets/procedural/` (bộ sinh nhân vật) | Sprite sheet nhân vật, sinh lúc chạy | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-26) | — | 2026-11-27 | Key `char_{race}_body_g{g}`, `char_{race}_hair_{n}_back_g{g}`, `char_{race}_hair_{n}_front_g{g}`, `char_{race}_h{n}_c{n}_o{n}_g{g}`; 2 dáng theo giới tính, sinh lười khi cần (D-40). GĐ1 chỉ sinh 5 trạng thái `idle`…`fall`. Theo mục 4.2–4.7. Vẽ lại theo hướng anime võ thuật D-48 (2026-12-05): tỉ lệ chibi, mắt anime, viền chọn lọc, võ phục, tóc anime; cùng key, cùng bố cục sheet. |
 | AS-002 | `apps/client/src/game/assets/procedural/` (bộ sinh tileset); bản PNG xuất để chỉnh trong Tiled ở `packages/shared/content/maps/tilesets/` | Tileset ô 32×32 (art 16 px ×2) | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | 2026-11-27 | `tiles_village`, `tiles_meadow`, `tiles_collision`. PNG xuất là bản sao của cùng asset, client GĐ1 không tải. Theo mục 4.8. Bộ sinh đã có (2026-11-27); công cụ xuất PNG trong `tools/` chưa làm ở M2, nên `packages/shared/content/maps/tilesets/*.png` chưa tồn tại (client không tải). |
 | AS-003 | `apps/client/src/game/assets/procedural/` (bộ sinh parallax) | Nền parallax 2 lớp | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | 2026-11-27 | `bg_village_far`, `bg_village_near`, `bg_meadow_far`, `bg_meadow_near`. Cặp `bg_village_*` cũng là hình nền màn đăng nhập (theo `bgTheme` của `dawn_village`, [MASTER_SPEC.md](MASTER_SPEC.md) Phần 3). Theo mục 4.9. Màn đăng nhập dùng `renderParallax('village', 'far')` và `renderParallax('village', 'near')` của cùng bộ sinh (`features/auth/backdrop-render.ts`, chạy trong Web Worker `features/auth/backdrop-layers.worker.ts`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-188); `features/auth/world-backdrop.tsx` hiện kết quả, lặp ngang, lớp gần neo đáy. |
 | AS-004 | `apps/client/src/game/assets/procedural/` (bộ sinh decor và hiệu ứng) | Sprite decor, hiệu ứng cổng | Tự tạo, sinh bằng code | Đội dev Dragon World | Thuộc dự án (A-26) | — | 2026-11-27 | `decor_tree`, `decor_house`, `decor_sign`, `decor_rock`, `fx_portal`. Theo mục 4.10. |
@@ -137,12 +137,14 @@ Quy trình art thật (sau GĐ1): vẽ ở 1× → tileset xuất PNG đã phón
 | Gốc (origin) | `(0.5, 1)`: điểm giữa cạnh dưới frame trùng gốc toạ độ vật lý (x tâm, y chân) |
 | Đường chân | Chân chạm hàng pixel cuối (y = 31) ở mọi frame đứng trên mặt đất |
 | Thân | Từ gót tới đỉnh đầu (không tính tóc, sừng) cao 22 pixel art = 44 px thế giới, rộng khoảng 10 pixel art = 20 px thế giới, khớp hitbox 20×44 |
-| Tỉ lệ | Đầu : thân ≈ 1 : 2,5 (đầu khoảng 8–9 pixel art), dễ đọc ở kích thước nhỏ |
-| Phần vượt hitbox | Tóc, sừng, vạt áo được vượt hitbox nhưng phải nằm trong frame |
+| Tỉ lệ (chibi, D-48) | Đầu cao 10 pixel art (hàng 10..19), rộng 10 ở dáng nam, 11 ở dáng nữ; tính cả mũ tóc 1 hàng thì đầu : thân ≈ 1 : 2 (đầu da 10/22 ≈ 1 : 2,2). Thân áo 6 hàng (vai hàng 20, đai hàng 24, vạt/hông hàng 25), chân 6 hàng (26..31) ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-276) |
+| Mặt (D-48) | Nhìn 3/4 sang phải. Mắt anime 2×3 pixel art: hàng mi tối + mống mắt 2×2 có đúng 1 pixel sáng; mày đậm xếch chữ V: đuôi ngoài cách mi 1 hàng, đầu trong (phía sống mũi) hạ sát hàng mi tạo nét quyết tâm; miệng mím 1–2 pixel; bóng tóc mái đổ trên trán; 1 pixel sáng ở gò má phía trước, dưới đuôi mắt xa. Dáng nữ thêm lông mi hất ở đuôi mắt (A-277) |
+| Kỹ thuật vẽ (D-48) | Viền chọn lọc 1 pixel quanh bóng đen, tối hơn vật liệu bên trong (viền < sắc độ tối < gốc ở mọi vật liệu), không đen tuyền cạnh vùng sáng (mục 4.6); cel-shading 2 tông (gốc + tối) và 1 điểm sáng nhỏ (vai, má, đốt tay, ánh tóc); bảng màu bão hoà, tươi (mục 4.7) |
+| Phần vượt hitbox | Tóc, sừng, vạt áo được vượt hitbox nhưng phải nằm trong frame: tóc nhô tối đa 4 hàng trên đỉnh đầu (D-48), sừng Huyết Tộc tối đa 3 hàng (A-174); không chi tiết nào chạm mép frame |
 | Khoảng trống ngang | Khoảng 11 pixel art mỗi bên thân, dành cho tư thế đánh và kỹ năng (GĐ2+) |
 | Hướng | Vẽ quay phải; quay trái bằng `flipX` khi cờ `FACING_LEFT` bật. Thiết kế phải đọc đúng khi lật (không có chữ hay ký hiệu chỉ ở một bên) |
 | Nhận diện | Mỗi tộc phải nhận ra được chỉ bằng bóng đen (silhouette) ở 1×, ở cả hai dáng |
-| Giới tính (D-40) | Mỗi tộc có 2 dáng: nam (`MALE`, `g` = 0) và nữ (`FEMALE`, `g` = 1). Dáng nữ vai hẹp hơn dáng nam cùng tộc, tỉ lệ đầu và tóc khác. Hai dáng dùng chung kích thước frame, gốc, đường chân, chiều cao thân 22 pixel art, hitbox 20×44 và bảng animation mục 4.3; giới tính chỉ là ngoại hình, không đổi chỉ số hay vật lý |
+| Giới tính (D-40) | Mỗi tộc có 2 dáng: nam (`MALE`, `g` = 0) và nữ (`FEMALE`, `g` = 1). Dáng nữ vai hẹp hơn dáng nam cùng tộc, đầu rộng hơn 1 pixel (mặt tròn, mắt xa nhau hơn), tóc dài hơn. Hai dáng dùng chung kích thước frame, gốc, đường chân, chiều cao thân 22 pixel art, hitbox 20×44 và bảng animation mục 4.3; giới tính chỉ là ngoại hình, không đổi chỉ số hay vật lý |
 
 ### 4.3 Animation theo trạng thái
 
@@ -161,8 +163,9 @@ Thứ tự hàng trong sprite sheet trùng `AnimId` (dùng chung với `deriveAn
 | 8 | `die` | 4 | 8 | Một lần, giữ frame cuối | GĐ2+ |
 | 9 | `revive` | 4 | 8 | Một lần | GĐ2+ |
 
-- `idle`: nhấp nhô 1 pixel art theo nhịp thở. `walk`/`run`: chu kỳ hai bước, frame 0 và 3 là lúc chạm đất. `jump`: frame 0 bật lên, frame 1 bay lên. `fall`: hai frame tóc/vạt áo bay ngược lên.
-- Tóc dài và vạt áo trễ nhịp 1 frame so với thân (rõ nhất ở Linh Tộc).
+- Tư thế theo D-48 ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-279): `idle` là thế thủ võ thuật, hai nắm đấm trước ngực (tay xa ngang cằm, tay gần trước ngực), chân trước bước lên, chân sau lùi, nhún 1 pixel art 2 nhịp (frame 0–1 cao, 2–3 thấp). `walk`: bước thủ, tay đánh nhẹ. `run`: đổ người về trước 3 pixel art, tay vung mạnh. Cả `walk`/`run` là chu kỳ hai bước, frame 0 và 3 là lúc chạm đất. `jump`: frame 0 bật lên, tay trước vươn chéo lên trước mặt (nắm đấm ngang trán, ra ngoài đầu), tay sau vung ra sau; frame 1 co gối: gối trước nâng ngang đai, nhô ra trước thân, cẳng chân gập về dưới hông, hai bàn chân nhấc 3 hàng. `fall`: hai tay dang ngang, tóc/vạt áo bay ngược lên.
+- Bụi đất khi tiếp đất (D-48) cần lớp hiệu ứng `fx_*` riêng cho nhân vật; GĐ1 chưa có lớp này (chỉ có `fx_portal` của map) nên đưa vào backlog GĐ2 ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-280).
+- Tóc dài, dải khăn, vạt đai và vạt áo trễ nhịp 1 frame so với thân (rõ nhất ở Linh Tộc).
 - Thời lượng `attack`/`skill` có thể chỉnh FPS ở GĐ2 cho khớp thời gian hồi chiêu và frame trúng đòn; số frame giữ nguyên.
 - GĐ1 procedural chỉ cần sinh 5 hàng đầu; các hàng còn lại thêm khi tính năng có logic (GĐ2).
 
@@ -178,7 +181,7 @@ Thứ tự hàng trong sprite sheet trùng `AnimId` (dùng chung với `deriveAn
 
 `g` là giới tính (0 = `MALE`, 1 = `FEMALE`, D-40). Lớp thân và lớp tóc đều vẽ riêng cho từng dáng vì vai, đầu và tóc khác tỉ lệ (mục 4.2); cả 4 kiểu tóc có ở cả hai dáng.
 
-**Phối màu:** khi một nhân vật cần hiển thị, client ghép 3 lớp theo thứ tự ở trên, sau đó thay **đúng từng màu khoá** (so khớp RGB chính xác, giữ alpha) bằng màu trong bảng màu của tộc ở `packages/shared/src/race/races.ts`, tạo texture `char_{race}_h{hairStyle}_c{hairColor}_o{outfitColor}_g{g}`. Lớp được giữ trong bộ nhớ JS theo key lớp (`CharacterSheetFactory`, `apps/client/src/game/assets/procedural/character/character-factory.ts`), không đăng ký vào TextureManager; viền ngoài `#1c1826` thêm từng frame sau khi ghép 3 lớp, trước khi phối màu. Texture nhân vật được **sinh lười** (D-40): không sinh trước mọi tổ hợp lúc khởi động; lớp của một bộ (tộc, giới tính, kiểu tóc) sinh lần đầu có texture phối màu cần tới rồi giữ theo key; texture phối màu sinh khi có entity trong AOI hoặc preview ở màn tạo nhân vật cần. Texture phối màu được giữ khi còn entity dùng và giải phóng sau 30 giây không còn entity nào dùng (tránh tạo lại liên tục khi entity ra vào biên AOI).
+**Phối màu:** khi một nhân vật cần hiển thị, client ghép 3 lớp theo thứ tự ở trên, sau đó thay **đúng từng màu khoá** (so khớp RGB chính xác, giữ alpha) bằng màu trong bảng màu của tộc ở `packages/shared/src/race/races.ts`, tạo texture `char_{race}_h{hairStyle}_c{hairColor}_o{outfitColor}_g{g}`. Lớp được giữ trong bộ nhớ JS theo key lớp (`CharacterSheetFactory`, `apps/client/src/game/assets/procedural/character/character-factory.ts`), không đăng ký vào TextureManager; viền chọn lọc (mục 4.6) thêm từng frame sau khi ghép 3 lớp, trước khi phối màu (màu viền tính từ bảng màu của ngoại hình, không phải màu khoá). Texture nhân vật được **sinh lười** (D-40): không sinh trước mọi tổ hợp lúc khởi động; lớp của một bộ (tộc, giới tính, kiểu tóc) sinh lần đầu có texture phối màu cần tới rồi giữ theo key; texture phối màu sinh khi có entity trong AOI hoặc preview ở màn tạo nhân vật cần. Texture phối màu được giữ khi còn entity dùng và giải phóng sau 30 giây không còn entity nào dùng (tránh tạo lại liên tục khi entity ra vào biên AOI).
 
 | Vùng | Màu khoá sáng | Màu khoá gốc | Màu khoá tối |
 |---|---|---|---|
@@ -253,8 +256,8 @@ Quy tắc chung: chữ thường, ASCII, `snake_case`, không dấu, không ch�
 ### 4.6 Quy tắc bảng màu
 
 - Mỗi pixel là một màu đặc: không gradient mượt, không khử răng cưa. Alpha chỉ 0 hoặc 255 với sprite và tile; bán trong suốt chỉ dùng cho lớp hiệu ứng `fx_*`.
-- Nguồn sáng từ trên-trái. Mỗi vật liệu có 3 sắc độ: sáng, gốc, tối. `races.ts` lưu màu gốc; sắc độ tính theo HSL: **sáng** = L + 12 điểm, H lệch 5° về phía vàng; **tối** = L − 15 điểm, H lệch 10° về phía tím-lam, S + 5 điểm. «Tím-lam» = hue 250°; H lệch theo cung ngắn nhất, không vượt hue đích; màu xám (S = 0) giữ nguyên H và S. Art thật có thể ghi đè bằng bộ ba màu cụ thể.
-- Viền ngoài 1 pixel art màu `#1c1826` cho nhân vật và decor (không dùng `#000000`); đường trong dùng sắc độ tối của vật liệu.
+- Nguồn sáng từ trên-trái. Mỗi vật liệu có 3 sắc độ: sáng, gốc, tối. `races.ts` lưu màu gốc; sắc độ tính theo HSL: **sáng** = L + 12 điểm, H lệch 5° về phía vàng; **tối** = L − 15 điểm, H lệch 10° về phía tím-lam, S + 5 điểm. «Tím-lam» = hue 250°; H lệch theo cung ngắn nhất, không vượt hue đích; màu xám (S = 0) giữ nguyên H và S. Vật liệu nhân vật (da, tóc, áo, viền/đai, sừng; D-48): sắc độ tối có sàn L ≥ min(L viền + 4, (L viền + L gốc) / 2), để viền chọn lọc luôn tối hơn sắc độ tối và bóng tối của tóc đen, áo đen sắt không thành lỗ đen (`characterShades`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-278). Art thật có thể ghi đè bằng bộ ba màu cụ thể.
+- Viền ngoài 1 pixel art, không dùng `#000000`; đường trong dùng sắc độ tối của vật liệu. Decor: viền `#1c1826`. Nhân vật (D-48): **viền chọn lọc**, màu viền theo vật liệu kề (da, tóc, áo, viền/đai, sừng): L = 42 % L gốc kẹp trong 7..32, H lệch 15° về tím-lam, S + 10; màu gần xám (chênh lệch max − min của R, G, B < 40, vd. trắng, ngà, bạc) lấy H 250°, S 20; kề nhiều vật liệu thì lấy màu tối nhất; mắt, nét mày và chi tiết khác dùng `#1c1826`. Nét mày, hàng mi dùng `#1c1826`; điểm sáng trong mắt `#ffffff` ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-277, A-278).
 - Giới hạn số màu: texture nhân vật cuối ≤ 24 màu (kể cả viền và màu cố định); tileset ≤ 16 màu; parallax xa ≤ 8 màu; parallax gần ≤ 12 màu; mỗi decor ≤ 12 màu.
 - Phân tầng tương phản từ xa tới gần: parallax xa nhạt nhất (độ bão hoà thấp, sáng) → parallax gần → tile mặt đất → nhân vật, cổng (bão hoà và tương phản cao nhất, có viền). Nhân vật phải nổi bật trên mọi nền.
 - Không vẽ chữ vào texture; chữ hiển thị đi qua i18n ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-15).
@@ -266,62 +269,77 @@ Quy tắc chung: chữ thường, ASCII, `snake_case`, không dấu, không ch�
 
 Giá trị dưới đây là **đề xuất ban đầu**; giá trị chuẩn nằm trong `packages/shared/src/race/races.ts` khi có code (khi lệch, `races.ts` đúng và file này được sửa theo). GĐ1 mỗi tộc một tông da mặc định ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-23).
 
+**Hướng chung (D-48):** cả 3 tộc mặc võ phục anime võ thuật: áo võ cộc tay hoặc sát nách, đai thắt nút buông 2 vạt, băng quấn cổ tay và cổ chân, giày vải (sắc độ tối của màu áo), khăn buộc trán tuỳ kiểu tóc. Tóc anime (nhọn, xù, buộc, rủ) được nhô tối đa 4 hàng trên đỉnh đầu; chỏm nhọn luôn vuốt hẳn về sau. Ba điều cấm về tóc ở [LEGAL.md](LEGAL.md) mục 4 (tóc vàng/hoàng kim ở kiểu nhọn/dựng, tóc đen nhiều chỏm toả đều, tóc dựng như ngọn lửa) được kiểm bằng unit test quét mọi tổ hợp preset ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-282); GĐ1 không tộc nào có màu tóc vàng/hoàng kim. Chi tiết vẽ từng tộc ở [ASSUMPTIONS.md](ASSUMPTIONS.md) A-284.
+
 #### Nhân Tộc (`HUMAN`) — cân bằng, dễ chơi
 
-- **Dáng:** cân đối, vóc người bình thường, bóng dáng gọn; đai vải buộc ngang hông là điểm nhận diện.
-- **Da:** tông người tự nhiên.
-- **Tóc:** kiểu thường ngày — ngắn gọn gàng, buộc đuôi ngựa, rối tự nhiên, búi tròn sau gáy.
-- **Ràng buộc nguyên bản:** kiểu `hairStyle` 2 "rối tự nhiên" là tóc ngắn lòa xòa rủ xuống trán và tai, không có chỏm nhọn dựng ngược lên trên; trang phục Nhân Tộc không dùng màu cam ở bất kỳ chỗ nào: màu chính, đai và viền (D-41; quy tắc chung cho mọi tộc ở mục 4.6, [LEGAL.md](LEGAL.md) mục 4).
-- **Trang phục:** võ phục vải mộc, tay áo xắn, quần ống rộng bó ở cổ chân, giày vải, đai vải thắt nút.
-- **Màu chủ đạo:** xanh lam và xanh rêu; không có màu cam (D-41).
-- **Chuyển động:** nhanh nhẹn, dứt khoát, tư thế đứng thẳng.
+- **Dáng:** cân đối, vai 8 pixel art (nữ 6), đứng thế thủ chân dang rộng.
+- **Da:** tông người sáng ấm; sắc độ tối ngả hồng nâu, không ngả cam (ghi chú QA M2).
+- **Tóc:** nhọn vuốt ngược về sau, ngắn xù kèm khăn buộc trán (2 dải khăn bay sau gáy), đuôi ngựa buộc cao, dài buộc thấp sau gáy (đuôi gọn rộng 2 pixel rủ sát lưng).
+- **Trang phục:** võ phục cổ điển cộc tay, cổ áo vạt chéo lộ da chữ V, đai màu viền thắt nút ở hông trước, quần võ, băng quấn và giày vải.
+- **Ràng buộc nguyên bản:** trang phục Nhân Tộc không dùng màu cam ở bất kỳ chỗ nào: màu chính, đai và viền (D-41; quy tắc chung cho mọi tộc ở mục 4.6, [LEGAL.md](LEGAL.md) mục 4). Kiểu tóc nhọn chỉ có chỏm vuốt về sau, không toả đều, không dựng thẳng (D-48).
+- **Màu chủ đạo:** đỏ thẫm, lam chàm, xanh rêu với viền trắng hoặc đen (D-48); không có màu cam (D-41).
+- **Chuyển động:** nhanh nhẹn, dứt khoát.
 
 #### Linh Tộc (`SPIRIT`) — KI cao, hồi phục và hỗ trợ
 
-- **Dáng:** thanh mảnh, trông cao hơn nhờ áo choàng dài chạm gót và mái tóc dài. Bóng đen ở 1×: tóc dài phủ lưng tới eo ở mọi kiểu tóc, vạt áo xoè chữ A kéo đuôi ra sau gót, tay áo rộng rủ chuông ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-185).
-- **Da:** bạc nhạt pha oải hương, phát sáng nhẹ (sắc độ sáng rộng hơn các tộc khác).
-- **Hoa văn:** rune phát quang màu ngọc lam trên trán và trên mu bàn tay, cẳng tay. GĐ1 vẽ rune bằng pixel màu sáng đặc; hiệu ứng nhấp nháy là lớp `fx_*` riêng, thêm sau.
-- **Tóc:** dài, bồng bềnh, điểm trang sức pha lê (kẹp, chuỗi hạt, vòng).
-- **Trang phục:** áo choàng dài nhiều lớp, vạt áo bay nhẹ khi di chuyển.
-- **Màu chủ đạo:** trắng, ngọc lam, tím nhạt.
+- **Dáng:** thanh mảnh, eo thắt. Bóng đen ở 1×: mọi kiểu tóc có bờm tóc rộng 3–4 pixel phủ lưng (nam tới ngang vai, nữ tới hông), vạt áo choàng xoè; dáng nam thêm vạt khăn bay chéo sau lưng ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-185, A-283).
+- **Hai dáng khác hẳn nhau (ghi chú QA M2):** nam vai 8, áo võ sát nách với dải khăn chéo ngực, đầu khăn bên kia bay chéo ra sau lưng (nhô 2–5 pixel sau lưng), hai vạt choàng tới gối xẻ đôi, xoè ra hai bên, lộ ống quần và băng cổ chân, tay trần có rune, bờm tóc ngắn tới ngang vai; nữ vai 6, eo 4, áo cộc tay với cổ tay áo loe màu viền (lộ cẳng tay có rune và băng cổ tay), áo choàng xoè chữ A dài tới mắt cá kéo đuôi ra sau, xẻ tà trước lộ chân trước (ống quần, băng cổ chân, giày võ), cổ áo cao, tóc xoã tới hông. Cả hai dáng giữ đủ võ phục chung của D-48 (cộc tay hoặc sát nách, băng cổ tay và cổ chân, giày võ).
+- **Da:** bạc nhạt pha oải hương, phát sáng nhẹ (mặt tô sắc độ sáng rộng hơn các tộc khác, A-170).
+- **Hoa văn:** rune phát quang màu ngọc lam giữa trán và trên cẳng tay. GĐ1 vẽ rune bằng pixel màu sáng đặc; hiệu ứng nhấp nháy là lớp `fx_*` riêng, thêm sau.
+- **Tóc:** dài, điểm trang sức pha lê: dài thẳng kẹp pha lê, đuôi ngựa buộc cao kèm chuỗi hạt pha lê, tết dài một bên kèm vòng pha lê, mái nhọn vuốt ngược với bờm dài gợn sóng. Mái rẽ giữa chừa rune trên trán.
+- **Trang phục:** võ phục pha áo choàng tu sĩ, vạt áo bay nhẹ và trễ nhịp khi di chuyển.
+- **Ràng buộc nguyên bản:** không da xanh lá, không vật nhô như râu ăng-ten trên đầu ([LEGAL.md](LEGAL.md) mục 4).
+- **Màu chủ đạo:** trắng ngà, tím nhạt, lam đêm với viền ngọc lam hoặc bạc.
 - **Chuyển động:** mềm mại, lướt; tóc và vạt áo trễ nhịp.
 
 #### Huyết Tộc (`BLOOD`) — sức đánh cao, HP thấp hơn
 
-- **Dáng:** vai rộng, thân chắc, tư thế hơi đổ người về trước.
-- **Da:** xám tro (tông đồng sẫm để dành cho lựa chọn tông da sau này), vân đỏ như mạch máu chạy dọc cánh tay và cổ.
-- **Mặt:** mắt đỏ; hai sừng ngắn cong trên trán, màu xương sẫm.
-- **Tóc:** cắt sát, dài vuốt ra sau giữa hai sừng, buộc đuôi thấp, tết hai bên.
-- **Trang phục:** giáp tấm sẫm màu ghép từng mảnh, viền đỏ thẫm; găng và giày bọc giáp.
-- **Màu chủ đạo:** đen và đỏ thẫm.
+- **Dáng:** vai rộng 10 pixel art (nữ 8), thân chắc, tư thế hơi đổ người về trước, chân dang rộng hơn.
+- **Da:** xám tro (tông đồng sẫm để dành cho lựa chọn tông da sau này), vân đỏ như mạch máu trên cánh tay trần và cổ.
+- **Mặt:** mắt đỏ; hai sừng cong về trước màu xương, gốc dày 2 pixel, sừng gần cao 3 hàng, sừng xa 2 hàng trên đỉnh đầu, luôn vẽ đè lên mũ tóc (ghi chú QA M2: sừng cũ mảnh, khó nhận ra).
+- **Tóc:** ngắn nhọn vuốt ngược, dài vuốt ngược giữa hai sừng, buộc đuôi thấp, tết hai bên.
+- **Trang phục:** võ phục sát nách viền đỏ thẫm; giáp da thuộc đính gai xương, dây da và ống tay bọc xương **chỉ ở một vai (vai sau) và ống tay bên đó**, tay còn lại để trần lộ vân đỏ.
+- **Ràng buộc nguyên bản:** không đuôi, không thiết bị đeo ở mắt, không giáp vai đối xứng kiểu "chiến binh vũ trụ" ([LEGAL.md](LEGAL.md) mục 4).
+- **Màu chủ đạo:** đen sắt, xám thép, đồng sẫm với viền đỏ thẫm hoặc đen.
 - **Chuyển động:** nặng, mạnh, bước dài.
 - **Biến hình "Huyết Nộ" (GĐ5):** vân đỏ trên tay và cổ sáng rực, mắt phát sáng; thiết kế chi tiết và duyệt bản quyền ở GĐ5 ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-13).
 
 #### Kiểu tóc (`hairStyle`)
 
+Trong ngoặc là dáng tóc dùng cho điều cấm của [LEGAL.md](LEGAL.md) mục 4 (`appearance-rules.ts`, A-282): **nhọn**/**xù** = có chỏm nhô quá 1 hàng trên đỉnh đầu; **buộc**/**rủ** = không nhô quá 1 hàng.
+
 | `hairStyle` | Nhân Tộc | Linh Tộc | Huyết Tộc |
 |---|---|---|---|
-| 0 | Ngắn gọn gàng | Dài thẳng, kẹp pha lê | Cắt sát |
-| 1 | Buộc đuôi ngựa | Dài gợn sóng, chuỗi hạt pha lê | Dài vuốt ra sau, giữa hai sừng |
-| 2 | Rối tự nhiên | Tết dài một bên | Buộc đuôi thấp |
-| 3 | Búi tròn sau gáy | Buộc nửa đầu, vòng pha lê | Tết hai bên |
+| 0 | Nhọn vuốt ngược về sau (nhọn) | Dài thẳng, kẹp pha lê (rủ) | Ngắn nhọn vuốt ngược (nhọn) |
+| 1 | Ngắn xù, khăn buộc trán (xù) | Đuôi ngựa buộc cao, chuỗi hạt pha lê (buộc) | Dài vuốt ngược giữa hai sừng (rủ) |
+| 2 | Đuôi ngựa buộc cao (buộc) | Tết dài một bên, vòng pha lê (buộc) | Buộc đuôi thấp (buộc) |
+| 3 | Dài buộc thấp sau gáy (buộc) | Mái nhọn vuốt ngược, bờm dài (nhọn) | Tết hai bên (buộc) |
 
-Cả 4 kiểu tóc dùng được cho cả nam và nữ ở mọi tộc (D-40). Lớp tóc vẽ riêng cho từng dáng (mục 4.4) nên cùng một kiểu tóc ôm theo tỉ lệ đầu của dáng đó. Đặc điểm nhận diện của tộc (đai vải, rune, áo choàng dài, sừng, vân đỏ, giáp tấm) giữ nguyên ở cả hai dáng.
+Cả 4 kiểu tóc dùng được cho cả nam và nữ ở mọi tộc (D-40). Lớp tóc vẽ riêng cho từng dáng (mục 4.4) nên cùng một kiểu tóc ôm theo tỉ lệ đầu của dáng đó; dáng nữ tóc dài hơn. Đặc điểm nhận diện của tộc (rune, áo choàng, bờm tóc dài, sừng, vân đỏ, giáp xương một vai) giữ nguyên ở cả hai dáng.
 
-#### Bảng màu đề xuất (màu gốc)
+#### Bảng màu (màu gốc, D-48)
+
+Ô màu tóc và trang phục mới thay đúng các ô cũ, giữ số lựa chọn (4 màu tóc, 3 bộ trang phục), nên không đổi giao thức hay dữ liệu ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-281).
 
 | Thành phần | Nhân Tộc | Linh Tộc | Huyết Tộc |
 |---|---|---|---|
-| Da (mặc định) | Nâu ấm `#d9a57a` | Bạc oải hương `#d6d0ea` | Xám tro `#6f6862` |
-| Mắt | Nâu đen `#2e2a33` | Ngọc lam đậm `#2f8f8a` | Đỏ tươi `#ff3d3d` |
-| Màu cố định khác | — | Rune `#5fe3d2`, pha lê `#bff4ff` | Vân đỏ `#b3202a`, sừng `#8c7f6d` |
-| `hairColor` 0 | Đen than `#2e2a33` | Trắng bạc `#e6e3f0` | Đen ánh tím `#2b2733` |
-| `hairColor` 1 | Nâu hạt dẻ `#6b4529` | Tím nhạt `#b7a2e0` | Đỏ thẫm `#6e1620` |
-| `hairColor` 2 | Nâu đỏ `#8e4a2e` | Ngọc lam nhạt `#8fd3cc` | Xám bạc `#8e8e96` |
-| `hairColor` 3 | Nâu khói `#7d6a5a` | Lam đêm `#4c5490` | Nâu đồng `#6a3a24` |
-| `outfitColor` 0 (chính / viền) | Xanh lam `#3f6db0` / đai nâu da `#7a5233` (D-41) | Trắng ngà `#eeeaf5` / viền ngọc lam `#3fb8aa` | Đen sắt `#302c35` / viền đỏ thẫm `#8a1c22` |
-| `outfitColor` 1 (chính / viền) | Xanh rêu `#3f7a4a` / đai be `#d8c6a0` (D-41) | Ngọc lam `#3fa9a0` / viền trắng ngà `#eeeaf5` | Xám thép `#4b4e57` / viền đỏ thẫm `#8a1c22` |
-| `outfitColor` 2 (chính / viền) | Lam chàm `#2f4a7a` / đai nâu da `#7a5233` | Tím nhạt `#a796d6` / viền bạc `#c9cbd6` | Đồng sẫm `#5b3b2b` / viền đỏ sẫm `#a1262b` |
+| Da (mặc định) | Sáng ấm `#e9c9b8` | Bạc oải hương `#d2cbeb` | Xám tro `#7b746e` |
+| Mắt | Nâu sẫm `#5a3826` | Ngọc lam `#1fb5a8` | Đỏ tươi `#ff3d3d` |
+| Màu cố định khác | — | Rune `#5fe3d2`, pha lê `#bff4ff` | Vân đỏ `#d0253a`, sừng và giáp xương `#cdbf9f` |
+| `hairColor` 0 | Đen ánh lam `#23263a` | Trắng bạc `#ecebf5` | Đen ánh tím `#2a2433` |
+| `hairColor` 1 | Nâu hạt dẻ `#7a4a2c` | Tím `#9b6ee0` | Đỏ thẫm `#a01c2e` |
+| `hairColor` 2 | Đỏ son `#c8392b` | Ngọc lam `#44c9bd` | Bạc `#b4b6c2` |
+| `hairColor` 3 | Lam đậm `#2f4fb0` | Lam đậm `#3f4fb5` | Trắng tro `#e8e6ee` |
+| `outfitColor` 0 (chính / viền) | Đỏ thẫm `#c0263a` / trắng `#eeeff5` | Trắng ngà `#f1ecdf` / ngọc lam `#2fb5a5` | Đen sắt `#3b3746` / đỏ thẫm `#b3202e` |
+| `outfitColor` 1 (chính / viền) | Lam chàm `#3346a8` / trắng `#eeeff5` | Tím nhạt `#b9a3e3` / bạc `#c8cbd8` | Xám thép `#565b66` / đỏ thẫm `#b3202e` |
+| `outfitColor` 2 (chính / viền) | Xanh rêu `#5b8a3c` / đen `#2c2833` | Lam đêm `#2c3570` / ngọc lam `#2fb5a5` | Đồng sẫm `#6e4a2c` / đen `#2c2833` |
+
+#### Ghi chú GĐ2+ (D-48, chưa làm ở GĐ1)
+
+- Màu hào quang tụ KI theo tộc: Nhân Tộc trắng–lam nhạt, Linh Tộc ngọc lam, Huyết Tộc đỏ thẫm. **Cấm** hào quang vàng/hoàng kim ([LEGAL.md](LEGAL.md) mục 4). Hào quang là lớp `fx_*` bán trong suốt riêng, không vẽ vào sheet nhân vật.
+- Chiêu năng lượng (tư thế ra chiêu, hiệu ứng, tên chiêu) thiết kế và đặt tên nguyên bản ở GĐ2/GĐ5, đối chiếu [LEGAL.md](LEGAL.md) mục 4.
+- Bụi đất khi tiếp đất: backlog GĐ2 (mục 4.3, A-280).
 
 ### 4.8 Tileset và bản đồ
 
@@ -409,5 +427,6 @@ Cả 4 kiểu tóc dùng được cho cả nam và nữ ở mọi tộc (D-40). 
 ### 4.13 Duyệt mỹ thuật
 
 - Cuối GĐ1: chụp màn hình 3 tộc × 2 dáng (nam, nữ, D-40) ở đủ 5 trạng thái GĐ1 trên cả hai map, kèm bảng màu mục 4.7, gửi trưởng dự án duyệt ([ASSUMPTIONS.md](ASSUMPTIONS.md) Q-04).
-- Rủi ro preset Nhân Tộc tóc rối tự nhiên (`hairStyle` 2) + đen than + võ phục cam (QA-P0-19) đã xử lý bằng D-41: bảng màu trang phục Nhân Tộc không còn màu cam. Khi duyệt cuối GĐ1 (Q-04) vẫn xem riêng các preset Nhân Tộc `hairStyle` 2 và đối chiếu ràng buộc nguyên bản ở mục 4.7 cùng [LEGAL.md](LEGAL.md) mục 4.
+- Rủi ro preset tóc đen chỏm nhọn + võ phục cam (QA-P0-19) đã xử lý bằng D-41 (trang phục Nhân Tộc không còn màu cam) và D-48 (chỏm nhọn chỉ vuốt về sau, không toả đều; không tóc vàng ở kiểu nhọn/dựng). Khi duyệt cuối GĐ1 (Q-04) vẫn xem riêng các preset Nhân Tộc `hairStyle` 0 và 1 với tóc đen ánh lam, đối chiếu ràng buộc nguyên bản ở mục 4.7 cùng [LEGAL.md](LEGAL.md) mục 4.
+- Sau commit D-48, QA chụp lại màn tạo nhân vật; Q-04 (người dùng duyệt ảnh) vẫn mở.
 - Khi chưa duyệt, placeholder vẫn dùng cho dev và test; mọi thay đổi bảng màu hay kích thước khung sau khi duyệt phải cập nhật file này.

@@ -1,7 +1,7 @@
 // Phối màu lúc chạy (ASSETS.md mục 4.4): thay đúng từng màu khoá bằng sắc độ của bảng màu tộc trong races.ts.
 import type { Appearance, Race } from '@dw/shared';
 import { hairColorHex, outfitPalette, RACES } from '@dw/shared';
-import { rgb24, shadesOf, type Shades } from './color';
+import { characterShades, rgb24, type Shades } from './color';
 import { KEY_COLORS, KEY_REGIONS, SHADE_NAMES, type KeyRegion } from './key-colors';
 import type { PixelImage, Rgba } from './pixel-image';
 
@@ -24,10 +24,10 @@ export function regionBaseColors(race: Race, appearance: SwapAppearance): Readon
 export function regionShades(race: Race, appearance: SwapAppearance): Readonly<Record<KeyRegion, Shades>> {
   const base = regionBaseColors(race, appearance);
   return {
-    skin: shadesOf(base.skin),
-    hair: shadesOf(base.hair),
-    outfit: shadesOf(base.outfit),
-    trim: shadesOf(base.trim),
+    skin: characterShades(base.skin),
+    hair: characterShades(base.hair),
+    outfit: characterShades(base.outfit),
+    trim: characterShades(base.trim),
   };
 }
 

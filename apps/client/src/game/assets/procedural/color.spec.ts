@@ -1,6 +1,16 @@
 // Sắc độ theo ASSETS.md mục 4.6: sáng = L + 12, H lệch 5° về vàng; tối = L − 15, H lệch 10° về tím-lam, S + 5.
 import { describe, expect, it } from 'vitest';
-import { hexToRgb, hexToRgba, hueToward, rgbaToHex, rgbToHsl, shadesOf, unpackRgba } from './color';
+import {
+  characterShades,
+  hexToRgb,
+  hexToRgba,
+  hueToward,
+  outlineShade,
+  rgbaToHex,
+  rgbToHsl,
+  shadesOf,
+  unpackRgba,
+} from './color';
 
 const hslOf = (c: number) => rgbToHsl(unpackRgba(c));
 
@@ -38,4 +48,40 @@ describe('color', () => {
     expect(r).toBe(g);
     expect(g).toBe(b);
   });
+
+  it.each(['#e9c9b8', '#c0263a', '#eeeff5', '#f1ecdf', '#3b3746', '#23263a', '#7b746e'])(
+    'outlineShade(%s): tối hơn vật liệu, không đen tuyền, cạnh vùng sáng không quá tối (D-48)',
+    (hex) => {
+      const out = hslOf(outlineShade(hex));
+      const s = shadesOf(hex);
+      const base = hslOf(s.base);
+      expect(out.l).toBeLessThan(base.l); // luôn tối hơn sắc độ gốc
+      if (base.l >= 30) expect(out.l).toBeLessThanOrEqual(hslOf(s.dark).l + 0.5); // và không sáng hơn sắc độ tối
+      expect(out.l).toBeGreaterThanOrEqual(Math.min(7, base.l) - 0.5);
+      expect(outlineShade(hex) >>> 8).not.toBe(0);
+      if (base.l >= 70) expect(out.l).toBeGreaterThanOrEqual(25);
+    },
+  );
+
+  it('outlineShade của màu gần xám (trắng, ngà) là xám tím lạnh, không ngả nâu', () => {
+    for (const hex of ['#eeeff5', '#f1ecdf', '#c8cbd8']) {
+      const { h } = hslOf(outlineShade(hex));
+      expect(Math.abs(h - 250)).toBeLessThan(3);
+    }
+  });
+
+  it.each(['#23263a', '#2a2433', '#2c2833', '#3b3746', '#565b66', '#6e4a2c', '#e9c9b8', '#c0263a', '#eeeff5'])(
+    'characterShades(%s): viền < tối < gốc ở cả vật liệu tối, sáng giữ nguyên (D-48)',
+    (hex) => {
+      const s = characterShades(hex);
+      const out = hslOf(outlineShade(hex)).l;
+      const dark = hslOf(s.dark).l;
+      const base = hslOf(s.base).l;
+      expect(dark).toBeGreaterThan(out + 2); // bóng tối không lẫn vào viền, không thành lỗ đen
+      expect(dark).toBeLessThan(base);
+      expect(s.light).toBe(shadesOf(hex).light);
+      expect(s.base).toBe(shadesOf(hex).base);
+      if (base - 15 >= out + 4) expect(s.dark).toBe(shadesOf(hex).dark); // màu đủ sáng: giữ quy tắc chung
+    },
+  );
 });

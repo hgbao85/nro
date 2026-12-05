@@ -1,5 +1,5 @@
 // Ba chủng tộc GĐ1: tên hiển thị, chỉ số gốc cấp 1 (MASTER_SPEC.md Phần 4.1, D-15) và bảng màu gốc
-// (ASSETS.md mục 4.7, D-41). Đây là nguồn chuẩn: ASSETS.md được sửa theo file này khi lệch.
+// (ASSETS.md mục 4.7, D-41, D-48). Đây là nguồn chuẩn: ASSETS.md được sửa theo file này khi lệch.
 import type { Race } from '../protocol/payloads';
 import { HAIR_COLOR_COUNT, OUTFIT_COLOR_COUNT, RACE_IDS } from './appearance-options';
 
@@ -43,14 +43,14 @@ const HUMAN: RaceDefinition = {
   baseStats: { hp: 200, ki: 200, atk: 20, def: 10, critBp: 300, dodgeBp: 300 },
   kiRegenBonusBp: 0,
   palette: {
-    skin: '#d9a57a', // nâu ấm
-    eyes: '#2e2a33', // nâu đen
+    skin: '#e9c9b8', // da sáng ấm; sắc độ tối ngả hồng, không cam (QA M2, D-48)
+    eyes: '#5a3826', // nâu sẫm
     accents: {},
-    hairColors: ['#2e2a33', '#6b4529', '#8e4a2e', '#7d6a5a'], // đen than, nâu hạt dẻ, nâu đỏ, nâu khói
+    hairColors: ['#23263a', '#7a4a2c', '#c8392b', '#2f4fb0'], // đen ánh lam, nâu hạt dẻ, đỏ son, lam đậm
     outfitColors: [
-      { main: '#3f6db0', trim: '#7a5233' }, // xanh lam + đai nâu da (D-41)
-      { main: '#3f7a4a', trim: '#d8c6a0' }, // xanh rêu + đai be (D-41)
-      { main: '#2f4a7a', trim: '#7a5233' }, // lam chàm + đai nâu da
+      { main: '#c0263a', trim: '#eeeff5' }, // đỏ thẫm + trắng (D-48)
+      { main: '#3346a8', trim: '#eeeff5' }, // lam chàm + trắng (D-48)
+      { main: '#5b8a3c', trim: '#2c2833' }, // xanh rêu + đen (D-48)
     ],
   },
 };
@@ -61,14 +61,14 @@ const SPIRIT: RaceDefinition = {
   baseStats: { hp: 180, ki: 280, atk: 16, def: 9, critBp: 200, dodgeBp: 400 },
   kiRegenBonusBp: 5000,
   palette: {
-    skin: '#d6d0ea', // bạc oải hương
-    eyes: '#2f8f8a', // ngọc lam đậm
+    skin: '#d2cbeb', // bạc oải hương
+    eyes: '#1fb5a8', // ngọc lam
     accents: { rune: '#5fe3d2', crystal: '#bff4ff' },
-    hairColors: ['#e6e3f0', '#b7a2e0', '#8fd3cc', '#4c5490'], // trắng bạc, tím nhạt, ngọc lam nhạt, lam đêm
+    hairColors: ['#ecebf5', '#9b6ee0', '#44c9bd', '#3f4fb5'], // trắng bạc, tím, ngọc lam, lam đậm
     outfitColors: [
-      { main: '#eeeaf5', trim: '#3fb8aa' }, // trắng ngà + viền ngọc lam
-      { main: '#3fa9a0', trim: '#eeeaf5' }, // ngọc lam + viền trắng ngà
-      { main: '#a796d6', trim: '#c9cbd6' }, // tím nhạt + viền bạc
+      { main: '#f1ecdf', trim: '#2fb5a5' }, // trắng ngà + ngọc lam (D-48)
+      { main: '#b9a3e3', trim: '#c8cbd8' }, // tím nhạt + bạc (D-48)
+      { main: '#2c3570', trim: '#2fb5a5' }, // lam đêm + ngọc lam (D-48)
     ],
   },
 };
@@ -79,14 +79,14 @@ const BLOOD: RaceDefinition = {
   baseStats: { hp: 170, ki: 180, atk: 26, def: 8, critBp: 500, dodgeBp: 200 },
   kiRegenBonusBp: 0,
   palette: {
-    skin: '#6f6862', // xám tro
+    skin: '#7b746e', // xám tro
     eyes: '#ff3d3d', // đỏ tươi
-    accents: { vein: '#b3202a', horn: '#8c7f6d' },
-    hairColors: ['#2b2733', '#6e1620', '#8e8e96', '#6a3a24'], // đen ánh tím, đỏ thẫm, xám bạc, nâu đồng
+    accents: { vein: '#d0253a', horn: '#cdbf9f' }, // vân đỏ, sừng/giáp xương màu xương
+    hairColors: ['#2a2433', '#a01c2e', '#b4b6c2', '#e8e6ee'], // đen ánh tím, đỏ thẫm, bạc, trắng tro
     outfitColors: [
-      { main: '#302c35', trim: '#8a1c22' }, // đen sắt + viền đỏ thẫm
-      { main: '#4b4e57', trim: '#8a1c22' }, // xám thép + viền đỏ thẫm
-      { main: '#5b3b2b', trim: '#a1262b' }, // đồng sẫm + viền đỏ sẫm
+      { main: '#3b3746', trim: '#b3202e' }, // đen sắt + đỏ thẫm (D-48)
+      { main: '#565b66', trim: '#b3202e' }, // xám thép + đỏ thẫm (D-48)
+      { main: '#6e4a2c', trim: '#2c2833' }, // đồng sẫm + đen (D-48)
     ],
   },
 };

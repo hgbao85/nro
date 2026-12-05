@@ -6,7 +6,7 @@
 | Ngày | 2026-11-27 |
 | Trạng thái | Đã áp dụng điều chỉnh của trưởng dự án |
 | Giai đoạn hiện tại | GĐ0 (tài liệu) đã hoàn tất và sửa theo báo cáo QA GĐ0; trưởng dự án đã cho bắt đầu GĐ1 ngay sau commit sửa lỗi |
-| Căn cứ | Yêu cầu GĐ0 của trưởng dự án (bản gốc không lưu trong repo; file này giữ đủ Phần 1–24) + điều chỉnh của trưởng dự án + [DECISIONS.md](DECISIONS.md) (D-01..D-47) |
+| Căn cứ | Yêu cầu GĐ0 của trưởng dự án (bản gốc không lưu trong repo; file này giữ đủ Phần 1–24) + điều chỉnh của trưởng dự án + [DECISIONS.md](DECISIONS.md) (D-01..D-48) |
 | Quy tắc bản quyền | [LEGAL.md](LEGAL.md) (D-22) |
 
 ## Cách đọc tài liệu
@@ -22,7 +22,7 @@ Thứ tự ưu tiên khi các tài liệu mâu thuẫn: (1) [DECISIONS.md](DECIS
 
 | Tài liệu | Nội dung | Ai đọc trước khi làm |
 |---|---|---|
-| [DECISIONS.md](DECISIONS.md) | Toàn văn D-01..D-47 | Mọi người |
+| [DECISIONS.md](DECISIONS.md) | Toàn văn D-01..D-48 | Mọi người |
 | [LEGAL.md](LEGAL.md) | Quy tắc bản quyền, danh sách từ cấm (file duy nhất được ghi các từ đó) | Mọi người, nhất là họa sĩ và người viết nội dung |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Sơ đồ tổng thể, module FE/BE, game loop, room/AOI, Postgres/Redis, scale, reconnect, biến môi trường | Dev |
 | [PROTOCOL.md](PROTOCOL.md) | Toàn bộ event Socket.IO và REST, payload TypeScript, rate limit, snapshot, đồng bộ tick | Dev client/server, QA |
@@ -211,13 +211,15 @@ Chỉ số gốc cấp 1 đặt trong config `packages/shared/src/race/races.ts`
 
 ### 4.2 Thiết kế hình ảnh nguyên bản
 
+Hướng mỹ thuật nhân vật là **anime võ thuật** (D-48): tỉ lệ chibi (đầu lớn, khoảng 1 : 2 so với chiều cao), mắt anime to có điểm sáng, mày đậm xếch (nét quyết tâm), viền chọn lọc, cel-shading 2 tông; cả 3 tộc mặc võ phục (áo võ cộc tay hoặc sát nách, đai thắt nút buông 2 vạt, băng quấn cổ tay/cổ chân, giày vải); đứng thế thủ, chạy đổ người về trước. Chi tiết vẽ ở [ASSETS.md](ASSETS.md) mục 4.2, 4.3, 4.7.
+
 | id | Màu da | Kiểu tóc (`hairStyle` 0..3, chuẩn ở [ASSETS.md](ASSETS.md) mục 4.7) | Trang phục | Màu chủ đạo | Ràng buộc |
 |---|---|---|---|---|---|
-| `HUMAN` | Tông da người đa dạng | 0 ngắn gọn gàng, 1 buộc đuôi ngựa, 2 rối tự nhiên, 3 búi tròn sau gáy | Võ phục vải + đai | Xanh lam / xanh rêu (D-41) | Tóc thường, không hiệu ứng phát sáng; trang phục không dùng màu cam, kể cả đai và viền (D-41) |
-| `SPIRIT` | Bạc nhạt / oải hương, phát sáng nhẹ; hoa văn rune phát quang trên trán và tay | 0 dài thẳng kẹp pha lê, 1 dài gợn sóng chuỗi hạt pha lê, 2 tết dài một bên, 3 buộc nửa đầu vòng pha lê; tóc dài bồng bềnh điểm trang sức pha lê | Áo choàng dài nhiều lớp | Trắng / ngọc lam / tím nhạt | Không dùng da xanh lá, không râu ăng-ten |
-| `BLOOD` | Xám tro / đồng sẫm; vân đỏ như mạch máu chạy dọc tay và cổ; mắt đỏ; hai sừng ngắn cong | 0 cắt sát, 1 dài vuốt ra sau giữa hai sừng, 2 buộc đuôi thấp, 3 tết hai bên | Giáp tấm sẫm màu viền đỏ thẫm | Đen / đỏ thẫm | Không có đuôi, không tóc vàng dựng đứng, không thiết bị đo sức mạnh đeo ở mắt |
+| `HUMAN` | Tông da người đa dạng (GĐ1: da sáng ấm, bóng không ngả cam) | 0 nhọn vuốt ngược về sau, 1 ngắn xù + khăn buộc trán, 2 đuôi ngựa buộc cao, 3 dài buộc thấp sau gáy | Võ phục cổ điển cộc tay, cổ vạt chéo, đai thắt nút | Đỏ thẫm / lam chàm / xanh rêu, viền trắng hoặc đen (D-48) | Tóc thường, không hiệu ứng phát sáng; trang phục không dùng màu cam, kể cả đai và viền (D-41) |
+| `SPIRIT` | Bạc nhạt / oải hương, phát sáng nhẹ; hoa văn rune phát quang trên trán và tay | 0 dài thẳng kẹp pha lê, 1 đuôi ngựa buộc cao chuỗi hạt pha lê, 2 tết dài một bên vòng pha lê, 3 mái nhọn vuốt ngược + bờm dài; mọi kiểu có bờm tóc dài phủ lưng | Võ phục pha áo choàng tu sĩ: nam áo sát nách, khăn chéo ngực bay ra sau lưng, vạt choàng tới gối; nữ áo cộc tay cổ tay áo loe, áo choàng tới mắt cá xẻ tà trước; cả hai có băng cổ tay, cổ chân | Trắng ngà / tím nhạt / lam đêm, viền ngọc lam hoặc bạc | Không dùng da xanh lá, không râu ăng-ten; nam và nữ khác rõ ở bóng đen |
+| `BLOOD` | Xám tro / đồng sẫm; vân đỏ như mạch máu chạy dọc tay và cổ; mắt đỏ; hai sừng ngắn cong, dày | 0 ngắn nhọn vuốt ngược, 1 dài vuốt ngược giữa hai sừng, 2 buộc đuôi thấp, 3 tết hai bên | Võ phục sát nách viền đỏ thẫm, giáp xương + da thuộc ở một vai và ống tay bên đó, tay trần | Đen sắt / xám thép / đồng sẫm, viền đỏ thẫm hoặc đen | Không có đuôi, không thiết bị đo sức mạnh đeo ở mắt, không giáp vai đối xứng kiểu "chiến binh vũ trụ" |
 
-Mỗi tộc có bảng màu riêng cho `hairColor` (4 màu) và `outfitColor` (3 màu), mã màu chốt trong `races.ts`; không tộc nào, ở bất kỳ giai đoạn nào, phối võ phục màu cam với áo lót, đai hoặc cổ tay màu xanh lam (D-41, D-47). GĐ1 mỗi tộc dùng một tông da mặc định; tuỳ chọn tông da (nhất là cho Nhân Tộc) thêm sau bằng trường mới trong `appearance`. Nguồn và giấy phép của mọi sprite/placeholder ghi ở [ASSETS.md](ASSETS.md) (D-25); các thiết kế phải tránh liệt kê ở [LEGAL.md](LEGAL.md) mục 4.
+Mỗi tộc có bảng màu riêng cho `hairColor` (4 màu) và `outfitColor` (3 màu), mã màu chốt trong `races.ts`. Màu tóc gồm màu tự nhiên và màu anime rực (đỏ son, lam đậm, tím, ngọc lam, bạc, trắng); GĐ1 không có màu tóc vàng/hoàng kim. Ba điều cấm về tóc ở [LEGAL.md](LEGAL.md) mục 4 (D-48): tóc vàng/hoàng kim chỉ được ở kiểu buộc hoặc rủ, không bao giờ ở kiểu nhọn/dựng; không tóc đen nhiều chỏm nhọn toả đều; không tóc dựng thẳng như ngọn lửa; không bảng màu nào tạo ra các tổ hợp này (unit test quét mọi tổ hợp preset). Không tộc nào, ở bất kỳ giai đoạn nào, phối võ phục màu cam với áo lót, đai hoặc cổ tay màu xanh lam (D-41, D-47). GĐ1 mỗi tộc dùng một tông da mặc định; tuỳ chọn tông da (nhất là cho Nhân Tộc) thêm sau bằng trường mới trong `appearance`. Hào quang tụ KI (GĐ2+) theo tộc: Nhân Tộc trắng–lam nhạt, Linh Tộc ngọc lam, Huyết Tộc đỏ thẫm; cấm hào quang vàng. Nguồn và giấy phép của mọi sprite/placeholder ghi ở [ASSETS.md](ASSETS.md) (D-25); các thiết kế phải tránh liệt kê ở [LEGAL.md](LEGAL.md) mục 4.
 
 ### 4.3 Bộ kỹ năng riêng (nháp — kỹ năng khởi đầu GĐ2 là `HUMAN_COMBO_STRIKE`, `SPIRIT_RUNE_BOLT`, `BLOOD_REND`; cả bộ chốt ở GĐ5 trong `skill_templates`)
 
