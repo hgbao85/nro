@@ -168,3 +168,28 @@ describe('mặc định env ở ARCHITECTURE.md mục 15.1 bằng hằng của @
     expect(defaults.get(name)).toBe(String(all[name]));
   });
 });
+
+describe('hằng rate limit, đồng bộ đồng hồ của M3 (PROTOCOL.md mục 5.6, 7.3, 7.4, 9)', () => {
+  it('bucket map:ready 2 / nạp 2/s, time:ping 3 / nạp 1/s; client dồn đúng TIME_PING_BURST ping', () => {
+    expect(net.MAP_READY_BURST).toBe(2);
+    expect(net.MAP_READY_PER_SEC).toBe(2);
+    expect(net.TIME_PING_BURST).toBe(3);
+    expect(net.TIME_PING_PER_SEC).toBe(1);
+    expect(net.MAP_READY_BURST).toBeGreaterThanOrEqual(1);
+    expect(net.TIME_PING_BURST).toBeGreaterThanOrEqual(1);
+    expect(Number.isInteger(net.MAP_READY_BURST) && Number.isInteger(net.TIME_PING_BURST)).toBe(true);
+  });
+
+  it('ping dồn đầu kết nối xong trước chu kỳ ping thường', () => {
+    expect(net.PING_BURST_GAP_MS).toBe(300);
+    expect((net.TIME_PING_BURST - 1) * net.PING_BURST_GAP_MS).toBeLessThan(net.PING_INTERVAL_MS);
+  });
+
+  it('mẫu đồng hồ: trung vị 5 mẫu ≤ CLOCK_SYNC_SAMPLES, rtt tối đa 10 s, neo lại +2/−4 tick', () => {
+    expect(net.PING_MEDIAN_SAMPLES).toBe(5);
+    expect(net.PING_MEDIAN_SAMPLES).toBeLessThanOrEqual(net.CLOCK_SYNC_SAMPLES);
+    expect(net.CLOCK_SAMPLE_MAX_RTT_MS).toBe(10_000);
+    expect(net.RENDER_TICK_MAX_AHEAD).toBe(2);
+    expect(net.RENDER_TICK_MAX_BEHIND).toBe(4);
+  });
+});

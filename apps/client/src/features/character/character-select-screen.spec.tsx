@@ -4,6 +4,7 @@ import type { Appearance, Race } from '@dw/shared';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { vi as text } from '../../i18n/vi';
 import { authClient } from '../../net/clients';
 import {
   ACCOUNT_A,
@@ -107,6 +108,27 @@ describe('CharacterSelectScreen', () => {
     expect(del?.path).toBe(`/api/characters/${BETA.id}`);
     expect(del?.body).toEqual({ confirmName: ' Béta ' });
     expect(screen.getAllByTestId('char-list-item')).toHaveLength(1);
+  });
+
+  it.each([
+    ['KICKED_ELSEWHERE', 'Vào lại'],
+    ['GAME_SERVER_FULL', 'Thử lại'],
+    ['GAME_CHARACTER_MISSING', 'Vào game'],
+  ] as const)('rời màn Game với %s → char-select-notice, nút char-play "%s" (A-222)', async (notice, label) => {
+    const user = userEvent.setup({ delay: null });
+    screenStore.getState().showScreen('character-select', { notice });
+    mountWith(listRoute([ALPHA]));
+    expect(screen.getByTestId('char-select-notice').textContent).toBe(text.notice[notice]);
+    const play = await screen.findByTestId('char-play');
+    expect(play.textContent).toBe(label);
+    await user.click(play);
+    expect(screenStore.getState()).toMatchObject({ screen: 'game', notice: null });
+  });
+
+  it('không có thông báo thì không có char-select-notice', async () => {
+    mountWith(listRoute([ALPHA]));
+    await screen.findAllByTestId('char-list-item');
+    expect(screen.queryByTestId('char-select-notice')).toBeNull();
   });
 
   it('lỗi tạm thời khi tải → báo lỗi + Thử lại, không đăng xuất', async () => {

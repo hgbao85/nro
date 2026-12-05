@@ -1,37 +1,23 @@
 // Vị trí xuất phát của nhân vật mới: spawn `default` của map khởi đầu `dawn_village` (DATABASE.md mục 4.2, A-81).
-// Toạ độ đọc từ file Tiled trong `@dw/shared/content/maps/` (cùng nguồn với MapModule của M3), parse + validate cả bộ
-// map bằng `createMapRegistry` nên map hỏng làm hỏng ngay lần nạp đầu (lúc khởi động CharacterModule hoặc seed bot).
-import { readFileSync } from 'node:fs';
-import * as path from 'node:path';
+// Toạ độ đọc từ file Tiled trong `@dw/shared/content/maps/` (cùng nguồn với MapModule), parse + validate cả bộ map
+// bằng `createMapRegistry` nên map hỏng làm hỏng ngay lần nạp đầu (lúc khởi động CharacterModule hoặc seed bot).
+// File map được đọc qua `readMapSources` của `modules/map/map-sources.ts` (M3).
 import {
   createMapRegistry,
   DEFAULT_MAP_ID,
   DEFAULT_SPAWN_NAME,
   findSpawn,
   type MapId,
-  MAP_FILES,
-  MAP_IDS,
   type MapSource,
 } from '@dw/shared';
 import type { Facing } from '@prisma/client';
+import { readMapSources } from '../map';
 
 export interface StarterSpawn {
   mapId: MapId;
   x: number; // gốc vật lý: giữa đáy chân (MASTER_SPEC.md Phần 5.1)
   y: number;
   facing: Facing;
-}
-
-/** Thư mục `content/maps` của package `@dw/shared` (export `./content/*`, `./package.json`). */
-export function sharedMapsDir(): string {
-  return path.join(path.dirname(require.resolve('@dw/shared/package.json')), 'content', 'maps');
-}
-
-export function readMapSources(dir: string = sharedMapsDir()): MapSource[] {
-  return MAP_IDS.map((mapId) => ({
-    mapId,
-    json: JSON.parse(readFileSync(path.join(dir, MAP_FILES[mapId]), 'utf8')) as unknown,
-  }));
 }
 
 /** Parse + validate cả bộ map rồi lấy spawn `default` của DEFAULT_MAP_ID; lỗi → throw (không có giá trị dự phòng). */

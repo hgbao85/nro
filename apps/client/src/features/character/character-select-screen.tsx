@@ -1,13 +1,14 @@
 // Màn Chọn nhân vật (MASTER_SPEC.md Phần 4.5): GET /api/characters khi vào màn; chưa có nhân vật thì chuyển thẳng
-// sang Tạo nhân vật. "Vào game" ghi `selectedId` rồi sang màn Game (socket dùng `characterId` này từ M3).
+// sang Tạo nhân vật. "Vào game" ghi `selectedId` rồi sang màn Game (socket dùng `characterId` này). Rời màn Game vì kick
+// hoặc từ chối kết nối thì hiện thông báo `char-select-notice` (A-222); nút "Vào game" chính là nút thử lại/vào lại.
 import type { CharacterSummary } from '@dw/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { format } from '../../i18n/format';
 import { vi } from '../../i18n/vi';
 import { logoutSession } from '../../net/logout';
 import { characterStore } from '../../state/character-store';
-import { useCharacterStore } from '../../state/hooks';
-import { showScreen } from '../../state/screen-store';
+import { useCharacterStore, useScreenStore } from '../../state/hooks';
+import { showScreen, type ScreenNotice } from '../../state/screen-store';
 import { Button } from '../../ui/button';
 import { describeError } from '../../ui/error-text';
 import { FormMessage } from '../../ui/form-message';
@@ -20,10 +21,25 @@ import { DeleteCharacterDialog } from './delete-character-dialog';
 
 type LoadState = 'loading' | 'ready' | 'failed';
 
+/** Nhãn nút `char-play` theo thông báo vừa rời màn Game (PROTOCOL.md mục 2.3, 5.15; A-222). */
+function playLabel(notice: ScreenNotice | null): string {
+  switch (notice) {
+    case 'GAME_SERVER_FULL':
+      return vi.common.retry;
+    case 'KICKED_ELSEWHERE':
+    case 'KICKED_VIOLATION':
+    case 'KICKED_IDLE':
+      return vi.character.playAgain;
+    default:
+      return vi.character.play;
+  }
+}
+
 export function CharacterSelectScreen() {
   const characters = useCharacterStore((s) => s.characters);
   const maxCharacters = useCharacterStore((s) => s.maxCharacters);
   const selectedId = useCharacterStore((s) => s.selectedId);
+  const notice = useScreenStore((s) => s.notice);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<CharacterSummary | null>(null);
@@ -62,6 +78,11 @@ export function CharacterSelectScreen() {
     <main className="dw-screen dw-char-screen" data-testid="char-select-screen">
       <Logo compact />
       <Panel title={vi.character.selectTitle} className="dw-char-select">
+        {notice !== null && (
+          <FormMessage kind="warning" testId="char-select-notice">
+            {vi.notice[notice]}
+          </FormMessage>
+        )}
         {loadState === 'loading' && <p aria-live="polite">{vi.common.loading}</p>}
         {loadState === 'failed' && (
           <Button variant="secondary" testId="char-select-retry" onClick={() => void load()}>
@@ -87,7 +108,7 @@ export function CharacterSelectScreen() {
             </ul>
             <div className="dw-btn-row">
               <Button testId="char-play" disabled={selected === null} onClick={() => showScreen('game')}>
-                {vi.character.play}
+                {playLabel(notice)}
               </Button>
               <Button variant="secondary" testId="char-create" onClick={() => showScreen('character-create')}>
                 {vi.character.create}

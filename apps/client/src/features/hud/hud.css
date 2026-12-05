@@ -1,0 +1,282 @@
+/* HUD màn Game (MASTER_SPEC Phần 17, C10.1, A-226; CSS viết tay, AS-006). Không đặt gì cố định trong vùng 60 % giữa
+   màn hình. Ngân sách ở 1280×720: góc trên trái ≈ 212×72, góc trên phải ≈ 192×102 (≈ 3,8 % diện tích, NT1-18).
+   Góc trên trái cao ≤ 80 px tính cả lề để không chạm vùng joystick (bắt đầu ở top 88 px, touch-controls.css).
+   Mọi nút cao ≥ 48 CSS px (MASTER_SPEC Phần 18), kể cả hàng nút desktop (chế độ PC trên máy cảm ứng).
+   Biến --dw-safe-*, --dw-touch-margin do màn Game khai báo; ở đây có giá trị dự phòng. */
+.dw-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  color: var(--dw-color-text);
+  font-size: 13px;
+  line-height: 1.2;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.75);
+}
+
+.dw-hud button {
+  pointer-events: auto;
+}
+
+/* ---- Góc trên trái: tên + cấp, thanh HP/KI/EXP ---- */
+.dw-hud-top-left {
+  position: absolute;
+  top: max(8px, var(--dw-safe-top, env(safe-area-inset-top, 0px)));
+  left: max(8px, var(--dw-safe-left, env(safe-area-inset-left, 0px)));
+  width: 212px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 6px;
+  background: rgba(20, 18, 28, 0.55);
+  border-radius: var(--dw-radius);
+}
+
+.dw-hud-badge {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  height: 16px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.dw-hud-player {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dw-hud-level {
+  flex: 0 0 auto;
+  color: var(--dw-color-exp);
+}
+
+.dw-hud-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dw-hud-bar {
+  position: relative;
+  width: 200px;
+  height: 13px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(0, 0, 0, 0.85);
+  border-radius: 2px;
+}
+
+.dw-hud-bar-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--dw-color-hp);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+}
+
+.dw-hud-bar-ki .dw-hud-bar-fill {
+  background: var(--dw-color-ki);
+}
+
+.dw-hud-bar-exp .dw-hud-bar-fill {
+  background: var(--dw-color-exp);
+}
+
+.dw-hud-bar-text {
+  position: relative;
+  display: block;
+  padding-left: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 11px;
+  white-space: nowrap;
+}
+
+/* ---- Góc trên phải: mini-map, tên map + khu + ping, hàng nút ---- */
+.dw-hud-top-right {
+  position: absolute;
+  top: max(8px, var(--dw-safe-top, env(safe-area-inset-top, 0px)));
+  right: max(8px, var(--dw-safe-right, env(safe-area-inset-right, 0px)));
+  width: 192px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.dw-minimap {
+  position: relative;
+  flex: 0 0 auto;
+  overflow: hidden;
+  background: rgba(20, 18, 28, 0.62);
+  border: 1px solid var(--dw-color-panel-border);
+  border-radius: 2px;
+}
+
+.dw-minimap-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+}
+
+.dw-minimap-portal {
+  border-radius: 1px;
+  background: #b48cf0;
+  transform: rotate(45deg);
+}
+
+.dw-minimap-player {
+  background: var(--dw-color-text);
+}
+
+.dw-minimap-self {
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  background: var(--dw-color-accent);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8);
+}
+
+.dw-hud-map-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.dw-hud-map-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+
+.dw-hud-instance,
+.dw-hud-ping {
+  flex: 0 0 auto;
+  color: var(--dw-color-text-muted);
+}
+
+.dw-hud-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.dw-hud-buttons:empty {
+  display: none;
+}
+
+.dw-hud-btn {
+  min-height: var(--dw-touch-min, 48px);
+  padding: 4px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: none;
+  color: var(--dw-color-text);
+  background: var(--dw-color-panel);
+  border: var(--dw-border) solid var(--dw-color-panel-border);
+  border-radius: var(--dw-radius);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+
+.dw-hud-btn[aria-pressed='true'] {
+  border-color: var(--dw-color-accent);
+  background: #2c2640;
+}
+
+.dw-hud-icon-btn {
+  width: var(--dw-touch-min, 48px);
+  height: var(--dw-touch-min, 48px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--dw-color-text);
+  background: var(--dw-color-panel);
+  border: var(--dw-border) solid var(--dw-color-panel-border);
+  border-radius: 50%;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dw-hud-icon-btn:active,
+.dw-hud-icon-btn[aria-expanded='true'] {
+  background: #2c2640;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* ---- Chế độ cảm ứng: btn-menu ngay trên btn-jump (72×72), touch-menu hàng ngang phía trên btn-menu ---- */
+.dw-touch-menu-cluster {
+  position: absolute;
+  right: calc(var(--dw-touch-margin, 16px) + 12px + var(--dw-safe-right, env(safe-area-inset-right, 0px)));
+  bottom: calc(var(--dw-touch-margin, 16px) + 72px + 16px + var(--dw-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  width: var(--dw-touch-min, 48px);
+  height: var(--dw-touch-min, 48px);
+}
+
+.dw-touch-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  pointer-events: auto;
+  background: var(--dw-color-panel);
+  border: var(--dw-border) solid var(--dw-color-panel-border);
+  border-radius: var(--dw-radius);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.dw-hud-btn.dw-touch-menu-item {
+  min-width: var(--dw-touch-min, 48px);
+  min-height: var(--dw-touch-min, 48px);
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+/* ---- Cửa sổ Thông tin nhân vật (chỉ đọc) ---- */
+.dw-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 2px 16px;
+  margin: 0;
+}
+
+.dw-info-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dw-info-row dt {
+  color: var(--dw-color-text-muted);
+}
+
+.dw-info-row dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}

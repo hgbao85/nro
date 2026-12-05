@@ -1,0 +1,58 @@
+/* Toast thông báo hệ thống của màn Game (MASTER_SPEC Phần 17: giữa phía trên; CSS viết tay, AS-006). Không chặn
+   thao tác; dải toast nằm giữa và chừa hai góc trên của HUD để không che thanh chỉ số và mini-map (A-268). Mỗi bên
+   chừa --dw-toast-side = 228 px (góc trái rộng 212 px + 16 px khoảng hở; góc phải 192 px) cộng lề của góc HUD,
+   tức max(8 px, vùng an toàn trái, vùng an toàn phải): hai góc HUD lùi vào theo vùng an toàn (tai thỏ khi xoay ngang).
+   min-width 200 px chỉ có tác dụng khi bề rộng < 456 px + 2 × lề đó (không tai thỏ: < 672 px; ở 740 px: vùng an toàn
+   > 42 px), ngoài kích thước hỗ trợ. */
+.dw-toasts {
+  --dw-toast-side: calc(
+    228px +
+      max(
+        8px,
+        var(--dw-safe-left, env(safe-area-inset-left, 0px)),
+        var(--dw-safe-right, env(safe-area-inset-right, 0px))
+      )
+  );
+
+  position: absolute;
+  top: max(8px, var(--dw-safe-top, env(safe-area-inset-top, 0px)));
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(420px, calc(100% - 2 * var(--dw-toast-side)));
+  min-width: 200px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.dw-toast {
+  max-width: 100%;
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--dw-color-text);
+  background: var(--dw-color-panel);
+  border: var(--dw-border) solid var(--dw-color-accent);
+  border-radius: var(--dw-radius);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+  white-space: pre-line;
+}
+
+.dw-toast-warning {
+  border-color: var(--dw-color-warning);
+}
+
+.dw-toast-maintenance {
+  border-color: var(--dw-color-danger);
+}
+
+.dw-toast-event {
+  border-color: var(--dw-color-exp);
+}

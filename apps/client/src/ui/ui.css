@@ -161,6 +161,11 @@
   color: #ffc9c7;
 }
 
+.dw-msg-warning {
+  border-color: var(--dw-color-warning);
+  color: #ffe2b0;
+}
+
 .dw-msg-info {
   border-color: var(--dw-color-accent);
 }

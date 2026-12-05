@@ -1,7 +1,8 @@
 import { DEFAULT_MAP_ID, type Race, RACES } from '@dw/shared';
 import { describe, expect, it } from 'vitest';
+import { readMapSources } from '../map';
 import { buildStarterCharacter } from './character-factory';
-import { loadStarterSpawn, readMapSources, starterSpawn } from './starter-spawn';
+import { loadStarterSpawn, starterSpawn } from './starter-spawn';
 
 const ACCOUNT_ID = '6f1c0000-0000-4000-8000-000000000001';
 const SPAWN = { mapId: DEFAULT_MAP_ID, x: 100, y: 512, facing: 'RIGHT' } as const;

@@ -1,6 +1,7 @@
 // Toàn bộ chuỗi UI tiếng Việt (CLAUDE.md: chuỗi UI chỉ đi qua file này). Server chỉ trả mã lỗi; client dịch ở đây.
-// `{x}` là chỗ điền giá trị, dùng `format()` trong i18n/format.ts.
+// `{x}` là chỗ điền giá trị, dùng `format()` trong i18n/format.ts. Chuỗi của màn Game nằm ở vi-game.ts (trải vào đây).
 import type { ApiErrorCode, Race } from '@dw/shared';
+import { viGame } from './vi-game';
 
 type ClientErrorText = Record<ApiErrorCode | 'NETWORK' | 'BAD_RESPONSE', string>;
 type PerRace<T> = Record<Race, T>;
@@ -93,6 +94,13 @@ export const vi = {
     RESET_EMAIL_SENT:
       'Nếu email đã đăng ký, một liên kết đặt lại mật khẩu vừa được gửi tới hộp thư. Liên kết chỉ dùng được một lần, trong thời hạn ghi ở email.',
     LOGGED_OUT: 'Đã đăng xuất.',
+    // Rời màn Game về Chọn nhân vật (A-222); khoá cố ý khác tên mã lỗi REST để không trùng `vi.errors`.
+    GAME_SERVER_FULL: 'Khu vực đang đầy, hãy thử lại sau.',
+    GAME_CHARACTER_MISSING: 'Không tìm thấy nhân vật, hãy chọn lại.',
+    KICKED_ELSEWHERE: 'Tài khoản vừa đăng nhập ở nơi khác.',
+    KICKED_VIOLATION: 'Bạn bị ngắt kết nối do gửi dữ liệu không hợp lệ.',
+    KICKED_IDLE: 'Bạn bị ngắt kết nối vì không hoạt động quá lâu.',
+    KICKED_CHARACTER_DELETED: 'Nhân vật này đã bị xoá.',
   },
   login: {
     title: 'Đăng nhập',
@@ -172,6 +180,7 @@ export const vi = {
     slots: '{count}/{max} nhân vật',
     level: 'Cấp {level}',
     play: 'Vào game',
+    playAgain: 'Vào lại', // sau khi bị ngắt khỏi màn Game (A-222)
     create: 'Tạo nhân vật',
     delete: 'Xoá',
     logout: 'Đăng xuất',
@@ -198,11 +207,7 @@ export const vi = {
     outfitColors,
     stats: { hp: 'HP', ki: 'KI', atk: 'Tấn công', def: 'Phòng thủ', crit: 'Chí mạng', dodge: 'Né tránh' },
   },
-  game: {
-    title: 'Thế giới',
-    entering: 'Nhân vật {name} — {race}, cấp {level}',
-    backToSelect: 'Đổi nhân vật',
-  },
+  ...viGame,
   errors,
 } as const;
 

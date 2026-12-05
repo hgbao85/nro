@@ -23,6 +23,8 @@ import { loadPublicStatus } from './public-status';
 type LoginField = keyof typeof vi.login.fields;
 
 const STATUS_MAX_AGE_MS = 30_000;
+// Record theo đủ mọi `ScreenNotice` (thêm mã mới thì TypeScript bắt buộc khai ở đây). Các mã từ màn Game (A-222)
+// thường hiện ở Chọn nhân vật, nhưng vẫn có kiểu hiển thị nếu tới màn này.
 const NOTICE_KIND: Readonly<Record<ScreenNotice, 'error' | 'info' | 'success'>> = {
   ACCOUNT_BANNED: 'error',
   ACCOUNT_CHANGED: 'info',
@@ -30,6 +32,12 @@ const NOTICE_KIND: Readonly<Record<ScreenNotice, 'error' | 'info' | 'success'>> 
   PASSWORD_RESET_DONE: 'success',
   RESET_EMAIL_SENT: 'success',
   LOGGED_OUT: 'info',
+  GAME_SERVER_FULL: 'info',
+  GAME_CHARACTER_MISSING: 'error',
+  KICKED_ELSEWHERE: 'error',
+  KICKED_VIOLATION: 'error',
+  KICKED_IDLE: 'info',
+  KICKED_CHARACTER_DELETED: 'error',
 };
 
 export function LoginScreen() {

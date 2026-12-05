@@ -1,0 +1,53 @@
+// Tạo socket Socket.IO của namespace game (PROTOCOL.md mục 1.4, ARCHITECTURE.md mục 13.2, A-216). Chỉ nạp trong
+// chunk của màn Game (app/game-session.ts dùng import động), nên socket.io-client không nằm trong bundle đăng nhập.
+// `reconnection: false`: mọi lần nối lại do `GameSocket` tự hẹn (một bộ đếm, lệch ngẫu nhiên chỉ lên trên).
+import { SOCKET_NAMESPACE, SOCKET_PATH, type ClientToServerEvents, type MapReadyPayload } from '@dw/shared';
+import { io, type Socket } from 'socket.io-client';
+import type { AuthProvider, GameIoSocket } from './game-socket-types';
+
+/** Hết hạn mở kết nối của Manager (engine.io), nhỏ hơn CONNECT watchdog 12 s của GameSocket. */
+export const SOCKET_CONNECT_TIMEOUT_MS = 10_000;
+
+export function createGameIo(auth: AuthProvider): GameIoSocket {
+  // Socket không định kiểu event: GameSocket tự kiểm payload (DEV) và tự phân phối theo tên event.
+  const socket: Socket = io(SOCKET_NAMESPACE, {
+    path: SOCKET_PATH,
+    transports: ['websocket', 'polling'],
+    tryAllTransports: true,
+    autoConnect: false,
+    forceNew: true,
+    reconnection: false,
+    timeout: SOCKET_CONNECT_TIMEOUT_MS,
+    auth: (cb) => auth(cb),
+  });
+  return {
+    get connected() {
+      return socket.connected;
+    },
+    get sendBuffer() {
+      return socket.sendBuffer;
+    },
+    connect: () => {
+      socket.connect();
+    },
+    disconnect: () => {
+      socket.disconnect();
+    },
+    on: (event, fn) => {
+      // Socket.IO gọi listener với đúng các đối số của gói tin; kiểu cụ thể do GameSocket kiểm (DEV) và tự đọc.
+      socket.on(event, fn as (...args: unknown[]) => void);
+    },
+    off: (event) => {
+      if (event === undefined) socket.off();
+      else socket.off(event);
+    },
+    emit: <K extends keyof ClientToServerEvents>(event: K, ...args: Parameters<ClientToServerEvents[K]>) => {
+      socket.emit(event, ...args);
+    },
+    // Ack dạng callback (không `emitWithAck`): callback chạy ngay khi gói ack được dispatch, đúng thứ tự với các event
+    // tới sau trong cùng payload polling (PROTOCOL.md mục 5.8).
+    emitWithAckTimeout: (event, payload: MapReadyPayload, timeoutMs, cb) => {
+      socket.timeout(timeoutMs).emit(event, payload, (err: Error | null, res: unknown) => cb(err, res));
+    },
+  };
+}

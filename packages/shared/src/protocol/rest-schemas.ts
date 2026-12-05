@@ -61,14 +61,17 @@ export const DeleteCharacterRequestSchema = z
 export const CharacterIdParamsSchema = z.object({ id: z.string().uuid() }).strict();
 
 // ---- Công cụ dev (D-16) ----
+const DEV_EXP_PATTERN = /^\d{1,19}$/;
+
 export const DevSetStatsRequestSchema = z
   .object({
     hp: z.number().int().min(0).max(INT32_MAX).optional(), // kẹp về [0, hpMax] ở server
     ki: z.number().int().min(0).max(INT32_MAX).optional(), // kẹp về [0, kiMax] ở server
     exp: z
       .string()
-      .regex(/^\d{1,19}$/)
-      .refine((s) => BigInt(s) <= PG_BIGINT_MAX, 'exp vượt bigint')
+      .regex(DEV_EXP_PATTERN)
+      // zod 3 vẫn chạy refine khi regex đã sai: kiểm lại dạng trước BigInt() để '1.5'/'abc' thành 400, không ném lỗi
+      .refine((s) => DEV_EXP_PATTERN.test(s) && BigInt(s) <= PG_BIGINT_MAX, 'exp vượt bigint')
       .optional(), // BigInt ≥ 0; cấp tính lại theo bảng EXP (D-37)
   })
   .strict()

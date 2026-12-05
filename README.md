@@ -5,7 +5,7 @@ Kiến trúc client–server, server authoritative. Stack: React + Vite + Phaser
 
 ## Trạng thái
 
-**Giai đoạn 1 đang làm: mốc M1 (nền móng) và M2 (tài khoản, nhân vật) đã xong.** Chạy 4 lệnh khởi động ([D-03, D-33](docs/DECISIONS.md)) rồi mở http://localhost:5173: đăng ký, đăng nhập (có ghi nhớ), quên và đặt lại mật khẩu (thư xem ở Mailpit http://localhost:8025), tạo tối đa 3 nhân vật thuộc 3 tộc, xoá nhân vật. Server ở cổng 3000. Vào game và di chuyển có từ mốc M3. Cần Node ≥ 22.12, pnpm 9.15 và Docker Desktop đang chạy. Hướng dẫn chạy đầy đủ của GĐ1 có ở mốc M5.
+**Giai đoạn 1 đang làm: mốc M1 (nền móng), M2 (tài khoản, nhân vật) và M3 (world một người) đã xong.** Chạy 4 lệnh khởi động ([D-03, D-33](docs/DECISIONS.md)) rồi mở http://localhost:5173: đăng ký, đăng nhập (có ghi nhớ), quên và đặt lại mật khẩu (thư xem ở Mailpit http://localhost:8025), tạo tối đa 3 nhân vật thuộc 3 tộc, rồi vào game: chạy, đi bộ, nhảy bằng bàn phím (A/D hoặc ←/→, Space, giữ Shift để đi bộ) hoặc joystick ảo trên điện thoại xoay ngang, qua cổng sang map khác, xem HUD, mini-map, cửa sổ Thông tin nhân vật (C) và Bản đồ thế giới (M). Server ở cổng 3000. Multiplayer đầy đủ (thấy người khác di chuyển mượt, chat, kết nối lại) có từ mốc M4. Cần Node ≥ 22.12, pnpm 9.15 và Docker Desktop đang chạy. Hướng dẫn chạy đầy đủ của GĐ1 có ở mốc M5.
 
 ```powershell
 docker compose up -d

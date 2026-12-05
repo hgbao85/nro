@@ -60,7 +60,73 @@ export const TID = {
   charCreateSubmit: 'char-create-submit',
   charCreateError: 'char-create-error', // lỗi chung của form (CHARACTER_LIMIT…)
   charCreateNameError: 'char-create-name-error', // lỗi của ô tên (NAME_INVALID, NAME_RESERVED, NAME_TAKEN)
+  // Chọn nhân vật — M3 (A-222, A-235): thông báo khi bị đưa về từ màn Game (kick, khu đầy, nhân vật không còn)
+  charSelectNotice: 'char-select-notice',
+
+  // Màn Game — tài liệu (D-18, MASTER_SPEC Phần 17/18, ARCHITECTURE.md mục 16.3).
+  // Đã bỏ ở M3: `game-character` (nút "Đổi nhân vật" của màn Game tạm M2, A-165); không còn lối thoát trong game (SD-3).
+  gameScreen: 'game-screen',
+  gameHost: 'game-host', // phần tử chứa canvas Phaser
+  hudHpBar: 'hud-hp-bar', // role=progressbar, data-value/data-max = hp/hpMax của player:stats
+  hudKiBar: 'hud-ki-bar',
+  hudExpBar: 'hud-exp-bar', // data-value=exp, data-max=expToNext, data-level, data-ratio (6 chữ số thập phân)
+  hudPing: 'hud-ping', // data-value = __DW_DEBUG__.pingMs; "" trước time:pong đầu tiên (A-229)
+  hudBtnCharacter: 'hud-btn-character', // phím C; ở chế độ cảm ứng nằm trong `touch-menu` (A-226)
+  hudBtnWorldMap: 'hud-btn-world-map', // phím M
+  hudMinimap: 'hud-minimap', // data-map-width, data-map-height
+  joystick: 'joystick', // vùng joystick động, nửa trái dưới dải HUD trên
+  btnJump: 'btn-jump', // 72×72, data-sfx="off"
+  rotateDeviceOverlay: 'rotate-device-overlay',
+  // Màn Game — mới ở M3 (A-235; MASTER_SPEC Phần 17/18, ARCHITECTURE.md mục 16.3)
+  gameLoading: 'game-loading', // "Đang vào thế giới…" tới khi fade-in đầu tiên xong
+  gameError: 'game-error', // khung lỗi không tự gỡ được (A-222)
+  gameErrorMessage: 'game-error-message',
+  gameReload: 'game-reload',
+  gameRetry: 'game-retry',
+  gameBack: 'game-back', // chỉ còn trong khung lỗi
+  hud: 'hud', // gốc HUD, ẩn tới khi có player:stats đầu tiên
+  hudTopLeft: 'hud-top-left',
+  hudTopRight: 'hud-top-right',
+  hudName: 'hud-name',
+  hudLevel: 'hud-level', // data-value = level
+  hudMapName: 'hud-map-name', // data-map-id; chữ = vi.maps[mapId] (A-221)
+  hudInstance: 'hud-instance', // data-value = số khu
+  hudMinimapSelf: 'hud-minimap-self', // mỗi điểm có data-world-x, data-world-y (làm tròn)
+  hudMinimapPlayer: 'hud-minimap-player',
+  hudMinimapPortal: 'hud-minimap-portal',
+  characterInfoWindow: 'character-info-window', // chỉ đọc (D-34)
+  characterInfoWindowClose: 'character-info-window-close',
+  worldMapWindow: 'world-map-window',
+  worldMapWindowClose: 'world-map-window-close',
+  worldMapNode: 'world-map-node', // data-map-id; nút hiện tại có aria-current="location"
+  worldMapCurrent: 'world-map-current', // nằm trong `world-map-node` của map hiện tại
+  btnMenu: 'btn-menu', // 48×48, chỉ ở chế độ cảm ứng; MASTER_SPEC Phần 18 ghi "—" (A-226)
+  touchMenu: 'touch-menu', // chứa đúng `hud-btn-character` và `hud-btn-world-map`
+  btnFullscreen: 'btn-fullscreen', // chỉ ở chế độ cảm ứng và khi document.fullscreenEnabled (A-92, A-226)
+  joystickBase: 'joystick-base', // hiện tại điểm chạm
+  joystickKnob: 'joystick-knob',
 } as const;
+
+/** Tài liệu (A-235): một ô của cửa sổ Thông tin nhân vật, mang `data-value` là giá trị thô. */
+export type CharacterInfoField =
+  'name' | 'race' | 'level' | 'hp' | 'ki' | 'exp' | 'power' | 'potential' | 'gold' | 'atk' | 'def' | 'crit' | 'dodge';
+
+export function characterInfoField(field: CharacterInfoField): string {
+  return `character-info-${field}`;
+}
+
+/** Dành cho M4 (P1-45, P1-46, P1-49), KHÔNG được render ở M3 (D-07): spec kiểm chúng không có trong DOM. */
+export const M4_RESERVED_TIDS = [
+  'hud-btn-settings',
+  'settings-music-volume',
+  'settings-sfx-volume',
+  'chat-input',
+  'chat-send',
+  'chat-log',
+  'reconnect-overlay',
+  'reconnect-retry',
+  'kicked-dialog',
+] as const;
 
 export type RaceTestKey = 'human' | 'spirit' | 'blood';
 

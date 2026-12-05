@@ -200,6 +200,28 @@ export default tseslint.config(
               message: 'game/ không import React hay hook zustand (dùng zustand/vanilla).',
             },
             { group: ['**/features/**', '**/app/**'], message: 'game/ không import features/ hay app/.' },
+            {
+              group: ['**/i18n/**'],
+              message: 'game/ không import i18n/: chuỗi hiển thị nhận qua GameText do app/ truyền vào (C0).',
+            },
+            ...CLIENT_BASE_PATTERNS,
+          ],
+        },
+      ],
+    },
+  },
+  // client/src/input: bàn phím, cảm ứng (có component React touch-controls); của game/ chỉ dùng game/bridge/
+  {
+    files: ['apps/client/src/input/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(phaser(/.*)?|.*/game/(?!bridge/).*|.*/features/.*|.*/app/.*)$',
+              message: 'input/ chỉ dùng game/bridge/ của game/, không import Phaser, features/ hay app/ (C0).',
+            },
             ...CLIENT_BASE_PATTERNS,
           ],
         },
@@ -215,8 +237,19 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['phaser', '**/game/scenes/**', '**/game/systems/**', '**/game/entities/**'],
+              group: [
+                'phaser',
+                '**/game/scenes/**',
+                '**/game/systems/**',
+                '**/game/entities/**',
+                '**/game/runtime/**',
+                '**/game/audio/**',
+              ],
               message: 'features/ không import Phaser hay nội bộ game/.',
+            },
+            {
+              group: ['**/input/**'],
+              message: 'features/ không import input/: chế độ cảm ứng nhận qua prop từ app/ (C0).',
             },
             ...CLIENT_BASE_PATTERNS,
           ],

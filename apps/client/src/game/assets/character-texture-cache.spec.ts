@@ -131,4 +131,21 @@ describe('CharacterTextureCache', () => {
     vi.advanceTimersByTime(1);
     expect(sink.has(key)).toBe(false);
   });
+
+  it('dispose() huỷ mọi hẹn giờ giải phóng còn chờ; release sau đó không hẹn thêm', () => {
+    vi.useFakeTimers();
+    const sink = new MemorySink();
+    const cache = new CharacterTextureCache(sink, new CharacterSheetFactory());
+    const male = cache.acquire('HUMAN', MALE);
+    const female = cache.acquire('HUMAN', FEMALE);
+    cache.release(male);
+    expect(vi.getTimerCount()).toBe(1);
+    cache.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+    cache.release(female);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(CHARACTER_TEXTURE_RELEASE_MS * 2);
+    expect(sink.has(male)).toBe(true);
+    expect(sink.has(female)).toBe(true);
+  });
 });

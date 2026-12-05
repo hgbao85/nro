@@ -1,12 +1,13 @@
-// Tải lại trang đúng một lần khi đã có bản client mới (PROTOCOL.md mục 2.3 và 13, A-183): cờ sessionStorage
+// Tải lại trang đúng một lần khi đã có bản client mới (PROTOCOL.md mục 2.3 và 13, A-183, A-223): cờ sessionStorage
 // `dw:reloaded-for-version` chống vòng lặp tải lại. Giá trị cờ là NGUỒN đã gây lần tải lại: `boot` (Boot thấy bundle cũ
-// hơn `minClientVersion` hoặc khác `protocolVersion` của server) hay `handshake` (connect_error PROTOCOL_MISMATCH, M3).
-// Đã có cờ (nguồn nào cũng vậy) → không tự tải lại nữa, gọi bên hiện màn báo lỗi. Mỗi nguồn chỉ xoá cờ CỦA MÌNH khi kiểm
-// đạt (Boot: kiểm bản đạt; handshake: sau `session:welcome`), nên Boot đạt không xoá cờ do handshake đặt và lần
-// PROTOCOL_MISMATCH thứ hai vẫn tới được màn báo lỗi.
+// hơn `minClientVersion` hoặc khác `protocolVersion` của server), `handshake` (connect_error PROTOCOL_MISMATCH) hay `map`
+// (`mapVersion` của `map:enter` khác `version` của `.tmj` đã bundle). Đã có cờ (nguồn nào cũng vậy) → không tự tải lại
+// nữa, gọi bên hiện màn báo lỗi. Mỗi nguồn chỉ xoá cờ CỦA MÌNH khi kiểm đạt (Boot: kiểm bản đạt; handshake: sau
+// `session:welcome`; map: dựng xong một map có version khớp), nên lần lỗi thứ hai luôn tới được màn báo lỗi. `map` không
+// dùng chung cờ `handshake` vì cờ đó bị xoá ở `session:welcome`, trước `map:enter` (sẽ thành vòng lặp tải lại).
 export const VERSION_RELOAD_FLAG = 'dw:reloaded-for-version';
 
-export type VersionReloadSource = 'boot' | 'handshake';
+export type VersionReloadSource = 'boot' | 'handshake' | 'map';
 
 export type FlagStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 

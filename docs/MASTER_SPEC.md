@@ -600,6 +600,8 @@ Phong cách 2D MMORPG cổ điển; UI React chồng lên canvas Phaser, giao ti
 
 Phần tử HUD bổ sung ở GĐ1: tên + cấp nhân vật; tên map + khu (instance); ping (`hud-ping`, đo bằng `time:ping`/`time:pong`); nút Cài đặt (`hud-btn-settings`); lớp phủ mất kết nối (`reconnect-overlay`).
 
+`data-testid` của HUD ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-235): gốc `hud`; vùng `hud-top-left` gồm `hud-name`, `hud-level`, `hud-hp-bar`, `hud-ki-bar`, `hud-exp-bar`; vùng `hud-top-right` gồm `hud-minimap` (điểm `hud-minimap-self`, `hud-minimap-player`, `hud-minimap-portal`, mỗi điểm có `data-world-x`/`data-world-y`), `hud-map-name`, `hud-instance`, `hud-ping` và hàng nút (desktop: `hud-btn-character`, `hud-btn-world-map`; chế độ cảm ứng: `btn-fullscreen`). Thanh HP/KI có `role="progressbar"`, `aria-valuenow`/`aria-valuemax`, `data-value`, `data-max`; thanh EXP có thêm `data-level` và `data-ratio` (6 chữ số thập phân) để so khớp tuyệt đối với `player:stats` (NT1-33). Cửa sổ Thông tin nhân vật `character-info-window` (+ `-close`) có các dòng `character-info-name|race|level|hp|ki|exp|power|potential|gold|atk|def|crit|dodge`, mỗi dòng có `data-value` là giá trị gốc (A-266). Bản đồ thế giới `world-map-window` (+ `-close`) có một `world-map-node` cho mỗi map; nút của map hiện tại có `aria-current="location"` và chứa `world-map-current`. Toast `system-notice` có `role="status"` và `data-kind`. Màn Game: `game-screen`, `game-host`, `game-loading`, khung lỗi `game-error` (`game-error-message`, `game-reload`, `game-retry`, `game-back`); thông báo khi rời màn Game về Chọn nhân vật: `char-select-notice` (A-222).
+
 | Cửa sổ | Xuất hiện từ | Nội dung |
 |---|---|---|
 | Thông tin nhân vật | GĐ1 (chỉ đọc); GĐ2 phân phối tiềm năng | Phần 6.3 |
@@ -639,15 +641,19 @@ Hỗ trợ chuột: từ GĐ1 mọi nút, cửa sổ và ô chat dùng được 
 
 | Mobile | Đặc tả | GĐ | `data-testid` |
 |---|---|---|---|
-| Joystick ảo bên trái | Joystick động, xuất hiện tại điểm chạm trong nửa trái màn hình; nghiêng < 50% bật `WALK` | GĐ1 | `joystick` |
-| Nút nhảy | Bên phải | GĐ1 | `btn-jump` |
-| Nút mở giao diện | Nút menu mở các cửa sổ GĐ1 | GĐ1 | — |
+| Joystick ảo bên trái | Joystick động, đế (`joystick-base`) và núm (`joystick-knob`) xuất hiện tại điểm chạm trong nửa trái màn hình, dưới dải HUD trên; chỉ dùng độ lệch ngang so với bán kính 56 CSS px: dưới 15 % đứng yên, 15–50 % đi bộ (`WALK`), từ 50 % chạy; kéo ra ngoài vùng vẫn điều khiển tới khi nhả ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-227) | GĐ1 | `joystick` |
+| Nút nhảy | Góc dưới phải, 72×72, cách mép 16 px cộng vùng an toàn; giữ là giữ `JUMP`; chạm nhanh vẫn nhảy (A-230); không phát tiếng bấm nút | GĐ1 | `btn-jump` |
+| Nút mở giao diện | Nút menu 48×48 ngay trên nút nhảy, mở `touch-menu` chứa đúng `hud-btn-character`, `hud-btn-world-map` (cùng id với bản desktop; M4 thêm `hud-btn-settings`) | GĐ1 | `btn-menu` |
 | Nút đánh, các nút kỹ năng | Bên phải, quanh nút nhảy | GĐ2 (nút đánh + 1 nút kỹ năng khởi đầu) / GĐ5 (đủ nút kỹ năng) | — |
 | Màn hình ngang | Màn hình dọc → lớp phủ "Xoay ngang thiết bị" và tạm dừng điều khiển | GĐ1 | `rotate-device-overlay` |
-| Nhiều kích thước màn hình | Zoom theo chiều cao viewport; hỗ trợ safe-area (tai thỏ); nút toàn màn hình, chỉ hiện khi `document.fullscreenEnabled` là `true` (Safari trên iPhone không hỗ trợ; không có nút giả, D-07, A-92) | GĐ1 | — |
+| Nhiều kích thước màn hình | Zoom theo chiều cao viewport; hỗ trợ safe-area (tai thỏ); nút toàn màn hình, chỉ hiện ở chế độ cảm ứng và khi `document.fullscreenEnabled` là `true` (Safari trên iPhone không hỗ trợ; không có nút giả, D-07, A-92) | GĐ1 | `btn-fullscreen` |
 | Không phụ thuộc hover | Mọi thông tin hiển thị bằng chạm/bấm, không có tooltip chỉ hiện khi hover | GĐ1 | — |
-| Không để trình duyệt chiếm thao tác | `touch-action: none`; chặn pinch-zoom, double-tap zoom, kéo trang, menu chuột phải | GĐ1 | — |
+| Không để trình duyệt chiếm thao tác | `touch-action: none`; chặn pinch-zoom, double-tap zoom, kéo trang, menu chuột phải. Cụ thể: `touch-action: none` trên gốc màn Game; `overscroll-behavior: none`, `user-select: none`, `-webkit-touch-callout: none` trên html/body khi màn Game mở; chặn `gesturestart`, `dblclick`, `contextmenu`, `touchmove` nhiều ngón (A-263) | GĐ1 | — |
 | Kích thước nút | Tối thiểu 48×48 CSS px | GĐ1 | — |
+
+Bố cục cảm ứng ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-226): góc dưới trái là vùng joystick (nửa trái màn hình, từ dưới dải HUD trên). Góc dưới phải là `btn-jump` 72×72, cách mép 16 px cộng vùng an toàn; `btn-menu` 48×48 nằm ngay trên nó; `touch-menu` mở thành một hàng phía trên `btn-menu`, căn phải (A-264). `btn-fullscreen` 48×48 nằm ở hàng nút góc trên phải. Hàng nút desktop không hiện ở chế độ cảm ứng. Mọi nút tối thiểu 48×48 CSS px; ở 740×360 không phần tử nào chồng nhau. Lớp phủ `rotate-device-overlay` chỉ hiện ở chế độ cảm ứng khi màn hình dọc (A-228).
+
+Phím đọc theo `KeyboardEvent.code` (không phụ thuộc bố cục phím, bộ gõ); phím kèm Ctrl/Meta/Alt bị bỏ qua; Space và mũi tên không cuộn trang; mất focus, ẩn tab hoặc mở cửa sổ thì nhả mọi phím; cửa sổ Thông tin nhân vật hoặc Bản đồ đang mở thì phím di chuyển bị khoá ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-224).
 
 Trình duyệt hỗ trợ: Chrome/Edge/Firefox 2 bản mới nhất, Chrome Android, Safari iOS 16+.
 

@@ -52,11 +52,19 @@ export async function getPublicStatus(
   };
 }
 
-/** Đăng ký qua API (đăng ký xong là đăng nhập luôn, 201 AuthResponse) → access token. */
-export async function registerViaApi(request: APIRequestContext, account: TestAccount): Promise<string> {
+/**
+ * Đăng ký qua API (đăng ký xong là đăng nhập luôn, 201 AuthResponse) → access token. `timeoutMs` cho spec chạy kèm
+ * cảnh game nặng (băm argon2 trên máy đang bận có thể vượt hạn mặc định 15 s của request).
+ */
+export async function registerViaApi(
+  request: APIRequestContext,
+  account: TestAccount,
+  timeoutMs?: number,
+): Promise<string> {
   const terms = await getTerms(request);
   const res = await request.post('/api/auth/register', {
     data: { ...account, acceptTerms: true, termsVersion: terms.version },
+    ...(timeoutMs !== undefined ? { timeout: timeoutMs } : {}),
   });
   const body = await expectStatus(res, 201, 'POST /api/auth/register');
   return readString(body, 'accessToken');

@@ -101,18 +101,4 @@ input {
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
 }
 
-/* Màn Game: chỗ gắn canvas Phaser (M3). */
-.dw-game-screen {
-  background: #0f0d16;
-}
-
-.dw-game-host {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-}
-
-.dw-game-screen .dw-panel {
-  position: relative;
-  z-index: 1;
-}
+/* Màn Game: app/game-screen.css (game-screen.tsx import). */

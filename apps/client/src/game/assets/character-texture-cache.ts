@@ -22,6 +22,7 @@ interface Entry {
 
 export class CharacterTextureCache {
   private readonly entries = new Map<CharacterTextureKey, Entry>();
+  private disposed = false;
 
   constructor(
     private readonly sink: TextureSink,
@@ -50,7 +51,16 @@ export class CharacterTextureCache {
     const entry = this.entries.get(key);
     if (entry === undefined || entry.refs === 0) return;
     entry.refs -= 1;
-    if (entry.refs === 0) entry.cancel = this.schedule(() => this.evict(key), this.releaseMs);
+    if (entry.refs === 0 && !this.disposed) entry.cancel = this.schedule(() => this.evict(key), this.releaseMs);
+  }
+
+  /** Huỷ game: huỷ mọi hẹn giờ giải phóng 30 s còn chờ (texture đi cùng TextureManager bị huỷ). */
+  dispose(): void {
+    this.disposed = true;
+    for (const entry of this.entries.values()) {
+      entry.cancel?.();
+      entry.cancel = undefined;
+    }
   }
 
   refCount(key: CharacterTextureKey): number {

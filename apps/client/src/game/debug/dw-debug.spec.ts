@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+// Biến debug của dev (D-18, ARCHITECTURE.md mục 16.3): getter trả bản sao đóng băng của khung vừa ghi, không ghi đè
+// được; detach gỡ biến.
+import { afterEach, describe, expect, it } from 'vitest';
+import type { DwDebugSnapshot } from './debug-types';
+import { installDwDebug } from './dw-debug';
+
+const KEY = '__DW_DEBUG__';
+const read = (): unknown => Reflect.get(window, KEY);
+
+function frame(x: number): DwDebugSnapshot {
+  return {
+    map: { mapId: 'dawn_village', instanceId: 'dawn_village:1' },
+    tick: 100,
+    renderTick: 98,
+    latestSnapshotTick: 100,
+    self: {
+      eid: 1,
+      predicted: { x, y: 512 },
+      server: { x, y: 512 },
+      ackSeq: 4,
+      pendingInputs: 1,
+      corrections: 0,
+      correctionsOver2Px: 0,
+      textureKey: 'char_human_h0_c0_o0_g0',
+      anim: 0,
+      flags: 2,
+      recentStepY: [512, 512],
+    },
+    entities: [{ eid: 2, name: 'B', x: 10, y: 20, serverX: 10, serverY: 20, anim: 0, flags: 0 }],
+    fps: 60,
+    pingMs: null,
+    transition: { mapEnterAt: 1, readyAckAt: 2, fadeInDoneAt: 3, loadMs: 4, buildMs: 5, phase: 'shown', count: 1 },
+    textureCount: 9,
+    connection: 'active',
+    socketErrors: 0,
+    camera: { scrollX: 0, scrollY: 0, viewW: 1138, viewH: 640, zoom: 1.2, mapW: 3840, mapH: 640 },
+    parallax: { far: { x: 0, y: 0, w: 1138, h: 640 }, near: { x: 0, y: 320, w: 1138, h: 320 }, skyFillH: 0 },
+    audio: { unlocked: false, music: null, musicVolume: 0.5, sfxVolume: 0.8, sfxPlayed: 0 },
+  };
+}
+
+describe('installDwDebug', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(window, KEY);
+  });
+
+  it('trước khung đầu tiên trả null; sau đó trả bản sao của khung vừa ghi', () => {
+    const sink = installDwDebug();
+    expect(read()).toBeNull();
+    const f = frame(400);
+    sink.record(f);
+    const got = read() as DwDebugSnapshot;
+    expect(got).toEqual(f);
+    expect(got).not.toBe(f);
+    sink.record(frame(420));
+    expect((read() as DwDebugSnapshot).self?.predicted.x).toBe(420);
+  });
+
+  it('bản sao đóng băng sâu: gán trong strict mode ném lỗi, khung gốc không đổi', () => {
+    const sink = installDwDebug();
+    const f = frame(400);
+    sink.record(f);
+    const got = read() as DwDebugSnapshot;
+    expect(Object.isFrozen(got)).toBe(true);
+    expect(Object.isFrozen(got.self?.predicted)).toBe(true);
+    expect(Object.isFrozen(got.entities)).toBe(true);
+    expect(Object.isFrozen(got.self?.recentStepY)).toBe(true);
+    expect(() => {
+      (got as { fps: number }).fps = 1;
+    }).toThrow(TypeError);
+    expect(() => {
+      (got.self?.predicted as { x: number }).x = 0;
+    }).toThrow(TypeError);
+    expect(Object.isFrozen(f)).toBe(false);
+    expect(f.fps).toBe(60);
+  });
+
+  it('không ghi đè được biến toàn cục (chỉ có getter)', () => {
+    installDwDebug();
+    expect(() => Reflect.set(window, KEY, 1)).not.toThrow();
+    expect(Reflect.set(window, KEY, 1)).toBe(false);
+    expect(read()).toBeNull();
+  });
+
+  it('detach gỡ biến', () => {
+    const sink = installDwDebug();
+    sink.record(frame(1));
+    sink.detach();
+    expect(KEY in window).toBe(false);
+    expect(read()).toBeUndefined();
+  });
+});
