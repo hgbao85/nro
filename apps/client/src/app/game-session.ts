@@ -1,6 +1,7 @@
 // Gốc ghép nối của một phiên chơi (C3.3), chỉ nạp bằng `import('./game-session')` ở màn Game nên socket.io-client
-// không vào bundle đăng nhập. Nối GameSocket với auth, đồng hồ, vòng ping, store HUD/thông báo/cài đặt và bridge
+// không vào bundle đăng nhập. Nối GameSocket với auth, đồng hồ, vòng ping, store HUD/thông báo/cài đặt/chat và bridge
 // React ↔ Phaser; dữ liệu tần suất cao (snapshot, entity) đi thẳng từ socket vào game, không qua đây.
+// `close(reason)` chỉ đóng socket (đăng xuất lỗi vẫn bấm Thử lại được); `dispose()` khi rời màn Game gỡ mọi đăng ký.
 import { isMapId } from '@dw/shared';
 import { gameEvents } from '../game/bridge/game-events';
 import type { GameDeps, GameFatal, ViewportSize } from '../game/game-types';
@@ -11,25 +12,29 @@ import { authClient } from '../net/clients';
 import { ClockSync, type ClockReadout } from '../net/clock-sync';
 import type { ClosableConnection } from '../net/game-connection-registry';
 import { GameSocket } from '../net/game-socket';
-import type { CloseReason, ConnectionState, GameSocketPort, Timers } from '../net/game-socket-types';
+import type { ChatSender, CloseReason, ConnectionState, GameSocketPort, Timers } from '../net/game-socket-types';
 import { PingLoop } from '../net/ping-loop';
 import { handleRefreshFailure } from '../net/refresh-failure';
 import { createGameIo } from '../net/socket-factory';
+import { chatStore } from '../state/chat-store';
 import { hudStore } from '../state/hud-store';
 import { sessionStore } from '../state/session-store';
 import { readGameSettings, settingsStore, type SettingsState } from '../state/settings-store';
 import { systemNoticeStore } from '../state/system-notice-store';
 import { CLIENT_VERSION } from './client-version';
 import { routeGameExit } from './game-exit';
+import { wireChat } from './game-session-chat';
 import { clearVersionReloadFlag, reloadOnceForNewVersion } from './version-reload';
 
-/** Phần màn Game (React) cần: nút Thử lại của khung lỗi. */
-export interface GameSessionView {
+/** Phần màn Game (React) cần: Thử lại (khung lỗi, lớp phủ mất kết nối) và gửi chat. */
+export interface GameSessionView extends ChatSender {
   retryNow(): void;
 }
 
 export interface GameSession extends ClosableConnection, GameSessionView {
   connect(): void;
+  /** Rời màn Game: đóng socket, dừng ping, gỡ mọi đăng ký và listener trang. Gọi nhiều lần vô hại. */
+  dispose(): void;
   gameDeps(viewport: ViewportSize): GameDeps;
   /** pagehide → ngắt ngay (D-26); pageshow từ bfcache → nối lại. Trả hàm gỡ. */
   attachPageLifecycle(win: Window): () => void;
@@ -74,8 +79,10 @@ export function createGameSession(opts: { characterId: string }): GameSession {
       hud().setPing(null);
       pingLoop.start();
       hud().setSelf(p.you);
+      chatStore.getState().setLimits(p.limits);
     },
     onExit: routeGameExit,
+    onServerShutdownKick: () => hud().setLossCause('server-restart'),
     timers: browserTimers,
     random: Math.random,
     now,
@@ -97,7 +104,7 @@ export function createGameSession(opts: { characterId: string }): GameSession {
     // `now` của toast là Date.now() (cùng đồng hồ với `prune` ở features/system-notice).
     socket.on('system:notice', (p) => systemNoticeStore.getState().push(p, Date.now())),
     socket.onConnectionChange((state, attempt) => {
-      hud().setConnection(state, attempt);
+      hud().setConnection(state, attempt, now());
       if (!PINGING_STATES.has(state)) pingLoop.stop();
     }),
     // Tab bị xoá phiên (đăng xuất, mất phiên, đổi tài khoản D-27): đóng ngay, đồng bộ, không gửi thêm move:input.
@@ -123,6 +130,7 @@ export function createGameSession(opts: { characterId: string }): GameSession {
     }),
     // Dựng xong một map có version khớp: xoá cờ tải lại nguồn 'map' (A-223).
     gameEvents.on('scene:map-ready', () => clearVersionReloadFlag('map')),
+    wireChat(socket, hudStore, chatStore, gameEvents),
   ];
 
   const onFatal = (f: GameFatal): void => {
@@ -146,11 +154,12 @@ export function createGameSession(opts: { characterId: string }): GameSession {
       hud().setFatal(null);
       socket.retryNow();
     },
+    sendChat: (text) => socket.sendChat(text),
     gameDeps: (viewport) => ({
       socket,
       clock,
       input: inputState,
-      text: { nameplate: (name, level) => format(vi.game.nameplate, { name, level }) },
+      text: { nameplate: (name, level) => format(vi.game.nameplate, { player: name, level }) },
       hooks: { onFatal },
       viewport,
       settings: readGameSettings(),
@@ -171,6 +180,10 @@ export function createGameSession(opts: { characterId: string }): GameSession {
     },
     close: (reason: CloseReason) => {
       socket.close(reason);
+      pingLoop.stop();
+    },
+    dispose: () => {
+      socket.close('leave');
       pingLoop.stop();
       if (disposed) return;
       disposed = true;

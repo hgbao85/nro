@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../infra/config/load-config';
 import { MapService, readMapSources } from '../map';
 import { InputProcessor, inputProcessorOptions } from '../movement';
+import type { AutosavePhase } from './autosave.phase';
 import { GameLoopService } from './game-loop.service';
 import type { HousekeepingPhase } from './housekeeping.phase';
 import type { LifecyclePhase } from './lifecycle.phase';
@@ -16,8 +17,8 @@ import type { SimulationPhase } from './simulation.phase';
 import type { TickContext, TickPhase } from './tick-context';
 import type { TransferPhase } from './transfer.phase';
 
-const PHASES = ['lifecycle', 'simulation', 'transfer', 'outbound', 'housekeeping'] as const;
-type PhaseName = (typeof PHASES)[number];
+const PHASES = ['lifecycle', 'simulation', 'transfer', 'outbound', 'autosave', 'housekeeping'] as const;
+type PhaseKey = (typeof PHASES)[number];
 
 const maps = new MapService(readMapSources());
 const processor = new InputProcessor(inputProcessorOptions(30));
@@ -61,16 +62,16 @@ interface Harness {
   order: string[];
 }
 
-function harness(overrides: Partial<Record<PhaseName, (ctx: TickContext) => void>> = {}, snapshotEvery = '1'): Harness {
+function harness(overrides: Partial<Record<PhaseKey, (ctx: TickContext) => void>> = {}, snapshotEvery = '1'): Harness {
   const config = loadConfig({ NODE_ENV: 'test', SNAPSHOT_EVERY_N_TICKS: snapshotEvery });
   const clock = { t: 0, now: () => clock.t };
   const directory = new PlayerDirectory();
   const metrics = { recordTick: vi.fn(), recordSkipped: vi.fn() };
   const order: string[] = [];
-  const phase = (name: PhaseName): TickPhase => ({
+  const phase = (key: PhaseKey): TickPhase => ({
     run: (ctx) => {
-      order.push(name);
-      overrides[name]?.(ctx);
+      order.push(key);
+      overrides[key]?.(ctx);
     },
   });
   const loop = new GameLoopService(
@@ -83,6 +84,7 @@ function harness(overrides: Partial<Record<PhaseName, (ctx: TickContext) => void
     phase('simulation') as unknown as SimulationPhase,
     phase('transfer') as unknown as TransferPhase,
     phase('outbound') as unknown as OutboundPhase,
+    phase('autosave') as unknown as AutosavePhase,
     phase('housekeeping') as unknown as HousekeepingPhase,
   );
   return { loop, clock, directory, metrics, order };
@@ -101,7 +103,7 @@ describe('GameLoopService (ARCHITECTURE.md mục 8.2, S10.4)', () => {
     vi.restoreAllMocks();
   });
 
-  it('chạy phase theo đúng thứ tự 1→6 rồi ghi metric (thời lượng, số entity)', () => {
+  it('chạy phase theo đúng thứ tự 1→6 (autosave giữa outbound và housekeeping) rồi ghi metric', () => {
     const h = harness({ outbound: () => (h.clock.t += 3) });
     h.directory.add(entity(1, 'ACTIVE', true));
     h.loop.runTick(1, 0, 0);
@@ -160,6 +162,18 @@ describe('GameLoopService (ARCHITECTURE.md mục 8.2, S10.4)', () => {
     expect(h.loop.inTick).toBe(false);
     h.loop.runTick(2, 50, 50);
     expect(h.order).toHaveLength(PHASES.length * 2);
+  });
+
+  it('autosave ném lỗi: log tick.error phase autosave, housekeeping vẫn chạy', () => {
+    const h = harness({
+      autosave: () => {
+        throw new Error('autosave hỏng');
+      },
+    });
+    h.loop.runTick(1, 0, 0);
+    expect(error).toHaveBeenCalledWith(expect.objectContaining({ msg: 'tick.error', tick: 1, phase: 'autosave' }));
+    expect(h.order).toEqual([...PHASES]);
+    expect(h.order.at(-1)).toBe('housekeeping');
   });
 
   it('lỗi trong callback hoãn chỉ được log, các callback khác vẫn chạy', () => {

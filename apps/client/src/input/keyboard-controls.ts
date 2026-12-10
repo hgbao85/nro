@@ -4,9 +4,10 @@
 // - `keydown` trên ô nhập (input, textarea, select, contenteditable) bị bỏ qua và không preventDefault; `keyup` luôn
 //   được xử lý để phím giữ trước khi focus vào ô nhập không bị kẹt.
 // - Phím có Ctrl/Meta/Alt bị bỏ qua (phím tắt của trình duyệt vẫn chạy); `e.repeat` không phát lại lệnh.
-// - preventDefault cho Space và 4 phím mũi tên (không cuộn trang, không kích hoạt nút đang focus). Enter giữ hành vi
-//   mặc định (người dùng bàn phím Tab tới nút vẫn bấm được); nút HUD không nhận focus khi bấm chuột (A-274) nên Enter
-//   sau khi đóng cửa sổ không mở lại cửa sổ.
+// - preventDefault cho Space và 4 phím mũi tên (không cuộn trang, không kích hoạt nút đang focus).
+// - Enter (A-308): focus đang ở một nút (button, liên kết, summary, role=button) → chỉ bấm nút đó (không lệnh, giữ hành
+//   vi mặc định, người dùng bàn phím Tab tới nút vẫn bấm được); ở chỗ khác → lệnh `chat` + preventDefault. Nút HUD không
+//   nhận focus khi bấm chuột (A-274) nên Enter sau khi đóng cửa sổ mở ô chat chứ không mở lại cửa sổ.
 // - Nhả mọi phím khi cửa sổ mất focus, tab bị ẩn, `pagehide`, và khi `InputState` nhả tất cả (bật khoá phím).
 import { Buttons } from '@dw/shared';
 import type { InputState } from './input-state';
@@ -25,7 +26,7 @@ const BUTTON_CODES: Readonly<Record<string, number>> = {
   ShiftRight: Buttons.WALK,
 };
 
-// Enter (chat) và O (Cài đặt) chưa có xử lý ở M3: lệnh vẫn được báo, app/ bỏ qua và không hiện gì (D-07).
+// Lệnh do app/key-commands.ts thực thi (bật tắt cửa sổ, mở ô chat, Esc đóng lần lượt).
 const COMMAND_CODES: Readonly<Record<string, KeyCommand>> = {
   Enter: 'chat',
   Escape: 'close-window',
@@ -42,6 +43,7 @@ const PREVENT_DEFAULT_CODES: ReadonlySet<string> = new Set([
   'ArrowDown',
 ]);
 const EDITABLE_TAGS: ReadonlySet<string> = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+const ACTIVATABLE_TAGS: ReadonlySet<string> = new Set(['BUTTON', 'SUMMARY']);
 
 /** Bit nút của một `KeyboardEvent.code`; 0 nếu không phải phím điều khiển. */
 export function buttonForCode(code: string): number {
@@ -70,6 +72,21 @@ export function isEditableTarget(t: EventTarget | null): boolean {
   if (typeof el.getAttribute !== 'function') return false;
   const attr: unknown = el.getAttribute.call(t, 'contenteditable');
   return attr === '' || attr === 'true' || attr === 'plaintext-only';
+}
+
+/** Phần tử mà Enter tự bấm: button, `a[href]`, summary hoặc phần tử có role="button" (so theo thuộc tính). */
+export function isActivatableTarget(t: EventTarget | null): boolean {
+  if (t === null || typeof t !== 'object') return false;
+  const el = t as { tagName?: unknown; getAttribute?: unknown };
+  if (typeof el.tagName !== 'string') return false;
+  const tag = el.tagName.toUpperCase();
+  if (ACTIVATABLE_TAGS.has(tag)) return true;
+  const getAttribute = el.getAttribute;
+  if (typeof getAttribute !== 'function') return false;
+  const read = (name: string): unknown => getAttribute.call(t, name);
+  if (tag === 'A' && typeof read('href') === 'string') return true;
+  const role = read('role');
+  return typeof role === 'string' && role.trim().toLowerCase() === 'button';
 }
 
 export interface KeyboardControlsDeps {
@@ -105,6 +122,10 @@ export function installKeyboardControls(deps: KeyboardControlsDeps): () => void 
       return;
     }
     const command = commandForCode(e.code);
+    if (command === 'chat') {
+      if (isActivatableTarget(e.target)) return; // Enter bấm nút đang focus, không mở chat
+      e.preventDefault();
+    }
     if (command !== null && !e.repeat) onCommand(command);
   };
   const onKeyUp = (e: KeyboardEvent): void => {

@@ -9,6 +9,7 @@ import {
   type Race,
   type SystemNoticePayload,
 } from '@dw/shared';
+import { createSlidingWindowLog, type SlidingWindowLog } from '../../common/utils/sliding-window-log';
 import type { InputState } from '../movement';
 import { type ClientView, createClientView } from './client-view';
 import type { MapInstance } from './map-instance';
@@ -59,7 +60,7 @@ export interface PlayerEntity {
   dirty: boolean;
   /** `fnv1a32(characterId) % SAVE_SLOTS` (autosave rải đều, P1-33). */
   readonly saveOffsetTick: number;
-  /** Luôn null ở M3 (SD-1); P1-34 đặt khi mất socket. */
+  /** Hạn grace của entity không socket (P1-34, D-26): đặt ở `detachLink`, xoá ở mỗi lần gắn socket và khi kích hoạt. */
   linkdeadUntil: number | null;
   mapEnterSentAt: number;
   readyReceived: boolean;
@@ -75,6 +76,8 @@ export interface PlayerEntity {
   portalCooldownUntil: number;
   lastPortalNoticeAt: number;
   lastActiveAt: number;
+  /** Hạn mức chat 5 tin / 10 s (D-11, A-291): nằm trên entity nên còn nguyên qua nối lại; entity mới bắt đầu rỗng. */
+  readonly chatSends: SlidingWindowLog;
 }
 
 export interface PlayerEntityInit {
@@ -137,5 +140,6 @@ export function createPlayerEntity(init: PlayerEntityInit): PlayerEntity {
     portalCooldownUntil: 0,
     lastPortalNoticeAt: Number.NEGATIVE_INFINITY,
     lastActiveAt: init.nowMs,
+    chatSends: createSlidingWindowLog(),
   };
 }

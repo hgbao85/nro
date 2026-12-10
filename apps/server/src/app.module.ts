@@ -1,6 +1,6 @@
 // Module gốc. `AppModule.register(config)` nhận AppConfig đã parse để main.ts và từng bộ test có cấu hình riêng.
 // Module nghiệp vụ GĐ1: M2 có events, auth, server-status, character; module game của M3 (map, movement, world, session,
-// dev-tools khi DEV_TOOLS) do `game-modules.ts` liệt kê và app.factory.ts truyền vào `extraImports`; chat thêm ở M4.
+// dev-tools khi DEV_TOOLS) và chat (M4) do `game-modules.ts` liệt kê, app.factory.ts truyền vào `extraImports`.
 import { type DynamicModule, Module, type ModuleMetadata } from '@nestjs/common';
 import { EventsModule } from './common/events/events.module';
 import { RateLimitModule } from './common/rate-limit/rate-limit.module';

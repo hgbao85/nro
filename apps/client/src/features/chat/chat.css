@@ -1,0 +1,263 @@
+/* Khung chat của màn Game (C5.2, A-309; CSS viết tay, AS-006). z-index 12: trên HUD (10), dưới toast (20) và cửa sổ
+   (50). Chỉ nút, ô nhập và khung mở rộng bắt chạm; xem nhanh `pointer-events: none` (chạm đi xuyên xuống joystick).
+   - PC: góc dưới trái. Thu gọn ≤ 140×48 CSS px kể cả huy hiệu tin mới (NT1-18, C8.5); xem nhanh xếp phía trên nút
+     (tối đa 360 px); mở rộng rộng min(360px, 42vw), nhật ký cao tối đa min(168px, 30vh).
+   - Cảm ứng: nút tròn 48×48 bên trái `btn-jump` (72×72, lề --dw-touch-margin; touch-controls.css), đáy thẳng đáy
+     `btn-jump`, ngoài nửa joystick; xem nhanh và khung mở rộng neo dưới dải HUD trên (top 88px như vùng joystick),
+     rộng min(340px, 50vw − 24px), nhật ký cao tối đa 34vh.
+   Màn Game đặt `user-select: none` và `touch-action: none`: ô nhập bật lại chọn chữ (Safari không cho gõ nếu thiếu),
+   nhật ký cho cuộn dọc bằng chạm. Biến --dw-safe-*, --dw-touch-margin do màn Game khai báo; ở đây có giá trị dự
+   phòng. */
+.dw-chat {
+  position: absolute;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: none;
+  color: var(--dw-color-text);
+  font-size: 13px;
+  line-height: 1.3;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.75);
+}
+
+.dw-chat-pc {
+  left: max(8px, var(--dw-safe-left, env(safe-area-inset-left, 0px)));
+  bottom: max(8px, var(--dw-safe-bottom, env(safe-area-inset-bottom, 0px)));
+}
+
+.dw-chat-pc.dw-chat-expanded {
+  width: min(360px, 42vw);
+}
+
+.dw-chat-touch {
+  right: calc(var(--dw-touch-margin, 16px) + 72px + 16px + var(--dw-safe-right, env(safe-area-inset-right, 0px)));
+  bottom: calc(var(--dw-touch-margin, 16px) + var(--dw-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  width: var(--dw-touch-min, 48px);
+  height: var(--dw-touch-min, 48px);
+}
+
+/* ---- Nút ---- */
+.dw-chat-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: var(--dw-touch-min, 48px);
+  min-height: var(--dw-touch-min, 48px);
+  padding: 4px 12px;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: none;
+  color: var(--dw-color-text);
+  background: var(--dw-color-panel);
+  border: var(--dw-border) solid var(--dw-color-panel-border);
+  border-radius: var(--dw-radius);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dw-chat-btn:active,
+.dw-chat-toggle[aria-expanded='true'] {
+  background: #2c2640;
+}
+
+.dw-chat-touch .dw-chat-toggle {
+  width: var(--dw-touch-min, 48px);
+  height: var(--dw-touch-min, 48px);
+  padding: 0;
+  font-size: 12px;
+  border-radius: 50%;
+}
+
+.dw-chat-unread {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #1c0b0b;
+  background: var(--dw-color-danger);
+  border-radius: 10px;
+}
+
+/* Nút tròn cảm ứng: huy hiệu ở góc trên phải, không đẩy chữ "Chat" ra ngoài nút. */
+.dw-chat-touch .dw-chat-unread {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+}
+
+/* ---- Xem nhanh (thu gọn) ---- */
+.dw-chat-peek {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.dw-chat-pc .dw-chat-peek {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  width: max-content;
+  max-width: min(360px, 42vw);
+}
+
+.dw-chat-touch .dw-chat-peek {
+  position: fixed;
+  top: 88px;
+  left: max(8px, var(--dw-safe-left, env(safe-area-inset-left, 0px)));
+  width: min(340px, calc(50vw - 24px));
+}
+
+.dw-chat-peek-line {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 2px 6px;
+  overflow-wrap: anywhere;
+  background: rgba(20, 18, 28, 0.6);
+  border-radius: var(--dw-radius);
+}
+
+/* ---- Khung mở rộng ---- */
+.dw-chat-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  pointer-events: auto;
+  background: var(--dw-color-panel);
+  border: var(--dw-border) solid var(--dw-color-panel-border);
+  border-radius: var(--dw-radius);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.dw-chat-pc .dw-chat-panel {
+  width: 100%;
+}
+
+.dw-chat-touch .dw-chat-panel {
+  position: fixed;
+  top: 88px;
+  left: max(8px, var(--dw-safe-left, env(safe-area-inset-left, 0px)));
+  width: min(340px, calc(50vw - 24px));
+}
+
+.dw-chat-head {
+  display: flex;
+  align-items: center;
+}
+
+.dw-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 48px;
+  max-height: min(168px, 30vh);
+  padding: 2px 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: var(--dw-radius);
+}
+
+.dw-chat-touch .dw-chat-log {
+  max-height: 34vh;
+}
+
+.dw-chat-line {
+  overflow-wrap: anywhere;
+}
+
+.dw-chat-line-from {
+  font-weight: 700;
+  color: var(--dw-color-accent);
+}
+
+.dw-chat-line-mine .dw-chat-line-from {
+  color: var(--dw-color-exp);
+}
+
+.dw-chat-line-system,
+.dw-chat-line-system .dw-chat-line-from {
+  color: var(--dw-color-warning);
+}
+
+/* ---- Hàng nhập ---- */
+.dw-chat-input-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dw-chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--dw-touch-min, 48px);
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 14px;
+  text-shadow: none;
+  color: var(--dw-color-text);
+  background: rgba(0, 0, 0, 0.45);
+  border: var(--dw-border) solid var(--dw-color-panel-border);
+  border-radius: var(--dw-radius);
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.dw-chat-input:focus {
+  border-color: var(--dw-color-accent);
+  outline: none;
+}
+
+/* iOS phóng to trang khi focus ô nhập chữ < 16 px. */
+.dw-chat-touch .dw-chat-input {
+  font-size: 16px;
+}
+
+.dw-chat-counter {
+  flex: 0 0 auto;
+  min-width: 52px;
+  font-size: 11px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--dw-color-text-muted);
+}
+
+.dw-chat-counter[data-over='true'] {
+  font-weight: 700;
+  color: var(--dw-color-danger);
+}
+
+.dw-chat-send {
+  padding: 4px 10px;
+  color: #0e1a19;
+  background: var(--dw-color-accent);
+  border-color: #2e8c83;
+}
+
+.dw-chat-send:active {
+  background: #3aa89d;
+}
+
+.dw-chat-notice {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dw-color-warning);
+  overflow-wrap: anywhere;
+}

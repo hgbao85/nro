@@ -1,7 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../infra/prisma/prisma.service';
 import { sanitizeAuditMeta, toAuditLogData } from './audit-entry';
-import { AuditService } from './audit.service';
+import { AUDIT_SHUTDOWN_FLUSH_MS, AuditService } from './audit.service';
+
+Logger.overrideLogger(false);
 
 describe('toAuditLogData', () => {
   it('cắt chuỗi theo cột, IP hỏng → NULL, IPv4-mapped được chuẩn hoá', () => {
@@ -45,5 +48,93 @@ describe('AuditService', () => {
     await svc.flush();
     expect(create).toHaveBeenCalledTimes(2);
     expect(create.mock.calls[1]?.[0]).toMatchObject({ data: { action: 'auth.register' } });
+  });
+
+  describe('flush có hạn (A-300)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const hungService = () => {
+      const create = vi.fn(() => new Promise<never>(() => undefined));
+      const svc = new AuditService({ auditLog: { create } } as unknown as PrismaService);
+      svc.record({ action: 'session.kick', meta: { reason: 'SERVER_SHUTDOWN' } });
+      return svc;
+    };
+
+    it('flush(1500) với lệnh ghi treo → false đúng lúc 1 500 ms', async () => {
+      vi.useFakeTimers();
+      const svc = hungService();
+      let result: boolean | undefined;
+      void svc.flush(1_500).then((r) => (result = r));
+      await vi.advanceTimersByTimeAsync(1_499);
+      expect(result).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(result).toBe(false);
+    });
+
+    it('beforeApplicationShutdown quá hạn → log audit.flush_timeout { pending }', async () => {
+      vi.useFakeTimers();
+      const warn = vi.spyOn(Logger.prototype, 'warn');
+      const svc = hungService();
+      const done = svc.beforeApplicationShutdown();
+      await vi.advanceTimersByTimeAsync(AUDIT_SHUTDOWN_FLUSH_MS);
+      await done;
+      expect(AUDIT_SHUTDOWN_FLUSH_MS).toBe(1_500);
+      expect(warn).toHaveBeenCalledWith({ msg: 'audit.flush_timeout', pending: 1 });
+    });
+
+    it('bước 5b đã quá hạn → hook không chờ thêm, log audit.flush_timeout ngay (tổng hạn chờ ≤ 14,5 s)', async () => {
+      vi.useFakeTimers();
+      const warn = vi.spyOn(Logger.prototype, 'warn');
+      warn.mockClear();
+      const svc = hungService();
+      const step5b = svc.flush(AUDIT_SHUTDOWN_FLUSH_MS);
+      await vi.advanceTimersByTimeAsync(AUDIT_SHUTDOWN_FLUSH_MS);
+      await expect(step5b).resolves.toBe(false);
+      let settled = false;
+      void svc.beforeApplicationShutdown().then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(settled).toBe(true);
+      expect(warn).toHaveBeenCalledWith({ msg: 'audit.flush_timeout', pending: 1 });
+    });
+
+    it('bước 5b xong sau 1 000 ms → hook chỉ chờ 500 ms còn lại của hạn chung', async () => {
+      vi.useFakeTimers();
+      const warn = vi.spyOn(Logger.prototype, 'warn');
+      warn.mockClear();
+      const create = vi
+        .fn()
+        .mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve({ id: 1n }), 1_000)))
+        .mockImplementationOnce(() => new Promise<never>(() => undefined));
+      const svc = new AuditService({ auditLog: { create } } as unknown as PrismaService);
+      svc.record({ action: 'session.kick', meta: { reason: 'SERVER_SHUTDOWN' } });
+      const step5b = svc.flush(AUDIT_SHUTDOWN_FLUSH_MS);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await expect(step5b).resolves.toBe(true);
+      svc.record({ action: 'auth.password_reset.request' }); // ghi sau bước 5b, PostgreSQL treo
+      let settled = false;
+      void svc.beforeApplicationShutdown().then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(499);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(settled).toBe(true);
+      expect(warn).toHaveBeenCalledWith({ msg: 'audit.flush_timeout', pending: 1 });
+    });
+
+    it('flush() không hạn vẫn chờ hết; có hạn mà xong sớm → true', async () => {
+      let finish: () => void = () => undefined;
+      const create = vi.fn(() => new Promise<{ id: bigint }>((resolve) => (finish = () => resolve({ id: 1n }))));
+      const svc = new AuditService({ auditLog: { create } } as unknown as PrismaService);
+      svc.record({ action: 'session.kick' });
+      let settled = false;
+      const all = svc.flush().then((r) => {
+        settled = true;
+        return r;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(settled).toBe(false);
+      finish();
+      await expect(all).resolves.toBe(true);
+      await expect(svc.flush(1_500)).resolves.toBe(true);
+    });
   });
 });

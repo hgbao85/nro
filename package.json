@@ -22,6 +22,7 @@
     "test:unit": "pnpm build:shared && pnpm --filter @dw/shared --filter @dw/server --filter @dw/client test:unit && vitest run --config tools/vitest.config.mjs",
     "test:e2e": "pnpm build:shared && pnpm --filter @dw/server test:int && playwright install chromium firefox webkit && playwright test",
     "test:playwright": "playwright test",
+    "test:perf": "pnpm build:shared && playwright install chromium && playwright test --config playwright.perf.config.ts",
     "db:migrate": "pnpm build:shared && pnpm --filter @dw/server db:migrate",
     "db:seed": "pnpm build:shared && pnpm --filter @dw/server db:seed",
     "db:reset": "pnpm build:shared && pnpm --filter @dw/server db:reset",

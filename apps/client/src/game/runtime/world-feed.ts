@@ -1,6 +1,7 @@
 // Dòng dữ liệu thế giới từ server tới prediction và kho thực thể khác (C5.4, A-234): bỏ snapshot cũ
 // (tick ≤ tick đã nhận); trước khi map dựng xong thì giữ lại snapshot mới nhất và danh sách event entity theo thứ tự,
-// áp dụng ngay sau khi dựng (trước khi gửi `map:ready`).
+// áp dụng ngay sau khi dựng (trước khi gửi `map:ready`). Sau mỗi lần áp dụng snapshot báo `onSnapshotApplied` (đo độ trễ
+// nội suy của D-01 lúc áp dụng, A-303; `buffered` = áp dụng từ bộ giữ trước khi dựng map).
 import type { EntityDespawnPayload, EntitySpawnPayload, EntityUpdatePayload, WorldSnapshot } from '@dw/shared';
 import type { RemoteEntityStore } from '../entities/remote-entity-store';
 
@@ -18,6 +19,8 @@ export interface WorldFeedTargets {
   readonly transition: { onSnapshot(): void };
   /** `entity:update` của chính mình (nameplate); trả true nếu đã xử lý. */
   readonly selfUpdate: (p: EntityUpdatePayload) => boolean;
+  /** Gọi sau `remote.applySnapshot`. */
+  readonly onSnapshotApplied?: (tick: number, buffered: boolean) => void;
 }
 
 export class WorldFeed {
@@ -57,14 +60,14 @@ export class WorldFeed {
     const snapshot = this.pendingSnapshot;
     this.dropBuffers();
     for (const e of events) this.applyEntity(e);
-    if (snapshot !== null) this.applySnapshot(snapshot);
+    if (snapshot !== null) this.applySnapshot(snapshot, true);
   }
 
   snapshot(s: WorldSnapshot): void {
     const tick = s[0];
     if (tick <= this.lastTick) return;
     this.lastTick = tick;
-    if (this.built) this.applySnapshot(s);
+    if (this.built) this.applySnapshot(s, false);
     else this.pendingSnapshot = s;
   }
 
@@ -92,9 +95,10 @@ export class WorldFeed {
     else this.t.remote.update(e.p);
   }
 
-  private applySnapshot(s: WorldSnapshot): void {
+  private applySnapshot(s: WorldSnapshot, buffered: boolean): void {
     this.t.prediction.reconcile(s);
     this.t.remote.applySnapshot(s[0], s[3]);
+    this.t.onSnapshotApplied?.(s[0], buffered);
     this.t.transition.onSnapshot();
   }
 

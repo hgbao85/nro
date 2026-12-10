@@ -1,9 +1,9 @@
-// PROTOCOL.md mục 1.4, 11.5, A-273: tuỳ chọn engine và kiểm Origin của socket `/game`.
+// PROTOCOL.md mục 1.4, 11.5, A-273, A-296: tuỳ chọn engine, kiểm Origin và cổng tắt server của socket `/game`.
 import type { IncomingMessage } from 'node:http';
 import { SOCKET_PATH } from '@dw/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../../infra/config/app-config';
-import { createOriginCheck, gameSocketOptions } from './game-socket.options';
+import { type AllowRequest, createOriginCheck, gameSocketOptions, gateAllowRequest } from './game-socket.options';
 import { HANDSHAKE_DEADLINE_MS, SOCKET_CONNECT_TIMEOUT_MS } from './session.constants';
 
 const ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173'];
@@ -25,6 +25,42 @@ describe('createOriginCheck', () => {
   });
   it('không có Origin (client không phải trình duyệt) → cho qua', () => {
     expect(check(undefined)).toEqual([null, true]);
+  });
+});
+
+describe('gateAllowRequest (A-296)', () => {
+  const req = { headers: {} } as IncomingMessage;
+
+  it('đang tắt server → callback(SERVER_SHUTTING_DOWN, false), không gọi inner', () => {
+    const inner = vi.fn<AllowRequest>();
+    const cb = vi.fn();
+    gateAllowRequest(inner, () => true)(req, cb);
+    expect(cb).toHaveBeenCalledExactlyOnceWith('SERVER_SHUTTING_DOWN', false);
+    expect(inner).not.toHaveBeenCalled();
+  });
+
+  it('còn mở → kết quả của inner', () => {
+    const inner = vi.fn<AllowRequest>((_r, callback) => callback('ORIGIN_FORBIDDEN', false));
+    const cb = vi.fn();
+    gateAllowRequest(inner, () => false)(req, cb);
+    expect(inner).toHaveBeenCalledExactlyOnceWith(req, cb);
+    expect(cb).toHaveBeenCalledExactlyOnceWith('ORIGIN_FORBIDDEN', false);
+  });
+
+  it('gameSocketOptions dùng isClosing cho allowRequest (mặc định luôn mở)', () => {
+    const config = { CORS_ORIGINS: ORIGINS } as unknown as AppConfig;
+    let closing = false;
+    const allow = gameSocketOptions(config, () => closing).allowRequest;
+    const cb = vi.fn();
+    allow?.(req, cb);
+    closing = true;
+    allow?.(req, cb);
+    gameSocketOptions(config).allowRequest?.(req, cb);
+    expect(cb.mock.calls).toEqual([
+      [null, true],
+      ['SERVER_SHUTTING_DOWN', false],
+      [null, true],
+    ]);
   });
 });
 

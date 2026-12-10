@@ -2,7 +2,8 @@
 // - máy trạng thái `ConnectionState` (mục 13.1) và MỘT bộ hẹn nối lại (A-216, Socket.IO đặt `reconnection: false`);
 // - cổng gameplay D-29: `move:input` chỉ đi sau ack `{ ok: true }` của `map:ready` cho `map:enter` mới nhất (A-231);
 // - phản ứng theo `connect_error` (connect-error-policy.ts) và `kicked` (kick-policy.ts); `kicked`/`error` không tới game;
-// - CONNECT watchdog 12 s, xoá `sendBuffer` khi mất kết nối (AR-08), `pagehide`/`pageshow` (D-26).
+// - CONNECT watchdog 12 s, xoá `sendBuffer` khi mất kết nối (AR-08), `pagehide`/`pageshow` (D-26);
+// - `chat:send` qua cùng cổng D-29, chờ ack có hạn, không tự gửi lại (chat-ack.ts).
 // Không import socket.io-client: socket thật do `createSocket` (socket-factory.ts) tạo, test dùng bản giả.
 import {
   C2S_PAYLOAD_SCHEMAS,
@@ -11,11 +12,13 @@ import {
   type ServerToClientEvents,
   type SessionWelcomePayload,
 } from '@dw/shared';
+import { sendChatWithAck } from './chat-ack';
 import { ConnectAttempt } from './connect-attempt';
 import { ConnectFailureState } from './connect-error-policy';
 import { GAME_SERVER_EVENTS, GameSocketChannels, readPayloadString } from './game-socket-channels';
 import type { GameSocketDeps } from './game-socket-deps';
 import type {
+  ChatSendResult,
   CloseReason,
   ConnectionState,
   GameExit,
@@ -48,6 +51,7 @@ export class GameSocket implements GameSocketPort {
   private readonly failures = new ConnectFailureState();
   private gateOpen = false;
   private suspended = false;
+  private closedBy: CloseReason | null = null;
 
   constructor(private readonly deps: GameSocketDeps) {
     this.io = deps.createSocket((cb) => this.attempt.provide(cb));
@@ -61,6 +65,11 @@ export class GameSocket implements GameSocketPort {
       onAuthFailed: (err) => {
         if (deps.onRefreshFailure(err) === 'transient') this.scheduleBackoff();
         else this.setState('closed');
+      },
+      // Refresh của lần thử tự xoá phiên (đổi tài khoản D-27, REFRESH_INVALID, ACCOUNT_BANNED): app đã đóng socket
+      // ('account-cleared') trước khi lời từ chối tới, nhưng vẫn phải đổi màn theo đúng lỗi refresh (NT1-48).
+      onStaleAuthFailed: (err) => {
+        if (this.state === 'closed' && this.closedBy === 'account-cleared') deps.onRefreshFailure(err);
       },
       onTimeout: () => this.applyConnectError({ code: 'INTERNAL' }),
     });
@@ -122,6 +131,11 @@ export class GameSocket implements GameSocketPort {
     this.ready.send(payload);
   }
 
+  /** `chat:send` kênh bản đồ; cổng đóng → `OFFLINE` ngay, không emit (D-29). */
+  sendChat(text: string): Promise<ChatSendResult> {
+    return sendChatWithAck(this.io, () => this.canSendGameplay(), { channel: 'map', text }, this.deps.devValidate);
+  }
+
   /** `time:ping` ở mọi trạng thái đã kết nối, kể cả lúc đang tải map (D-29). */
   sendPing(clientTime: number): void {
     if (!this.io.connected) return;
@@ -136,13 +150,14 @@ export class GameSocket implements GameSocketPort {
   }
 
   /**
-   * Đóng chủ động (`client namespace disconnect`, D-26): rời màn Game, đăng xuất, `pagehide`, tab đổi tài khoản; ở M3
-   * mọi lý do xử lý như nhau. Gọi nhiều lần vô hại.
+   * Đóng chủ động (`client namespace disconnect`, D-26): rời màn Game, đăng xuất, `pagehide`, tab đổi tài khoản; mọi lý
+   * do xử lý như nhau (server lưu và gỡ entity ngay). Gọi nhiều lần vô hại.
    */
-  close(_reason: CloseReason): void {
+  close(reason: CloseReason): void {
     this.suspended = false;
     if (this.state === 'closed') return;
     this.stopAll();
+    this.closedBy = reason;
     this.setState('closed');
   }
 
@@ -159,7 +174,7 @@ export class GameSocket implements GameSocketPort {
     this.connect();
   }
 
-  /** Nút Thử lại (`game-retry`): đếm lại từ đầu rồi nối ngay. */
+  /** Thử lại (`game-retry`, `reconnect-retry`): đếm lại từ đầu rồi nối ngay; lần thử đang chạy dở thì bỏ qua (A-341). */
   retryNow(): void {
     if (LIVE_STATES.has(this.state)) return;
     this.failures.reset();
@@ -168,6 +183,7 @@ export class GameSocket implements GameSocketPort {
   }
 
   private startAttempt(): void {
+    this.closedBy = null;
     this.scheduler.cancel();
     this.setState('connecting');
     this.attempt.start();
@@ -244,7 +260,10 @@ export class GameSocket implements GameSocketPort {
     const reason = readPayloadString(payload, 'reason');
     this.failures.lastKick = reason;
     const action = kickAction(reason);
-    if (action.kind === 'reconnect') return; // SERVER_SHUTDOWN: `disconnect` theo sau sẽ hẹn nối lại
+    if (action.kind === 'reconnect') {
+      this.deps.onServerShutdownKick(); // SERVER_SHUTDOWN: `disconnect` theo sau sẽ hẹn nối lại (A-255)
+      return;
+    }
     if (action.clearToken) this.deps.auth.clearAccessToken();
     this.exit(action.exit, 'kicked');
   }

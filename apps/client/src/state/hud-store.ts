@@ -1,6 +1,8 @@
 // Dữ liệu tần suất thấp của màn Game cho React (HUD, cửa sổ, lớp phủ) — ARCHITECTURE.md mục 6.3. Chỉ ghi từ
 // `session:welcome.you`, `player:stats`, `entity:update` (cấp của mình), `map:enter`, `time:pong` và đổi trạng thái kết
 // nối; snapshot, spawn và input không bao giờ đi qua đây (AR-02). Store vanilla: game-session ghi, React đọc qua hook.
+// Từ M4 giữ thêm mốc mất/nối lại kết nối cho lớp phủ `reconnect-overlay` (AR-16, A-311) và lý do của `kicked-dialog`
+// (A-312).
 import {
   parseInstanceId,
   type Appearance,
@@ -10,13 +12,26 @@ import {
   type SessionWelcomeYou,
 } from '@dw/shared';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { ConnectionState } from '../net/game-socket-types';
+import type { ConnectionState, GameNoticeCode } from '../net/game-socket-types';
 
-/** Cửa sổ của HUD; M4 thêm 'settings'. */
-export type HudWindow = 'character-info' | 'world-map';
+/** Cửa sổ của HUD (phím C, M, O). */
+export type HudWindow = 'character-info' | 'world-map' | 'settings';
 
-/** Lỗi chặn màn Game, hiện khung `game-error` (app/game-status-overlay.tsx). */
-export type HudFatal = { kind: 'version' } | { kind: 'server' } | { kind: 'map-load' } | { kind: 'chunk' };
+/** Kick hiện `kicked-dialog` (AR-16, A-312); kick khác đổi màn như M3. */
+export type KickedDialogReason = Extract<GameNoticeCode, 'KICKED_ELSEWHERE' | 'KICKED_VIOLATION' | 'KICKED_IDLE'>;
+
+/** Nguyên nhân mất kết nối hiện trên lớp phủ: mất mạng thường, hoặc server báo khởi động lại (`SERVER_SHUTDOWN`). */
+export type LossCause = 'network' | 'server-restart';
+
+/**
+ * Lỗi chặn màn Game, hiện khung `game-error` (app/game-status-overlay.tsx). `closed`: socket đã đóng sau lần đăng xuất
+ * lỗi mà người chơi đóng cửa sổ Cài đặt (A-310).
+ */
+export type HudFatal =
+  { kind: 'version' } | { kind: 'server' } | { kind: 'map-load' } | { kind: 'chunk' } | { kind: 'closed' };
+
+/** Hiện lớp phủ mất kết nối sau 1 s (AR-16). Khai ở state vì state không import features. */
+export const RECONNECT_OVERLAY_DELAY_MS = 1_000;
 
 export interface HudSelf {
   eid: number;
@@ -47,6 +62,13 @@ export interface HudState {
   /** true sau lần hiện thế giới đầu tiên (`scene:transition { phase: 'done' }`); ẩn màn chờ `game-loading`. */
   worldShown: boolean;
   fatal: HudFatal | null;
+  /** Lý do của `kicked-dialog` đang hiện; null khi không có. */
+  kicked: KickedDialogReason | null;
+  /** `performance.now()` lúc vào `reconnecting`; null khi đang sống hoặc đã dừng hẳn. */
+  lostAt: number | null;
+  /** `performance.now()` lúc về `active` sau một lần mất đã hiện lớp phủ (≥ RECONNECT_OVERLAY_DELAY_MS). */
+  recoveredAt: number | null;
+  lossCause: LossCause | null;
 }
 
 export interface HudActions {
@@ -55,7 +77,11 @@ export interface HudActions {
   setStats(s: PlayerStatsPayload): void;
   setMap(mapId: MapId, instanceId: string): void;
   setPing(ms: number | null): void;
-  setConnection(state: ConnectionState, attempt: number): void;
+  /** Ghi trạng thái kết nối và mốc mất/nối lại theo bảng của `connectionTimes` (`now` = performance.now()). */
+  setConnection(state: ConnectionState, attempt: number, now: number): void;
+  /** Gọi khi nhận `kicked SERVER_SHUTDOWN`, trước lần `reconnecting` kế tiếp. */
+  setLossCause(cause: LossCause): void;
+  setKicked(reason: KickedDialogReason | null): void;
   toggleWindow(w: HudWindow): void;
   /**
    * Mở cửa sổ `w`. Hợp đồng M3 gọi hành động này là `openWindow`, trùng tên trường dữ liệu `HudState.openWindow`
@@ -83,7 +109,39 @@ const INITIAL: HudState = {
   touchMenuOpen: false,
   worldShown: false,
   fatal: null,
+  kicked: null,
+  lostAt: null,
+  recoveredAt: null,
+  lossCause: null,
 };
+
+type ConnectionTimes = Pick<HudState, 'lostAt' | 'recoveredAt' | 'lossCause'>;
+
+/**
+ * Mốc mất/nối lại sau khi chuyển sang `state` (hàm thuần):
+ * - `reconnecting`: giữ `lostAt` cũ (hoặc `now`), bỏ `recoveredAt`, nguyên nhân mặc định `network`;
+ * - `connecting`, `loading-map`: không đổi (lần nối lại chưa xong tới khi về `active`);
+ * - `active`: `recoveredAt = now` chỉ khi lần mất đã đủ lâu để hiện lớp phủ; xoá `lostAt`, nguyên nhân;
+ * - `kicked`, `failed`, `closed`, `idle`: xoá hết (không còn gì để báo nối lại).
+ */
+export function connectionTimes(prev: ConnectionTimes, state: ConnectionState, now: number): ConnectionTimes {
+  switch (state) {
+    case 'reconnecting':
+      return { lostAt: prev.lostAt ?? now, recoveredAt: null, lossCause: prev.lossCause ?? 'network' };
+    case 'connecting':
+    case 'loading-map':
+      return prev;
+    case 'active': {
+      const shown = prev.lostAt !== null && now - prev.lostAt >= RECONNECT_OVERLAY_DELAY_MS;
+      return { lostAt: null, recoveredAt: shown ? now : null, lossCause: null };
+    }
+    case 'kicked':
+    case 'failed':
+    case 'closed':
+    case 'idle':
+      return { lostAt: null, recoveredAt: null, lossCause: null };
+  }
+}
 
 export function createHudStore(): HudStore {
   return createStore<HudStoreState>()((set) => ({
@@ -104,7 +162,13 @@ export function createHudStore(): HudStore {
     setMap: (mapId, instanceId) =>
       set({ map: { mapId, instanceId, instanceNo: parseInstanceId(instanceId)?.instanceNo ?? 0 } }),
     setPing: (pingMs) => set((s) => (s.pingMs === pingMs ? s : { pingMs })),
-    setConnection: (connection, reconnectAttempt) => set({ connection, reconnectAttempt }),
+    setConnection: (connection, reconnectAttempt, now) =>
+      set((s) => {
+        const t = connectionTimes(s, connection, now);
+        return { connection, reconnectAttempt, lostAt: t.lostAt, recoveredAt: t.recoveredAt, lossCause: t.lossCause };
+      }),
+    setLossCause: (lossCause) => set({ lossCause }),
+    setKicked: (kicked) => set({ kicked }),
     toggleWindow: (w) => set((s) => ({ openWindow: s.openWindow === w ? null : w })),
     openHudWindow: (w) => set({ openWindow: w }),
     closeWindow: () => set({ openWindow: null }),

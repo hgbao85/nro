@@ -1,6 +1,10 @@
-/* Toast thông báo hệ thống của màn Game (MASTER_SPEC Phần 17: giữa phía trên; CSS viết tay, AS-006). Không chặn
-   thao tác; dải toast nằm giữa và chừa hai góc trên của HUD để không che thanh chỉ số và mini-map (A-268). Mỗi bên
-   chừa --dw-toast-side = 228 px (góc trái rộng 212 px + 16 px khoảng hở; góc phải 192 px) cộng lề của góc HUD,
+/* Thông báo hệ thống của màn Game (CSS viết tay, AS-006): toast `system-notice`, lớp phủ mất kết nối
+   `reconnect-overlay` (A-311) và tầng của hộp thoại bị ngắt `kicked-dialog` (A-312).
+
+   Toast (MASTER_SPEC Phần 17: giữa phía trên; màn thấp dùng bố cục gọn ở cuối phần toast). Không chặn thao tác; dải
+   toast nằm giữa và chừa hai góc trên của HUD để không che thanh chỉ số và mini-map (A-268). Mỗi bên chừa
+   --dw-toast-side = 228 px (góc trái rộng 212 px + 16 px khoảng hở; góc phải: mini-map 176 px căn phải, hàng nút
+   desktop xuống dòng bên dưới mini-map) cộng lề của góc HUD,
    tức max(8 px, vùng an toàn trái, vùng an toàn phải): hai góc HUD lùi vào theo vùng an toàn (tai thỏ khi xoay ngang).
    min-width 200 px chỉ có tác dụng khi bề rộng < 456 px + 2 × lề đó (không tai thỏ: < 672 px; ở 740 px: vùng an toàn
    > 42 px), ngoài kích thước hỗ trợ. */
@@ -55,4 +59,125 @@
 
 .dw-toast-event {
   border-color: var(--dw-color-exp);
+}
+
+/* Bố cục gọn của màn thấp (chiều cao viewport ≤ 540 px, use-compact-toasts.ts; QA-P1-11, A-351): mỗi lúc một toast, các
+   toast sau xếp hàng (toast-schedule.ts); chữ 12 px, tối đa 3 dòng, dài hơn thì cắt bằng "…" (chỉ cắt phần hiển thị,
+   `textContent` vẫn đủ nguyên văn cho trình đọc màn hình). Cao tối đa 3 × 16 + 2 × 3 + 2 × viền = 58 px, đáy ở 66 px
+   khi lề trên 8 px: nằm trong dải HUD trên, phía trên vùng joystick và khung chat cảm ứng (top 88 px), nên không chạm
+   nhân vật (khi camera bám theo, đỉnh nameplate ở khoảng 0,4 × chiều cao màn − 46 px trở xuống: ≥ 98 px ở 360 px). */
+.dw-toasts-compact .dw-toast {
+  display: -webkit-box;
+  max-height: calc(3 * 16px + 2 * 3px + 2 * var(--dw-border));
+  padding: 3px 10px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* Bố cục gọn ở chế độ PC (cửa sổ desktop thấp, hoặc chọn PC trong Cài đặt): hàng nút C/M/O nằm ngay dưới mini-map,
+   rộng tới cả hộp `hud-top-right` 264 px và bắt đầu cao hơn đáy toast gọn, nên bên phải dải toast chừa cả hộp đó cộng
+   16 px khoảng hở; dải nằm giữa hai góc HUD (lệch trái 26 px so với giữa màn). Chế độ đọc từ `data-touch-mode` của
+   `hud` (đứng trước toast trong màn Game, game-screen.tsx); chế độ cảm ứng giữ dải đối xứng của A-268. */
+.dw-hud[data-touch-mode='false'] ~ .dw-toasts-compact {
+  right: calc(280px + max(8px, var(--dw-safe-right, env(safe-area-inset-right, 0px))));
+  left: calc(228px + max(8px, var(--dw-safe-left, env(safe-area-inset-left, 0px))));
+  width: auto;
+  max-width: 420px;
+  margin: 0 auto;
+  transform: none;
+}
+
+/* ---- Lớp phủ mất kết nối (AR-16, A-311): nền không bắt chuột/chạm, chỉ nút "Thử lại" nhận bấm ----
+   Tầng 40: trên HUD (10), chat (12), toast (20), dưới cửa sổ (50) để Cài đặt vẫn dùng được khi mất mạng lâu.
+   Tầng 62 khi chưa hiện thế giới lần nào: trên màn chờ `game-loading` (60), dưới hộp thoại bị ngắt (65). */
+.dw-reconnect {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, var(--dw-safe-top, 0px)) max(16px, var(--dw-safe-right, 0px)) max(16px, var(--dw-safe-bottom, 0px))
+    max(16px, var(--dw-safe-left, 0px));
+  pointer-events: none;
+  background: rgba(8, 6, 14, 0.45);
+}
+
+.dw-reconnect.dw-reconnect-above-loading {
+  z-index: 62;
+}
+
+.dw-reconnect.dw-reconnect-reconnected {
+  background: transparent;
+}
+
+.dw-reconnect-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 360px;
+  padding: 14px 20px;
+  text-align: center;
+  color: var(--dw-color-text);
+  background: var(--dw-color-panel);
+  border: var(--dw-border) solid var(--dw-color-warning);
+  border-radius: var(--dw-radius);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+
+.dw-reconnect-reconnected .dw-reconnect-panel {
+  border-color: var(--dw-color-accent);
+}
+
+.dw-reconnect-message {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.dw-reconnect-attempt {
+  margin: 0;
+  font-size: 13px;
+  color: var(--dw-color-text-muted);
+}
+
+.dw-reconnect-spinner {
+  width: 20px;
+  height: 20px;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: var(--dw-color-warning);
+  border-radius: 50%;
+  animation: dw-reconnect-spin 0.9s linear infinite;
+}
+
+.dw-btn.dw-reconnect-retry {
+  pointer-events: auto;
+}
+
+@keyframes dw-reconnect-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dw-reconnect-spinner {
+    animation: none;
+  }
+}
+
+/* ---- Hộp thoại bị ngắt (A-312): tầng 65, trên cửa sổ HUD (50) và màn chờ (60), dưới khung `game-error` (70) ---- */
+.dw-modal-backdrop.dw-kicked-layer {
+  z-index: 65;
+}
+
+.dw-kicked-message {
+  margin: 0;
+  line-height: 1.45;
 }

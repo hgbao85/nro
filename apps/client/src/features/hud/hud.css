@@ -1,5 +1,6 @@
 /* HUD màn Game (MASTER_SPEC Phần 17, C10.1, A-226; CSS viết tay, AS-006). Không đặt gì cố định trong vùng 60 % giữa
-   màn hình. Ngân sách ở 1280×720: góc trên trái ≈ 212×72, góc trên phải ≈ 192×102 (≈ 3,8 % diện tích, NT1-18).
+   màn hình. Ngân sách ở 1280×720 (NT1-18, tính cả khung chat thu gọn ≤ 140×48): góc trên trái ≤ 212×80, góc trên phải
+   ≤ 264×160 (ba nút desktop C/M/O xuống dòng trong bề rộng 264 px) — tổng ≈ 7,2 % diện tích, giới hạn 15 %.
    Góc trên trái cao ≤ 80 px tính cả lề để không chạm vùng joystick (bắt đầu ở top 88 px, touch-controls.css).
    Mọi nút cao ≥ 48 CSS px (MASTER_SPEC Phần 18), kể cả hàng nút desktop (chế độ PC trên máy cảm ứng).
    Biến --dw-safe-*, --dw-touch-margin do màn Game khai báo; ở đây có giá trị dự phòng. */
@@ -102,7 +103,7 @@
   position: absolute;
   top: max(8px, var(--dw-safe-top, env(safe-area-inset-top, 0px)));
   right: max(8px, var(--dw-safe-right, env(safe-area-inset-right, 0px)));
-  width: 192px;
+  width: 264px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -169,8 +170,10 @@
 
 .dw-hud-buttons {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
+  max-width: 100%;
 }
 
 .dw-hud-buttons:empty {
@@ -223,7 +226,8 @@
   box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.3);
 }
 
-/* ---- Chế độ cảm ứng: btn-menu ngay trên btn-jump (72×72), touch-menu hàng ngang phía trên btn-menu ---- */
+/* ---- Chế độ cảm ứng: btn-menu ngay trên btn-jump (72×72), touch-menu một hàng ngang phía trên btn-menu, căn phải
+   (ba mục vừa ở 740×360, không chạm nửa joystick) ---- */
 .dw-touch-menu-cluster {
   position: absolute;
   right: calc(var(--dw-touch-margin, 16px) + 12px + var(--dw-safe-right, env(safe-area-inset-right, 0px)));
@@ -249,7 +253,7 @@
 .dw-hud-btn.dw-touch-menu-item {
   min-width: var(--dw-touch-min, 48px);
   min-height: var(--dw-touch-min, 48px);
-  padding: 8px 12px;
+  padding: 8px 10px;
   font-size: 14px;
 }
 

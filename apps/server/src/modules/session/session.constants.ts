@@ -1,6 +1,7 @@
 // Hằng số nội bộ của module session (không gửi cho client, không qua env): presence (DATABASE.md mục 10.1,
 // A-212), gộp log vi phạm (A-202), hạn handshake và socket mồ côi (A-196), chờ bản lưu đang chờ (AR-14), dấu thu
-// hồi/khoá/xoá cho lần kiểm lại ở bước 10 (A-272), hạn CONNECT của engine (A-273).
+// hồi/khoá/xoá cho lần kiểm lại ở bước 10 (A-272), hạn CONNECT của engine (A-273), hạn từng bước khi tắt server
+// (ARCHITECTURE.md mục 8.6, AR-26, A-300).
 
 /** TTL hash `presence:acc:{accountId}` (PEXPIRE), làm mới mỗi PRESENCE_REFRESH_MS. */
 export const PRESENCE_TTL_MS = 60_000;
@@ -27,3 +28,7 @@ export const HANDSHAKE_TOMBSTONE_MS = HANDSHAKE_DEADLINE_MS + 1_000;
  * (mặc định của thư viện là 45 s). Lớn hơn hạn tổng handshake để không cắt handshake hợp lệ đang chạy.
  */
 export const SOCKET_CONNECT_TIMEOUT_MS = HANDSHAKE_DEADLINE_MS + 4_000;
+/** Bước 3 khi tắt server: chờ lưu mọi entity tối đa chừng này (ARCHITECTURE.md mục 8.6 bước 3, AR-26). */
+export const SHUTDOWN_FLUSH_TIMEOUT_MS = 10_000;
+/** Bước 5 (xoá presence) và 5b (xả audit) khi tắt server, mỗi bước tối đa chừng này (A-300). */
+export const SHUTDOWN_STEP_TIMEOUT_MS = 1_500;

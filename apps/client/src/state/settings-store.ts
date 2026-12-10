@@ -1,6 +1,7 @@
 // Cài đặt người chơi (A-215, D-45, ARCHITECTURE.md mục 6.3): âm lượng nhạc nền và hiệu ứng (0..1, hai kênh gain
-// riêng), hiện tên, chế độ điều khiển. Có từ M3 vì âm thanh và chế độ cảm ứng cần nó; màn Cài đặt (P1-46) có từ M4,
-// trước đó không hiện gì (D-07). Lưu localStorage, đọc/ghi trong try/catch (bị chặn ở chế độ riêng tư thì chỉ giữ RAM).
+// riêng), hiện tên, chế độ điều khiển. Âm thanh và chế độ cảm ứng đọc ở đây; cửa sổ Cài đặt (P1-46) ghi trực tiếp vào
+// store, app/game-session.ts phát `ui:settings` cho game. Lưu localStorage, đọc/ghi trong try/catch (bị chặn ở chế độ
+// riêng tư thì chỉ giữ RAM).
 // Không xoá khi đăng xuất: là cài đặt của trình duyệt, không gắn với tài khoản.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import {

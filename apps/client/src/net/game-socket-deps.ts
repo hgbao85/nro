@@ -17,6 +17,8 @@ export interface GameSocketDeps {
   readonly onWelcome: (p: SessionWelcomePayload) => void;
   /** app/game-exit.routeGameExit. */
   readonly onExit: (exit: GameExit) => void;
+  /** `kicked SERVER_SHUTDOWN` (sau đó tự nối lại): app ghi nguyên nhân cho lớp phủ "Máy chủ đang khởi động lại" (A-311). */
+  readonly onServerShutdownKick: () => void;
   readonly timers: Timers;
   readonly random: () => number;
   readonly now: () => number;

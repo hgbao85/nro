@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-// C3.5: màn chờ `game-loading`; khung `game-error` chỉ có nút làm được thật cho từng loại lỗi (D-07); lớp phủ xoay máy
-// chỉ ở chế độ cảm ứng + màn dọc, khoá điều khiển trong lúc hiện (A-228).
+// C3.5: màn chờ `game-loading`; khung `game-error` chỉ có nút làm được thật cho từng loại lỗi (D-07), kể cả `closed`
+// sau lần đăng xuất lỗi (A-310); `game-back` đóng kết nối trước khi về Chọn nhân vật; lớp phủ xoay máy chỉ ở chế độ cảm
+// ứng + màn dọc, khoá điều khiển trong lúc hiện (A-228).
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { vi as text } from '../i18n/vi';
 import { inputState } from '../input/input-state';
+import { setActiveGameConnection } from '../net/game-connection-registry';
 import { hudStore, type HudFatal } from '../state/hud-store';
 import { screenStore } from '../state/screen-store';
 import { GameStatusOverlay } from './game-status-overlay';
@@ -19,6 +21,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   inputState.reset();
+  setActiveGameConnection(null);
 });
 
 const ids = () => ['game-reload', 'game-retry', 'game-back'].filter((id) => screen.queryByTestId(id) !== null);
@@ -37,6 +40,7 @@ describe('GameStatusOverlay', () => {
     ['server', text.errors.INTERNAL, ['game-retry', 'game-back']],
     ['map-load', text.game.mapLoadFailed, ['game-retry', 'game-back']],
     ['chunk', text.game.loadFailed, ['game-reload']],
+    ['closed', text.game.connectionClosed, ['game-retry', 'game-back']],
   ])('lỗi %s → thông báo đúng và chỉ các nút %j', (kind, message, buttons) => {
     hudStore.getState().setFatal({ kind });
     render(<GameStatusOverlay session={{ retryNow: vi.fn() }} />);
@@ -54,8 +58,23 @@ describe('GameStatusOverlay', () => {
     expect(retryNow).toHaveBeenCalledTimes(1);
     rerender(<GameStatusOverlay session={null} />);
     expect(ids()).toEqual(['game-back']);
+    const close = vi.fn();
+    setActiveGameConnection({ close });
     await user.click(screen.getByTestId('game-back'));
+    expect(close).toHaveBeenCalledWith('leave');
     expect(screenStore.getState().screen).toBe('character-select');
+  });
+
+  it('closed: Thử lại gọi retryNow (phiên xoá khung lỗi và nối lại)', async () => {
+    const user = userEvent.setup({ delay: null });
+    const retryNow = vi.fn(() => hudStore.getState().setFatal(null));
+    hudStore.getState().setWorldShown(true);
+    hudStore.getState().setFatal({ kind: 'closed' });
+    render(<GameStatusOverlay session={{ retryNow }} />);
+    expect(screen.getByTestId('game-error-message').textContent).toBe(text.game.connectionClosed);
+    await user.click(screen.getByTestId('game-retry'));
+    expect(retryNow).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('game-error')).toBeNull();
   });
 });
 

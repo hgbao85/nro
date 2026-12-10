@@ -1,7 +1,7 @@
 // `bgm_meadow` — nhạc nền Đồng Cỏ Gió (AS-009): nhịp 3/4 nhẹ, thang trưởng, tiếng chính sóng vuông mềm.
 // Vòng lặp 16 ô nhịp × 3 phách ở 132 BPM ≈ 21,8 s.
-import type { GeneratedAudio } from './generated-audio';
-import { composeTheme, type ThemeSpec } from './theme-composer';
+import type { AudioPlan } from './audio-job';
+import { planTheme, type ThemeSpec } from './theme-composer';
 
 export const BGM_MEADOW_SPEC: ThemeSpec = {
   seed: 'bgm_meadow',
@@ -24,6 +24,6 @@ export const BGM_MEADOW_SPEC: ThemeSpec = {
   pad: { wave: 'sine', gain: 0.06, attackSec: 0.3, releaseSec: 0.3, decayPerSec: 0 },
 };
 
-export function generateBgmMeadow(): GeneratedAudio {
-  return composeTheme(BGM_MEADOW_SPEC);
+export function planBgmMeadow(): AudioPlan {
+  return planTheme(BGM_MEADOW_SPEC);
 }

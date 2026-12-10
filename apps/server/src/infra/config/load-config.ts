@@ -13,9 +13,24 @@ import {
   TEST_REDIS_DB_INDEX,
   TEST_REDIS_URL,
 } from './dev-defaults';
-import { envSchema } from './env.schema';
+import { envSchema, type ParsedEnv } from './env.schema';
 
 export type RawEnv = Readonly<Record<string, string | undefined>>;
+
+/** Phần cố định của khung `chat:send` lớn nhất (`42/game,<ackId 10 chữ số>["chat:send",{…,"text":""}]` = 59 B). */
+export const CHAT_FRAME_OVERHEAD_BYTES = 64;
+const UTF8_MAX_BYTES_PER_CODE_POINT = 4;
+
+/**
+ * Tin chat dài nhất mà client cho gửi (CHAT_MAX_LEN code point sau `normalizeChatText`, mỗi code point tối đa 4 byte
+ * trong JSON: UTF-8 tối đa 4 byte, `"` và `\` thành 2 byte; ký tự điều khiển và surrogate lẻ, vốn bị JSON mã hoá 6 byte,
+ * đã bị bỏ khi chuẩn hoá) phải vừa một message socket (D-08), nếu không engine.io đóng transport giữa chừng (A-352).
+ * Trả tên hai biến khi không vừa.
+ */
+export function chatFrameViolations(env: Pick<ParsedEnv, 'CHAT_MAX_LEN' | 'SOCKET_MAX_PAYLOAD_BYTES'>): string[] {
+  const worst = env.CHAT_MAX_LEN * UTF8_MAX_BYTES_PER_CODE_POINT + CHAT_FRAME_OVERHEAD_BYTES;
+  return worst <= env.SOCKET_MAX_PAYLOAD_BYTES ? [] : ['CHAT_MAX_LEN', 'SOCKET_MAX_PAYLOAD_BYTES'];
+}
 
 /** Biến bắt buộc phải đặt rõ ở production (ARCHITECTURE.md mục 15.1, cột "Production"). */
 export const REQUIRED_IN_PRODUCTION = [
@@ -92,6 +107,8 @@ export function loadConfig(env: RawEnv = process.env): AppConfig {
   const parsed = envSchema.safeParse(raw);
   if (!parsed.success) {
     for (const issue of parsed.error.issues) invalid.add(String(issue.path[0] ?? 'NODE_ENV'));
+  } else {
+    for (const name of chatFrameViolations(parsed.data)) invalid.add(name);
   }
   if (nodeEnv === 'production') {
     for (const name of productionViolations(raw)) invalid.add(name);

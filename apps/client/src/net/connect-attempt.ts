@@ -15,6 +15,11 @@ export interface ConnectAttemptDeps {
   readonly onAuthReady: () => void;
   /** Refresh lỗi: socket đã ngắt, KHÔNG gửi CONNECT với token rỗng. */
   readonly onAuthFailed: (err: unknown) => void;
+  /**
+   * Refresh lỗi nhưng lần thử đã bị bỏ trong lúc chờ (thường vì chính lần refresh đó xoá phiên của tab, làm app đóng
+   * socket trước khi lời từ chối tới). Người gọi tự quyết có cần đổi màn theo lỗi hay không; không nối lại.
+   */
+  readonly onStaleAuthFailed?: (err: unknown) => void;
   /** Watchdog: socket đã ngắt. */
   readonly onTimeout: () => void;
 }
@@ -49,7 +54,10 @@ export class ConnectAttempt {
         cb(auth);
       },
       (err: unknown) => {
-        if (gen !== this.gen) return;
+        if (gen !== this.gen) {
+          this.deps.onStaleAuthFailed?.(err);
+          return;
+        }
         this.invalidate();
         this.deps.io.disconnect();
         this.deps.onAuthFailed(err);

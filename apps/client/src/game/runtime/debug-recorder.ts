@@ -1,13 +1,23 @@
-// Dựng khung debug của dev (D-18) mỗi frame (chỉ khi có DebugSink, tức chỉ ở dev; ARCHITECTURE.md mục 16.3, A-229).
-// Hàm thuần: nhận trạng thái runtime + thông tin của scene, trả object mới (sink giữ tham chiếu, getter sao chép).
-import { deriveAnim, physicsFlags, type MapEnterPayload } from '@dw/shared';
+// Dựng khung debug của dev (D-18) mỗi frame (chỉ khi có DebugSink, tức chỉ ở dev; ARCHITECTURE.md mục 16.3, A-229,
+// A-315). Hàm thuần: nhận trạng thái runtime + thông tin của scene, trả object mới (sink giữ tham chiếu, getter sao chép).
+// `entities[].x/y` là vị trí ĐÃ NỘI SUY đang vẽ (đọc từ hệ nội suy + roster), `serverX/Y` là mẫu server mới nhất.
+import { deriveAnim, physicsFlags, TICK_MS, type MapEnterPayload } from '@dw/shared';
 import type { ConnectionState, GameSocketPort } from '../../net/game-socket-types';
-import type { DwDebugEntity, DwDebugSnapshot } from '../debug/debug-types';
+import type { Vec2 } from '../bridge/game-events';
+import type {
+  DwDebugAudio,
+  DwDebugEntity,
+  DwDebugSession,
+  DwDebugSmoothness,
+  DwDebugSnapshot,
+} from '../debug/debug-types';
 import type { RemoteEntityStore } from '../entities/remote-entity-store';
 import type { CameraFrame } from '../systems/camera-system';
+import type { InterpolationSystem } from '../systems/interpolation-system';
 import type { ParallaxLayout } from '../systems/parallax-system';
 import type { PredictionSystem } from '../systems/prediction-system';
 import type { MapTransition } from './map-transition';
+import type { RemoteRoster } from './remote-roster';
 
 /** Thông tin do WorldScene cung cấp ở bước 5 của frame. */
 export interface SceneFrameInfo {
@@ -17,9 +27,12 @@ export interface SceneFrameInfo {
   readonly mapH: number;
   readonly textureCount: number;
   readonly fps: number;
+  /** View người chơi khác: đang dùng và rảnh trong pool. */
+  readonly views: { active: number; pooled: number };
 }
 
 export interface DebugFrameInput {
+  readonly frame: number;
   readonly now: number;
   readonly scene: SceneFrameInfo;
   readonly enter: MapEnterPayload | null;
@@ -27,22 +40,41 @@ export interface DebugFrameInput {
   readonly latestSnapshotTick: number;
   readonly clock: {
     serverTickNow(now: number): number;
+    arrivalTick(now: number): number;
     renderTick(now: number, t: number): number;
     pingMs(): number | null;
   };
-  readonly prediction: PredictionSystem;
-  readonly self: { eid: number | null; textureKey: string | null };
-  readonly remote: RemoteEntityStore;
-  readonly transition: MapTransition;
+  readonly prediction: Pick<
+    PredictionSystem,
+    | 'predicted'
+    | 'server'
+    | 'ackSeq'
+    | 'pendingCount'
+    | 'corrections'
+    | 'correctionsOver2Px'
+    | 'recentStepY'
+    | 'snapCount'
+  >;
+  readonly self: {
+    eid: number | null;
+    textureKey: string | null;
+    nameplate: string;
+    /** Vị trí đang vẽ của frame này; null khi chưa vẽ. */
+    render: Readonly<Vec2> | null;
+  };
+  readonly showNames: boolean;
+  readonly remote: {
+    readonly store: Pick<RemoteEntityStore, 'get' | 'latestSnapshotTick'>;
+    readonly interpolation: Pick<InterpolationSystem, 'forEach' | 'renderTick'>;
+    readonly roster: Pick<RemoteRoster, 'get' | 'pendingCount'>;
+  };
+  readonly transition: Pick<MapTransition, 'timings' | 'phase' | 'count'>;
   readonly connection: ConnectionState;
   readonly socketErrors: number;
-  readonly audio: {
-    unlocked: boolean;
-    music: string | null;
-    musicVolume: number;
-    sfxVolume: number;
-    sfxPlayed: number;
-  };
+  readonly audio: DwDebugAudio;
+  readonly session: DwDebugSession;
+  readonly smoothness: DwDebugSmoothness;
+  readonly lastDelayMs: number | null;
 }
 
 const finite = (v: number): number => (Number.isFinite(v) ? v : 0);
@@ -57,6 +89,7 @@ function selfOf(i: DebugFrameInput): DwDebugSnapshot['self'] {
   if (self.eid === null || !i.mapBuilt) return null;
   const predicted = p.predicted;
   const server = p.server ?? predicted;
+  const render = self.render ?? predicted;
   return {
     eid: self.eid,
     predicted: { x: predicted.x, y: predicted.y },
@@ -69,17 +102,44 @@ function selfOf(i: DebugFrameInput): DwDebugSnapshot['self'] {
     anim: deriveAnim(predicted),
     flags: physicsFlags(predicted),
     recentStepY: [...p.recentStepY],
+    render: { x: render.x, y: render.y },
+    nameplate: self.nameplate,
+    nameplateVisible: i.showNames && self.render !== null,
+    snaps: p.snapCount,
   };
 }
 
-function entitiesOf(remote: RemoteEntityStore): DwDebugEntity[] {
+function entitiesOf(i: DebugFrameInput): DwDebugEntity[] {
+  const { store, interpolation, roster } = i.remote;
   const out: DwDebugEntity[] = [];
-  remote.forEach((e) => {
-    const s = e.samples[e.samples.length - 1];
-    if (s === undefined) return;
-    out.push({ eid: e.eid, name: e.name, x: s.x, y: s.y, serverX: s.x, serverY: s.y, anim: s.anim, flags: s.flags });
+  interpolation.forEach((r) => {
+    const e = store.get(r.eid);
+    if (e === undefined) return;
+    const entry = roster.get(r.eid);
+    const textureKey = entry?.textureKey ?? null;
+    out.push({
+      eid: r.eid,
+      name: e.name,
+      level: e.level,
+      x: r.x,
+      y: r.y,
+      serverX: r.serverX,
+      serverY: r.serverY,
+      anim: r.anim,
+      flags: r.flags,
+      mode: r.mode,
+      textureKey,
+      nameplate: entry?.displayLabel ?? '',
+      nameplateVisible: i.showNames && textureKey !== null,
+    });
   });
   return out;
+}
+
+function interpOf(i: DebugFrameInput): DwDebugSnapshot['interp'] {
+  const r = i.remote.interpolation.renderTick;
+  const buffer = i.mapBuilt ? (i.clock.arrivalTick(i.now) - r) * TICK_MS : Number.NaN;
+  return { bufferMs: Number.isFinite(buffer) ? buffer : null, lastDelayMs: i.lastDelayMs };
 }
 
 export function buildDebugFrame(i: DebugFrameInput): DwDebugSnapshot {
@@ -93,7 +153,7 @@ export function buildDebugFrame(i: DebugFrameInput): DwDebugSnapshot {
     renderTick: finite(i.clock.renderTick(i.now, i.latestSnapshotTick)),
     latestSnapshotTick: i.latestSnapshotTick,
     self: selfOf(i),
-    entities: entitiesOf(i.remote),
+    entities: entitiesOf(i),
     fps: scene.fps,
     pingMs: i.clock.pingMs(),
     transition: { ...tm, phase: tr.phase, count: tr.count },
@@ -116,5 +176,11 @@ export function buildDebugFrame(i: DebugFrameInput): DwDebugSnapshot {
       skyFillH: par?.skyFillH ?? 0,
     },
     audio: i.audio,
+    frame: i.frame,
+    now: i.now,
+    views: { active: scene.views.active, pooled: scene.views.pooled, pendingTextures: i.remote.roster.pendingCount },
+    interp: interpOf(i),
+    session: i.session,
+    smoothness: i.smoothness,
   };
 }

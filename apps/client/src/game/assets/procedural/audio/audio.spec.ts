@@ -1,8 +1,10 @@
-// Âm thanh sinh bằng code (D-45, AS-009, AS-010): tất định, độ dài đúng, biên độ trong [-1, 1], hai đầu về 0.
+// Âm thanh sinh bằng code (D-45, AS-009, AS-010): tất định, độ dài đúng, biên độ trong [-1, 1], hai đầu về 0; sinh
+// theo lát (A-257) ra đúng từng mẫu như sinh một lượt và như bộ sinh một lượt trước M4 (mã băm chốt).
 import { describe, expect, it } from 'vitest';
 import {
   BGM_KEYS,
   bgmKeyForMusic,
+  createAudioJob,
   generateAudio,
   PROCEDURAL_AUDIO_SAMPLE_RATE,
   SFX_KEYS,
@@ -50,6 +52,30 @@ describe('bộ sinh âm thanh procedural', () => {
     const b = generateAudio(key);
     expect(a.sampleRate).toBe(PROCEDURAL_AUDIO_SAMPLE_RATE);
     expect(digest(b.samples)).toBe(digest(a.samples));
+  });
+
+  // Mã băm của bộ sinh một lượt trước khi tách thành việc theo lát (M4, A-257): âm thanh không đổi mẫu nào. Đổi bài
+  // hay tiếng có chủ đích thì cập nhật mã băm cùng với AS-009/AS-010.
+  it.each([
+    ['bgm_village', '661500:c7d753eb'],
+    ['bgm_meadow', '481091:42fd9d70'],
+    ['sfx_jump', '3969:303708f0'],
+    ['sfx_ui_click', '1103:cc5f76c1'],
+  ] as const)('%s: đúng từng mẫu như bộ sinh một lượt trước M4', (key, expected) => {
+    expect(digest(audioOf(key).samples)).toBe(expected);
+  });
+
+  it.each([
+    ['bgm_meadow', 4_093],
+    ['sfx_jump', 1],
+    ['sfx_ui_click', 7],
+  ] as const)('%s: sinh theo bước %i đơn vị ra đúng từng mẫu như một lượt', (key, units) => {
+    const job = createAudioJob(key);
+    expect(() => job.result()).toThrow();
+    let steps = 0;
+    while (!job.step(units)) steps += 1;
+    expect(steps).toBeGreaterThan(1);
+    expect(digest(job.result().samples)).toBe(digest(audioOf(key).samples));
   });
 
   it('các key cho ra âm thanh khác nhau', () => {

@@ -1,17 +1,25 @@
-// Màn Game (C3.1, MASTER_SPEC.md Phần 17): canvas Phaser (`game-host`), HUD, điều khiển cảm ứng, toast thông báo, cửa
-// sổ Thông tin nhân vật / Bản đồ thế giới, lớp phủ trạng thái và lớp phủ xoay máy. Phaser và socket chỉ nạp qua
+// Màn Game (C3.1, MASTER_SPEC.md Phần 17): canvas Phaser (`game-host`), HUD, điều khiển cảm ứng, khung chat, toast thông
+// báo, lớp phủ mất kết nối, cửa sổ Thông tin nhân vật / Bản đồ thế giới / Cài đặt, hộp thoại bị ngắt, lớp phủ trạng thái
+// và lớp phủ xoay máy. Thứ tự lớp (z-index): host 0, cảm ứng 5, HUD 10, chat 12, toast 20, mất kết nối 40 (62 khi còn
+// màn chờ), cửa sổ 50, màn chờ 60, bị ngắt 65, `game-error` 70, xoay máy 80. Phaser và socket chỉ nạp qua
 // `useGameSession` (import động). Mọi `<button>` trong màn phát tiếng bấm `sfx_ui_click`, trừ phần tử có
 // `data-sfx="off"` (A-225).
 import { useEffect, useRef, type MouseEvent } from 'react';
+import { ChatPanel } from '../features/chat/chat-panel';
 import { CharacterInfoWindow } from '../features/hud/character-info-window';
 import { Hud } from '../features/hud/hud';
+import { SettingsWindow } from '../features/settings/settings-window';
+import { KickedDialog } from '../features/system-notice/kicked-dialog';
+import { ReconnectOverlay } from '../features/system-notice/reconnect-overlay';
 import { SystemNoticeToasts } from '../features/system-notice/system-notice-toasts';
 import { WorldMapWindow } from '../features/world-map/world-map-window';
 import { gameEvents } from '../game/bridge/game-events';
 import { TouchControls } from '../input/touch-controls/touch-controls';
 import { useGestureGuards } from '../input/touch-controls/use-gesture-guards';
 import { useTouchMode } from '../input/touch-controls/use-touch-mode';
+import { logoutSession } from '../net/logout';
 import { useHudStore } from '../state/hooks';
+import { leaveToCharacterSelect, reenterGame } from './game-exit';
 import './game-screen.css';
 import { GameStatusOverlay } from './game-status-overlay';
 import { RotateDeviceOverlay } from './rotate-device-overlay';
@@ -36,6 +44,8 @@ export function GameScreen() {
   const hostRef = useRef<HTMLDivElement>(null);
   const touchMode = useTouchMode();
   const openWindow = useHudStore((s) => s.openWindow);
+  const kicked = useHudStore((s) => s.kicked);
+  const worldShown = useHudStore((s) => s.worldShown);
   const session = useGameSession(hostRef);
   useGestureGuards(rootRef);
 
@@ -56,9 +66,15 @@ export function GameScreen() {
       <div ref={hostRef} className="dw-game-host" data-testid="game-host" />
       <Hud touchMode={touchMode} />
       {touchMode && <TouchControls />}
+      <ChatPanel sender={session} touchMode={touchMode} />
       <SystemNoticeToasts />
+      <ReconnectOverlay onRetry={session === null ? null : () => session.retryNow()} aboveLoading={!worldShown} />
       {openWindow === 'character-info' && <CharacterInfoWindow />}
       {openWindow === 'world-map' && <WorldMapWindow />}
+      {openWindow === 'settings' && (
+        <SettingsWindow onToCharacterSelect={leaveToCharacterSelect} onLogout={logoutSession} />
+      )}
+      {kicked !== null && <KickedDialog reason={kicked} onBack={leaveToCharacterSelect} onReenter={reenterGame} />}
       <GameStatusOverlay session={session} />
       <RotateDeviceOverlay touchMode={touchMode} />
     </main>

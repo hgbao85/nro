@@ -17,6 +17,7 @@ import {
   expectPreviewChangesAfter,
   expectSelected,
   previewHasPixels,
+  reloadApp,
   signInWithCharacters,
   waitForApi,
 } from './support/ui';
@@ -138,7 +139,7 @@ test.describe('Nhân vật', () => {
     expect(await apiErrorCode(response)).toBe('CHARACTER_LIMIT');
     await expect(page.getByTestId(TID.charCreateError)).toContainText(viPatternForCode('CHARACTER_LIMIT'));
 
-    await page.reload();
+    await reloadApp(page);
     await expectCharacterList(page, 3);
   });
 

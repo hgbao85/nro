@@ -21,3 +21,7 @@ export const sharedProgression = loadShared(
 export const sharedStats = loadShared(
   '../../packages/shared/src/character/stats',
 ) as typeof import('../../packages/shared/src/character/stats');
+
+export const sharedChatText = loadShared(
+  '../../packages/shared/src/protocol/chat-text',
+) as typeof import('../../packages/shared/src/protocol/chat-text');

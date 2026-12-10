@@ -10,6 +10,7 @@ import {
   CHAT_MAX_LEN,
   CHAT_RATE_COUNT,
   CHAT_RATE_WINDOW_MS,
+  CHAT_RAW_MAX_LEN,
   INPUT_MAX_PER_SEC,
   MAP_INSTANCE_CAPACITY,
   MAX_CHARACTERS_PER_ACCOUNT,
@@ -124,7 +125,9 @@ export const envSchema = z.object({
   VIOLATION_KICK_COUNT: int(VIOLATION_KICK_COUNT, 1, 10_000),
   VIOLATION_WINDOW_MS: int(VIOLATION_WINDOW_MS, 100, DAY_MS),
   IDLE_TIMEOUT_MS: int(1_800_000, 1000, DAY_MS),
-  CHAT_MAX_LEN: int(CHAT_MAX_LEN, 1, 1000),
+  // ≤ CHAT_RAW_MAX_LEN / 2 = 200: tin đã chuẩn hoá luôn lọt giới hạn thô của zod (≤ 2 code unit mỗi code point);
+  // khung `chat:send` còn phải vừa SOCKET_MAX_PAYLOAD_BYTES (kiểm chéo ở load-config.ts, A-352)
+  CHAT_MAX_LEN: int(CHAT_MAX_LEN, 1, CHAT_RAW_MAX_LEN / 2),
   CHAT_RATE_COUNT: int(CHAT_RATE_COUNT, 1, 1000),
   CHAT_RATE_WINDOW_MS: int(CHAT_RATE_WINDOW_MS, 100, DAY_MS),
   MIN_CLIENT_VERSION: z

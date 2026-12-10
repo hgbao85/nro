@@ -1,7 +1,7 @@
 // Nút menu của chế độ cảm ứng (MASTER_SPEC Phần 18 "Nút mở giao diện", A-226): `btn-menu` 48×48 ngay trên `btn-jump`
-// ở góc dưới phải, mở `touch-menu` phía trên nó với đúng các nút cửa sổ GĐ1 (`hud-btn-character`,
-// `hud-btn-world-map`, cùng id với hàng nút desktop). Menu đóng khi chọn một mục, bấm lại `btn-menu`, nhấn Esc hoặc
-// chạm ra ngoài. Chỉ render ở chế độ cảm ứng (`Hud` quyết định theo prop `touchMode`).
+// ở góc dưới phải, mở `touch-menu` một hàng phía trên nó với đúng ba nút cửa sổ GĐ1 (`hud-btn-character`,
+// `hud-btn-world-map`, `hud-btn-settings`, cùng id với hàng nút desktop). Menu đóng khi chọn một mục, bấm lại
+// `btn-menu`, nhấn Esc hoặc chạm ra ngoài. Chỉ render ở chế độ cảm ứng (`Hud` quyết định theo prop `touchMode`).
 import { useEffect, useId, useRef, type RefObject } from 'react';
 import { vi } from '../../i18n/vi';
 import { hudStore, type HudWindow } from '../../state/hud-store';
@@ -12,6 +12,7 @@ import { HUD_WINDOW_BUTTONS } from './hud-menu';
 const MENU_LABEL: Readonly<Record<HudWindow, string>> = {
   'character-info': vi.hud.characterMenuItem,
   'world-map': vi.hud.worldMapMenuItem,
+  settings: vi.hud.settingsMenuItem,
 };
 
 function setMenuOpen(open: boolean): void {

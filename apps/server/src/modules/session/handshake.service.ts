@@ -1,5 +1,5 @@
 // Middleware handshake của namespace `/game` (PROTOCOL.md mục 2.2, NT1-49): chạy tuần tự, dừng ở bước hỏng đầu tiên.
-// 0 rate theo IP → 1 phiên bản (A-193) → 2 JWT → 3 rate theo tài khoản → [khoá tài khoản] 4 thu hồi → 5–7 một truy vấn
+// Đang tắt server → INTERNAL trước mọi bước (A-296). 0 rate theo IP → 1 phiên bản (A-193) → 2 JWT → 3 rate theo tài khoản → [khoá tài khoản] 4 thu hồi → 5–7 một truy vấn
 // tài khoản + nhân vật → vị trí nạp → 8 lập kế hoạch → 9 sức chứa → 10 SessionAttacher → `next()`.
 // Mọi lần chờ đi qua hạn tổng 8 s (A-196). Không bao giờ ném lỗi: lỗi lạ → log `session.handshake_error` + INTERNAL.
 // Socket bị từ chối không để lại gì trong Redis hay RAM (presence chỉ ghi sau khi gắn thành công, A-212).
@@ -27,6 +27,7 @@ import { checkPlayLoad, resolveRowPosition } from './play-load';
 import { SessionRevocationCheck } from './revocation-check';
 import { SessionAttacher } from './session-attacher';
 import { SessionPlanStep } from './session-plan-step';
+import { ShutdownGate } from './shutdown-gate';
 import { HANDSHAKE_ERROR_MESSAGE } from './socket-messages';
 
 type Next = (err?: ExtendedError) => void;
@@ -48,6 +49,7 @@ export class HandshakeService {
     private readonly maps: MapService,
     private readonly planStep: SessionPlanStep,
     private readonly attacher: SessionAttacher,
+    private readonly gate: ShutdownGate,
     @Inject(GAME_CLOCK) private readonly clock: GameClock,
     @InjectConfig() private readonly config: AppConfig,
   ) {}
@@ -58,6 +60,7 @@ export class HandshakeService {
     const deadline = createHandshakeDeadline(this.clock);
     let accountId: string | undefined;
     try {
+      if (this.gate.closing) throw new HandshakeRejection('INTERNAL'); // đang tắt server (A-296)
       await deadline.run(this.limiter.consumeIp(ip), 'rate_ip'); // 0
       const version = parseHandshakeVersion(auth); // 1
       if (version === null || !isProtocolAccepted(version, this.config.MIN_CLIENT_VERSION)) {

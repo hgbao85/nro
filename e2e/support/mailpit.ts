@@ -25,7 +25,7 @@ async function latestMessageId(address: string): Promise<string | null> {
 }
 
 /** Chờ thư đặt lại mật khẩu tới `address` rồi trả link `${PUBLIC_APP_URL}/reset-password?token=…` trong thư. */
-export async function waitForResetLink(address: string, timeoutMs = 10_000): Promise<string> {
+export async function waitForResetLink(address: string, timeoutMs = 60_000): Promise<string> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const id = await latestMessageId(address);

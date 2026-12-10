@@ -2,7 +2,8 @@
 // `@WebSocketGateway` được đọc trước khi có cấu hình zod. Không bật `connectionStateRecovery` (resume do server tự quản).
 // WebSocket không chịu CORS nên tự kiểm header `Origin`: có mà không nằm trong CORS_ORIGINS → HTTP 403; không có
 // (client không phải trình duyệt) → cho qua. `connectTimeout` ngắn hơn mặc định 45 s của thư viện nhưng dài hơn hạn
-// tổng handshake (A-273).
+// tổng handshake (A-273). Đang tắt server (A-296): mọi handshake engine.io mới bị từ chối HTTP 403 trước cả kiểm
+// Origin, client thấy lỗi mạng (`connect_error` không có `data`) và tự thử lại theo backoff.
 import { SOCKET_PATH } from '@dw/shared';
 import type { ServerOptions } from 'socket.io';
 import type { AppConfig } from '../../infra/config/app-config';
@@ -22,7 +23,18 @@ export function createOriginCheck(origins: readonly string[]): AllowRequest {
   };
 }
 
-export function gameSocketOptions(config: AppConfig): Partial<ServerOptions> {
+/** Bọc `allowRequest`: đang tắt server → `callback('SERVER_SHUTTING_DOWN', false)` (HTTP 403), không gọi `inner`. */
+export function gateAllowRequest(inner: AllowRequest, isClosing: () => boolean): AllowRequest {
+  return (req, callback) => {
+    if (isClosing()) {
+      callback('SERVER_SHUTTING_DOWN', false);
+      return;
+    }
+    inner(req, callback);
+  };
+}
+
+export function gameSocketOptions(config: AppConfig, isClosing: () => boolean = () => false): Partial<ServerOptions> {
   return {
     path: SOCKET_PATH,
     transports: ['websocket', 'polling'],
@@ -33,6 +45,6 @@ export function gameSocketOptions(config: AppConfig): Partial<ServerOptions> {
     perMessageDeflate: false,
     serveClient: false,
     cors: { origin: [...config.CORS_ORIGINS], credentials: false },
-    allowRequest: createOriginCheck(config.CORS_ORIGINS),
+    allowRequest: gateAllowRequest(createOriginCheck(config.CORS_ORIGINS), isClosing),
   };
 }

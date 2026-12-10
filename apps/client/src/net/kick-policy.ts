@@ -1,6 +1,7 @@
-// Phản ứng của client khi nhận `kicked` (PROTOCOL.md mục 5.15, ARCHITECTURE.md mục 13.4). M3 đưa về Chọn nhân vật
-// kèm `char-select-notice` thay cho `kicked-dialog` (A-222); M4 (P1-49) chỉ đổi app/game-exit.ts. Lý do lạ (server mới
-// hơn) đi nhánh mặc định: thông báo chung như `PROTOCOL_VIOLATION` (PROTOCOL.md mục 13).
+// Phản ứng của client khi nhận `kicked` (PROTOCOL.md mục 5.15, ARCHITECTURE.md mục 13.4). Mỗi lý do ra một `GameExit`;
+// app/game-exit.ts quyết định hiện `kicked-dialog` (ngắt ở nơi khác, vi phạm, không hoạt động: A-312) hay về Chọn nhân
+// vật kèm `char-select-notice` (A-222). Lý do lạ (server mới hơn) đi nhánh mặc định: thông báo chung như
+// `PROTOCOL_VIOLATION` (PROTOCOL.md mục 13). `SERVER_SHUTDOWN` không rời màn Game: tự nối lại theo backoff.
 import type { GameExit } from './game-socket-types';
 
 export type KickAction = { kind: 'reconnect' } | { kind: 'exit'; exit: GameExit; clearToken: boolean };

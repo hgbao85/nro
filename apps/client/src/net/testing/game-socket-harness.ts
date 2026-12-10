@@ -49,6 +49,7 @@ export interface Harness {
   };
   readonly onRefreshFailure: Mock<(err: unknown) => RefreshFailureBranch>;
   readonly onVersionMismatch: Mock<() => boolean>;
+  readonly onServerShutdownKick: Mock<() => void>;
 }
 
 export function createHarness(over: Partial<GameSocketDeps> = {}): Harness {
@@ -62,6 +63,7 @@ export function createHarness(over: Partial<GameSocketDeps> = {}): Harness {
   };
   const onRefreshFailure = vi.fn((_err: unknown): RefreshFailureBranch => 'transient');
   const onVersionMismatch = vi.fn(() => true);
+  const onServerShutdownKick = vi.fn(() => undefined);
   let created: FakeGameIo | null = null;
   const socket = new GameSocket({
     characterId: CHARACTER_ID,
@@ -75,6 +77,7 @@ export function createHarness(over: Partial<GameSocketDeps> = {}): Harness {
     onVersionMismatch,
     onWelcome: (p) => welcomes.push(p),
     onExit: (exit) => exits.push(exit),
+    onServerShutdownKick,
     timers,
     random: () => 0,
     now: () => timers.now,
@@ -86,7 +89,19 @@ export function createHarness(over: Partial<GameSocketDeps> = {}): Harness {
   const gates: boolean[] = [];
   socket.onConnectionChange((state) => states.push(state));
   socket.onGameplayGate((open) => gates.push(open));
-  return { socket, io: created, timers, exits, welcomes, states, gates, auth, onRefreshFailure, onVersionMismatch };
+  return {
+    socket,
+    io: created,
+    timers,
+    exits,
+    welcomes,
+    states,
+    gates,
+    auth,
+    onRefreshFailure,
+    onVersionMismatch,
+    onServerShutdownKick,
+  };
 }
 
 /** connect → auth → server chấp nhận → `session:welcome` → `map:enter`. */

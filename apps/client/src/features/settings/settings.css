@@ -1,0 +1,70 @@
+/* Cửa sổ Cài đặt (P1-46, A-310; CSS viết tay, AS-006). Mỗi thanh trượt một hàng: nhãn | thanh | "{v}%"; mọi vùng
+   bấm cao ≥ 48 CSS px (MASTER_SPEC Phần 18). Ở 740×360 thân cửa sổ cuộn (ui/modal), hàng nút thoát luôn hiện. */
+.dw-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: min(420px, calc(100vw - 80px));
+}
+
+.dw-settings-label {
+  font-weight: 600;
+  color: var(--dw-color-text);
+}
+
+.dw-settings-slider {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) minmax(120px, 1fr) 4.5ch;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--dw-touch-min, 48px);
+}
+
+.dw-settings-range {
+  width: 100%;
+  min-height: var(--dw-touch-min, 48px);
+  margin: 0;
+  accent-color: var(--dw-color-accent);
+  cursor: pointer;
+}
+
+.dw-settings-value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--dw-color-text-muted);
+}
+
+.dw-settings-modes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.dw-settings-modes > legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+.dw-settings-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.dw-settings-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--dw-touch-min, 48px);
+  padding-right: 4px;
+  cursor: pointer;
+}
+
+.dw-settings-radio {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--dw-color-accent);
+}

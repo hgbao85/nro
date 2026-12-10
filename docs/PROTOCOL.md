@@ -47,21 +47,25 @@ Tài liệu này là **hợp đồng** giữa `@dw/client` và `@dw/server`: tê
 
 ```ts
 // apps/server/src/modules/session/game-socket.options.ts (trích)
-export const gameSocketOptions = (config: AppConfig): Partial<ServerOptions> => ({
-  path: SOCKET_PATH,                                  // '/socket.io'
-  transports: ['websocket', 'polling'],
-  maxHttpBufferSize: config.SOCKET_MAX_PAYLOAD_BYTES, // 1024 byte mỗi message (D-08)
-  pingInterval: config.SOCKET_PING_INTERVAL_MS,       // 5000: phát hiện mất kết nối im lặng trong ≤ 10 s
-  pingTimeout: config.SOCKET_PING_TIMEOUT_MS,         // 5000
-  connectTimeout: SOCKET_CONNECT_TIMEOUT_MS,          // 12000 = hạn tổng handshake 8 s + 4 s: engine chưa vào được
-                                                      // namespace nào thì bị đóng (mặc định thư viện 45 s; A-273)
-  perMessageDeflate: false,                           // message nhỏ (≤ 1.1 KB), nén tốn CPU hơn lợi
-  serveClient: false,
-  cors: { origin: [...config.CORS_ORIGINS], credentials: false }, // socket không dùng cookie
-  allowRequest: createOriginCheck(config.CORS_ORIGINS), // §11.5 — WebSocket không chịu CORS nên tự kiểm Origin:
-                                                      // Origin ngoài danh sách → HTTP 403 ORIGIN_FORBIDDEN; không có Origin → cho qua
-  // KHÔNG bật connectionStateRecovery: resume do server tự quản lý (§8.3)
-});
+export function gameSocketOptions(config: AppConfig, isClosing: () => boolean = () => false): Partial<ServerOptions> {
+  return {
+    path: SOCKET_PATH,                                  // '/socket.io'
+    transports: ['websocket', 'polling'],
+    maxHttpBufferSize: config.SOCKET_MAX_PAYLOAD_BYTES, // 1024 byte mỗi message (D-08)
+    pingInterval: config.SOCKET_PING_INTERVAL_MS,       // 5000: phát hiện mất kết nối im lặng trong ≤ 10 s
+    pingTimeout: config.SOCKET_PING_TIMEOUT_MS,         // 5000
+    connectTimeout: SOCKET_CONNECT_TIMEOUT_MS,          // 12000 = hạn tổng handshake 8 s + 4 s: engine chưa vào được
+                                                        // namespace nào thì bị đóng (mặc định thư viện 45 s; A-273)
+    perMessageDeflate: false,                           // message nhỏ (≤ 1.1 KB), nén tốn CPU hơn lợi
+    serveClient: false,
+    cors: { origin: [...config.CORS_ORIGINS], credentials: false }, // socket không dùng cookie
+    allowRequest: gateAllowRequest(createOriginCheck(config.CORS_ORIGINS), isClosing),
+    // gateAllowRequest: đang tắt server → HTTP 403 SERVER_SHUTTING_DOWN cho mọi handshake mới, trước cả kiểm Origin
+    // (A-296, ARCHITECTURE.md mục 8.6). createOriginCheck (§11.5): WebSocket không chịu CORS nên tự kiểm Origin:
+    // Origin ngoài danh sách → HTTP 403 ORIGIN_FORBIDDEN; không có Origin → cho qua
+    // KHÔNG bật connectionStateRecovery: resume do server tự quản lý (§8.3)
+  };
+}
 
 // apps/client/src/net/socket-factory.ts (trích) — chỉ nạp trong chunk của màn Game
 const socket = io(SOCKET_NAMESPACE, {
@@ -78,7 +82,7 @@ const socket = io(SOCKET_NAMESPACE, {
 
 Backoff, phân nhánh khi refresh lỗi (§2.4) và CONNECT watchdog 12 s nằm trong `GameSocket` (`apps/client/src/net/game-socket.ts`, `net/reconnect-backoff.ts`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-216): độ trễ lần thử n (từ 0) = min(`RECONNECT_DELAY_MS` × 2^n × (1 + r × `RECONNECT_RANDOMIZATION_FACTOR`), `RECONNECT_DELAY_MAX_MS`), r ∈ [0, 1), chỉ lệch lên (1–1,5 s, 2–3 s, 4–6 s, 8–10 s, rồi 10 s), một bộ đếm đặt lại ở `session:welcome`; tối đa 8 lần trong 60 s đầu, 6 lần/phút khi ổn định (TC-P1-NET-08, D-28).
 
-Gắn vào NestJS 11: option của `@WebSocketGateway()` được đọc lúc khai báo decorator, trước khi có config zod, nên mọi option engine (`path`, `cors`, `allowRequest`, heartbeat, `maxHttpBufferSize`...) đi qua adapter. `app.factory.ts` (`configureApp`, dùng chung cho `main.ts` và integration test) gọi `app.useWebSocketAdapter(new GameIoAdapter(app, config))`; `GameIoAdapter extends IoAdapter` ghi đè `createIOServer(port, options)` và tự dựng `new Server(this.httpServer, { ...options, ...gameSocketOptions(config) })` từ chính bản `socket.io` mà `@dw/server` phụ thuộc (không gọi `super.createIOServer`, vì `@nestjs/platform-socket.io` có thể phân giải sang một bản socket.io khác), rồi gắn middleware từ chối mọi CONNECT tới namespace mặc định `/` (`connect_error` `PROTOCOL_MISMATCH`; Socket.IO luôn tạo `/`, mà `/` không có handshake hay giới hạn kết nối D-28 nên nếu nhận thì socket ngồi lì không giới hạn, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-273); cổng khác 0 (gateway không dùng chung HTTP server của app) → lỗi cấu hình lúc khởi động. `@WebSocketGateway({ namespace: SOCKET_NAMESPACE })` không chứa option engine nào. Với namespace, NestJS truyền `Namespace` `/game` (không phải `Server`) vào `afterInit(nsp)` và `@WebSocketServer()`; gateway gọi `nsp.use(handshakeGuard)` (§2.2) và gắn `nsp` vào `WorldTransport` ([ARCHITECTURE.md](ARCHITECTURE.md) AR-07).
+Gắn vào NestJS 11: option của `@WebSocketGateway()` được đọc lúc khai báo decorator, trước khi có config zod, nên mọi option engine (`path`, `cors`, `allowRequest`, heartbeat, `maxHttpBufferSize`...) đi qua adapter. `app.factory.ts` (`configureApp`, dùng chung cho `main.ts` và integration test) gọi `app.useWebSocketAdapter(new GameIoAdapter(app, config))`; `GameIoAdapter extends IoAdapter` ghi đè `createIOServer(port, options)` và tự dựng `new Server(this.httpServer, { ...options, ...gameSocketOptions(config, () => this.isClosing()) })` từ chính bản `socket.io` mà `@dw/server` phụ thuộc (không gọi `super.createIOServer`, vì `@nestjs/platform-socket.io` có thể phân giải sang một bản socket.io khác), rồi gắn middleware từ chối mọi CONNECT tới namespace mặc định `/` (`connect_error` `PROTOCOL_MISMATCH`; Socket.IO luôn tạo `/`, mà `/` không có handshake hay giới hạn kết nối D-28 nên nếu nhận thì socket ngồi lì không giới hạn, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-273); cổng khác 0 (gateway không dùng chung HTTP server của app) → lỗi cấu hình lúc khởi động. `@WebSocketGateway({ namespace: SOCKET_NAMESPACE })` không chứa option engine nào. Với namespace, NestJS truyền `Namespace` `/game` (không phải `Server`) vào `afterInit(nsp)` và `@WebSocketServer()`; gateway gọi `nsp.use(handshakeGuard)` (§2.2) và gắn `nsp` vào `WorldTransport` ([ARCHITECTURE.md](ARCHITECTURE.md) AR-07).
 
 ---
 
@@ -123,7 +127,7 @@ Middleware `nsp.use(handshakeGuard)` (namespace `/game`, đăng ký trong `after
 | 7 | `characterId` đúng định dạng UUID, thuộc `sub`, `deletedAt IS NULL` (bước 5–7 là một truy vấn join) | DB `characters` | `CHARACTER_NOT_FOUND` |
 | 8 | Presence: tài khoản đang online? Lập kế hoạch `resume` (cùng nhân vật, entity còn trong RAM), `takeover` (nhân vật khác) hoặc `fresh` — **chưa thực thi** | Redis `presence:acc:{accountId}` + RAM | không lỗi: kết nối mới luôn thắng (D-10) |
 | 9 | Sức chứa: map đã lưu của nhân vật còn instance chưa đầy (`MAP_INSTANCE_CAPACITY` = 50) hoặc còn được tạo instance mới (≤ `MAX_INSTANCES_PER_MAP`). Bỏ qua khi `resume` | RAM `MapInstance` | `SERVER_FULL` |
-| 10 | Thực thi kế hoạch: `kicked { reason: 'LOGGED_IN_ELSEWHERE' }` cho socket cũ, ghi presence, gán `socket.data`. Kiểm lại kế hoạch ngay trước khi thực thi và chạy đồng bộ (không `await` xen giữa lúc kiểm lại và lúc gắn socket vào entity): `resume` chỉ khi entity còn trong RAM và (`linkdeadUntil > now` hoặc còn socket cũ). Nếu entity đã bị gỡ trong lúc chờ Redis/DB thì đổi sang `fresh`: chờ bản lưu đang chờ flush xong (≤ 5 s, quá hạn → `INTERNAL`, [ARCHITECTURE.md](ARCHITECTURE.md) AR-14), chạy lại bước 9 rồi mới nạp từ DB. Trong lúc tài khoản giữ khoá handshake theo `accountId` (§8.5), tick không gỡ entity LINKDEAD của tài khoản đó | Redis + RAM | `INTERNAL` (chỉ khi chờ flush quá hạn) |
+| 10 | Thực thi kế hoạch: `kicked { reason: 'LOGGED_IN_ELSEWHERE' }` cho socket cũ, ghi presence, gán `socket.data`. Kiểm lại kế hoạch ngay trước khi thực thi và chạy đồng bộ (không `await` xen giữa lúc kiểm lại và lúc gắn socket vào entity): `resume` khi nhân vật được chọn còn entity trong RAM (có socket, LINKDEAD hoặc LOADING không socket, kể cả đã quá `linkdeadUntil` mà chưa bị gỡ vì handshake này giữ khoá tài khoản; [ASSUMPTIONS.md](ASSUMPTIONS.md) A-287). Nếu entity đã bị gỡ trong lúc chờ Redis/DB thì đổi sang `fresh`: chờ bản lưu đang chờ flush xong (≤ 5 s, quá hạn → `INTERNAL`, [ARCHITECTURE.md](ARCHITECTURE.md) AR-14), chạy lại bước 9 rồi mới nạp từ DB. Trong lúc tài khoản giữ khoá handshake theo `accountId` (§8.5), tick không gỡ entity LINKDEAD của tài khoản đó | Redis + RAM | `INTERNAL` (chỉ khi chờ flush quá hạn) |
 
 Ghi chú triển khai (M3):
 - Bước 1 chạy trước JWT: thiếu `auth`, `auth` không phải object, hoặc thiếu/sai dạng `protocolVersion`/`clientVersion` → `PROTOCOL_MISMATCH`; thiếu `token` chỉ là `AUTH_INVALID` khi hai trường phiên bản hợp lệ ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-193). `clientVersion` so với `MIN_CLIENT_VERSION` theo x.y.z bằng `isVersionBelow` dùng chung của `@dw/shared` (A-194).
@@ -241,16 +245,16 @@ sequenceDiagram
 
 ### 2.7 Thứ tự event sau khi kết nối thành công
 
-1. `session:welcome` → 2. `map:enter` → 3. client gửi `map:ready` (ack) → 4. `entity:spawn` (toàn bộ AOI) → 5. `player:stats` → 6. `system:notice` cho thông báo bảo trì/sự kiện đang hiệu lực (chỉ khi `resumed: false`) → 7. `world:snapshot` mỗi `SNAPSHOT_EVERY_N_TICKS` tick. Bước 4–6 được gửi ở bước gửi (4b) của tick kế tiếp sau ack, trước `world:snapshot` của tick đó (§5.4). Socket.IO bảo đảm thứ tự message trên một socket; trong cùng một tick server luôn gửi `entity:despawn` → `entity:spawn` → `world:snapshot`.
+1. `session:welcome` → 2. `map:enter` → 3. client gửi `map:ready` (ack) → 4. `entity:spawn` (toàn bộ AOI) → 5. `player:stats` → 6. `system:notice` cho thông báo bảo trì/sự kiện đang hiệu lực (chỉ khi `resumed: false`), mỗi thông báo kiểu `maintenance` kèm ngay sau nó một `chat:message { channel: 'system' }` cùng nội dung (§5.14, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-294) → 7. `world:snapshot` mỗi `SNAPSHOT_EVERY_N_TICKS` tick. Bước 4–6 được gửi ở bước gửi (4b) của tick kế tiếp sau ack, trước `world:snapshot` của tick đó (§5.4). Socket.IO bảo đảm thứ tự message trên một socket; trong cùng một tick server luôn gửi `entity:despawn` → `entity:spawn` → `world:snapshot`.
 
 ### 2.8 Ngắt kết nối
 
 | Lý do `disconnect` phía server | Nguyên nhân thường gặp | Xử lý entity |
 |---|---|---|
-| `client namespace disconnect` | client gọi `socket.disconnect()` khi đăng xuất hoặc trong handler `pagehide` | lưu DB, gỡ entity, despawn, xoá presence **ngay** (D-26) |
-| `transport close`, `transport error`, `ping timeout`, `parse error` | mất mạng, đóng tab mà gói DISCONNECT chưa kịp đi, message hỏng hoặc vượt 1 KB | `LINKDEAD`, giữ `RECONNECT_GRACE_MS` = 10 000 ms (D-10); hết hạn thì lưu DB + gỡ |
-| `server namespace disconnect` | server ngắt sau khi gửi `kicked` | theo lý do kick (§5.15) |
-| `server shutting down` | SIGINT/SIGTERM | ngừng nhận kết nối, flush lưu toàn bộ, `kicked SERVER_SHUTDOWN` (D-02) |
+| `client namespace disconnect` | client gọi `socket.disconnect()` khi đăng xuất, "Về chọn nhân vật", đổi tài khoản (D-27), lỗi chặn ở client hoặc trong handler `pagehide` | lưu DB, gỡ entity, despawn, xoá presence **ngay** (D-26) |
+| `transport close`, `transport error`, `ping timeout`, `parse error`, `server namespace disconnect`, `forced close`, `forced server close` mà phiên **không** bị kick | mất mạng, đóng tab mà gói DISCONNECT chưa kịp đi, message hỏng hoặc vượt 1 KB | `LINKDEAD` (entity đang `LOADING` giữ `LOADING`), giữ `RECONNECT_GRACE_MS` = 10 000 ms (D-10, D-26); hết hạn thì lưu DB + gỡ ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-285, A-286, A-288) |
+| mọi lý do, khi phiên đã bị kick | server ngắt sau khi gửi `kicked` (`server namespace disconnect`) | lưu DB, gỡ entity **ngay** theo lý do kick (§5.15) |
+| `server shutting down` | SIGINT, SIGTERM, SIGHUP, SIGBREAK | ngừng nhận kết nối (handshake mới → HTTP 403, A-296), báo `system:notice` bảo trì, flush lưu toàn bộ, `kicked SERVER_SHUTDOWN` (D-02, A-297) |
 
 Mất mạng im lặng (không có gói FIN) được heartbeat engine.io phát hiện trong ≤ `pingInterval + pingTimeout` = 10 s, cộng 10 s grace → người khác thấy entity biến mất sau tối đa khoảng 20 s (TC-P1-MP-09). Hạn chế đã biết: khi đóng tab, gói DISCONNECT phát trong `pagehide` có thể không kịp gửi; khi đó server thấy `transport close` và áp dụng grace 10 s. Khi trang được khôi phục từ bfcache (`pageshow` với `persisted: true`), client gọi lại `socket.connect()`.
 
@@ -330,6 +334,7 @@ export type HandshakeErrorCode = Extract<ErrorCode,
 
 Mọi payload C→S đi qua middleware `socket.use()` theo đúng thứ tự. Middleware **không bao giờ gọi `next()`**: qua đủ các bước thì chính middleware gọi handler, bước hỏng thì packet bị bỏ ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-200; `next(err)` làm socket server phát event `error` dành riêng, còn `next()` với event tên `error` do client gửi sẽ ném lỗi ở EventEmitter):
 
+0. **Cổng tắt server**: server đang tắt (ARCHITECTURE.md mục 8.6) → bỏ gói; gói có hàm ack nhận `{ ok: false, code: 'INTERNAL' }`; không tính vi phạm, không gửi `error` ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-296).
 1. **Allowlist tên event** (`C2S_EVENTS`) → `UNKNOWN_EVENT` (kể cả tên không phải chuỗi; trường `event` của `error` cắt còn 32 ký tự, A-201).
 2. **Cổng trạng thái** (D-29, D-36): khi chưa ở trong map, tức `readyReceived = false` (trước `map:ready` đầu tiên **của kết nối**, khi entity đang `LOADING` do chuyển map/respawn, hoặc khi server đã tự kích hoạt do hết `MAP_READY_TIMEOUT_MS` nhưng chưa nhận `map:ready`, §5.4):
    - `map:ready`, `time:ping` luôn đi tiếp;
@@ -360,7 +365,7 @@ Luật viết schema: object luôn `.strict()` (thừa khoá như `x`, `hp`, `__
 | CONNECT (`auth`) | ≈ 450 B | JWT ≈ 250–300 ký tự |
 | `move:input` | ≈ 40 B | `42/game,["move:input",[4294967295,127]]` |
 | `map:ready` | ≈ 110 B | `mapId`, `instanceId` ≤ 32 + 37 ký tự |
-| `chat:send` | ≈ 860 B | 200 ký tự × tối đa 4 byte UTF-8 + khung; ký tự điều khiển bị JSON mã hoá 6 byte (`\u0000`) nên payload rác chạm 1 KB rất nhanh |
+| `chat:send` | ≈ 860 B | 200 ký tự × tối đa 4 byte UTF-8 + khung (59 B với ackId 10 chữ số); ký tự điều khiển và surrogate lẻ bị JSON mã hoá 6 byte (`\u0000`, `\ud800`) nên payload rác chạm 1 KB rất nhanh; `normalizeChatText` bỏ cả hai loại (mục 11.4) nên tin mà client cho gửi tối đa 4 byte mỗi code point. Server không khởi động nếu `CHAT_MAX_LEN` × 4 + 64 > `SOCKET_MAX_PAYLOAD_BYTES` ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-352) |
 | `time:ping` | ≈ 50 B | |
 
 ---
@@ -431,7 +436,7 @@ export const VIOLATION_KICK_COUNT = 10;            // env
 export const VIOLATION_WINDOW_MS = 10_000;         // env
 export const ERROR_EMIT_MIN_INTERVAL_MS = 1_000;
 export const ACK_TIMEOUT_MS = 5_000;
-export const CHAT_MAX_LEN = 200;                   // env (D-11), đếm theo code point sau chuẩn hoá
+export const CHAT_MAX_LEN = 200;                   // env (D-11) 1–200 = CHAT_RAW_MAX_LEN / 2 (A-352), đếm theo code point sau chuẩn hoá
 export const CHAT_RAW_MAX_LEN = 400;               // giới hạn thô (UTF-16 code unit) trong zod
 export const CHAT_RATE_COUNT = 5;                  // env (D-11)
 export const CHAT_RATE_WINDOW_MS = 10_000;         // env (D-11)
@@ -555,9 +560,9 @@ export const MapReadyPayloadSchema = z.object({
 ### 5.5 `chat:send` (C→S, ack)
 
 - **Khi nào:** người chơi bấm Enter/nút gửi (`chat-input`, `chat-send`). Client chuẩn hoá bằng cùng hàm `normalizeChatText` và chặn trước khi gửi nếu rỗng, quá 200 ký tự hoặc đã hết hạn mức (hiện đếm ngược).
-- **Rate limit:** ≤ `CHAT_RATE_COUNT` = 5 tin trong cửa sổ trượt `CHAT_RATE_WINDOW_MS` = 10 s (D-11). Bộ đếm gắn với PlayerEntity nên không reset khi reconnect/resume; vì mỗi tài khoản chỉ 1 socket (D-10), điều này tương đương "mỗi socket". Rate limit chạy trước zod (§3.4) nên mọi lần gửi đã qua cổng trạng thái đều tính vào hạn mức (kể cả rỗng hoặc sai schema), không spam miễn phí được.
-- **Xử lý server:** chưa ở trong map (`readyReceived = false`, §3.4) → ack `{ ok: false, code: 'NOT_IN_GAME' }` và tính vi phạm (D-29); client không gửi chat trong lúc chuyển map (ô `chat-input` vẫn giữ chữ đang gõ). Chuẩn hoá (§11.4) → `CHAT_EMPTY` / `CHAT_TOO_LONG` → phát `chat:message` tới **cả instance** (room `map:{mapId}:{instanceNo}`, không giới hạn AOI), gồm cả người gửi; danh tính `from` lấy từ phiên socket, không từ payload (TC-P1-CHAT-06). Không lưu lịch sử (D-11); log chỉ ghi `{ event: 'chat:send', characterId, len }`, không ghi nội dung. Ack `{ ok: true }`. Client chỉ hiển thị tin khi nhận `chat:message` nên tin của mình xuất hiện đúng 1 lần.
-- **Lỗi:** `NOT_IN_GAME`, `RATE_LIMITED` (+ `retryAfterMs`), `INVALID_PAYLOAD`, `CHAT_EMPTY`, `CHAT_TOO_LONG`.
+- **Rate limit:** ≤ `CHAT_RATE_COUNT` = 5 tin trong cửa sổ trượt `CHAT_RATE_WINDOW_MS` = 10 s (D-11): chỉ lần được phép mới ghi mốc, lần bị từ chối không kéo dài thời gian chờ; mốc cũ đúng 10 000 ms đã hết hạn; `retryAfterMs` = mốc cũ nhất + 10 000 − now, làm tròn lên, tối thiểu 1 ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-291). Bị giới hạn thì server chỉ trả ack `RATE_LIMITED` (hoặc `error` khi thiếu hàm ack), không gửi `system:notice`; client tự hiện thông báo đếm ngược (A-292). Bộ đếm gắn với PlayerEntity nên không reset khi reconnect/resume; vì mỗi tài khoản chỉ 1 socket (D-10), điều này tương đương "mỗi socket". Rate limit chạy trước zod (§3.4) nên mọi lần gửi đã qua cổng trạng thái đều tính vào hạn mức (kể cả rỗng hoặc sai schema), không spam miễn phí được.
+- **Xử lý server:** chưa ở trong map (`readyReceived = false`, §3.4) → ack `{ ok: false, code: 'NOT_IN_GAME' }` và tính vi phạm (D-29); client không gửi chat trong lúc chuyển map (ô `chat-input` vẫn giữ chữ đang gõ). Chuẩn hoá (§11.4) → `CHAT_EMPTY` / `CHAT_TOO_LONG` → phát `chat:message` tới **cả instance** (room `map:{mapId}:{instanceNo}`, không giới hạn AOI), gồm cả người gửi; danh tính `from` lấy từ phiên socket, không từ payload (TC-P1-CHAT-06). Không lưu lịch sử (D-11); log `chat.send` mức `info` chỉ ghi `{ event: 'chat:send', characterId, len }` (`len` = số code point sau chuẩn hoá), không ghi nội dung. Server không escape HTML: `text` là chuỗi đã chuẩn hoá, client hiển thị dạng text thuần (A-293). Tin phát thành công cập nhật mốc hoạt động của `IDLE_TIMEOUT` (§5.15); tin bị từ chối không tính. Người gửi nhận `chat:message` của chính mình trước ack `{ ok: true }`. Client chỉ hiển thị tin khi nhận `chat:message` nên tin của mình xuất hiện đúng 1 lần.
+- **Lỗi:** `NOT_IN_GAME`, `RATE_LIMITED` (+ `retryAfterMs`), `INVALID_PAYLOAD`, `CHAT_EMPTY`, `CHAT_TOO_LONG`, `INTERNAL` (server đang tắt, socket đã bị thay thế).
 
 ```ts
 export interface ChatSendPayload { channel: 'map'; text: string }
@@ -595,7 +600,7 @@ export interface SessionWelcomePayload {
   tick: number;                 // tick hiện tại dạng số thực, cùng nghĩa với time:pong.tick
   tickRate: number;             // 20
   snapshotEveryNTicks: number;  // giá trị env thực tế
-  resumed: boolean;             // true: gắn lại entity cũ (reconnect trong grace hoặc đăng nhập đè cùng nhân vật)
+  resumed: boolean;             // true: gắn lại entity cũ còn trong RAM (reconnect hoặc đăng nhập đè cùng nhân vật, A-287)
   you: { eid: number; characterId: string; name: string; race: Race; level: number; appearance: Appearance };
   limits?: { chatMaxLen: number; chatRateCount: number; chatRateWindowMs: number; inputMaxPerSec: number };
 }
@@ -685,8 +690,8 @@ export interface PlayerStatsPayload {
 
 ### 5.14 `chat:message` và `system:notice` (S→C)
 
-- `chat:message` kênh `map`: mỗi tin hợp lệ, gửi cả instance; `from` luôn có. Kênh `system`: server chép thông báo `maintenance` vào khung chat để người lỡ toast vẫn đọc được; không có `from`. `ts` = epoch ms server lúc phát. Client hiển thị dạng text thuần (React node `{text}`, Phaser `Text` không parse HTML/BBCode), khung `chat-log` giữ tối đa 100 dòng ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-93).
-- `system:notice`: (1) portal không vào được (`warning`, tối đa 1 lần mỗi `PORTAL_COOLDOWN_MS`, D-38): chưa đạt cấp → "Cần đạt cấp {minLevel} để vào {tên bản đồ}" (GĐ1 hai portal thật đều có `minLevel` = 1 nên nhánh này được kiểm bằng map fixture có `minLevel` > 1 trong test integration `portal`), map đích đã đủ `MAX_INSTANCES_PER_MAP` khu đầy → "{tên bản đồ} đang đầy, hãy thử lại sau"; trong `PORTAL_COOLDOWN_MS` sau mỗi `map:enter`, chạm portal không làm gì và không có thông báo (§8.2); (2) thông báo `announcements` đang hiệu lực khi vào game lần đầu (`MAINTENANCE` → `maintenance`, `EVENT` → `event`, D-14); (3) báo trước khi tắt server (`maintenance`). `text` do server soạn sẵn bằng tiếng Việt (tên bản đồ lấy theo tên hiển thị của map), client hiển thị nguyên văn; đây là ngoại lệ có chủ đích của [ASSUMPTIONS.md](ASSUMPTIONS.md) A-15. Hiển thị toast `system-notice`, mặc định 5000 ms nếu không có `ttlMs`.
+- `chat:message` kênh `map`: mỗi tin hợp lệ, gửi cả instance; `from` luôn có. Socket chỉ nhận chat bản đồ của một khu khi entity đã kích hoạt trong khu đó (vào room lúc `map:ready` hoặc lúc server tự kích hoạt); từ `map:enter` tới lúc kích hoạt (qua cổng, hồi sinh, nối lại) không nhận chat của khu cũ lẫn khu mới và không được gửi bù ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-302). Kênh `system`: mỗi `system:notice` kiểu `maintenance` (thông báo bảo trì đang hiệu lực ở lần kích hoạt đầu của kết nối `resumed: false`; báo tắt server) được gửi kèm ngay sau đó một `chat:message { channel: 'system', text, ts }` cùng nội dung tới đúng những socket nhận thông báo, để người lỡ toast vẫn đọc được; không có `from`; kiểu `info`, `warning`, `event` không được chép (A-294). `ts` = epoch ms server lúc phát. Client hiển thị dạng text thuần (React node `{text}`, Phaser `Text` không parse HTML/BBCode), khung `chat-log` giữ tối đa 100 dòng ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-93).
+- `system:notice`: (1) portal không vào được (`warning`, tối đa 1 lần mỗi `PORTAL_COOLDOWN_MS`, D-38): chưa đạt cấp → "Cần đạt cấp {minLevel} để vào {tên bản đồ}" (GĐ1 hai portal thật đều có `minLevel` = 1 nên nhánh này được kiểm bằng map fixture có `minLevel` > 1 trong test integration `portal`), map đích đã đủ `MAX_INSTANCES_PER_MAP` khu đầy → "{tên bản đồ} đang đầy, hãy thử lại sau"; trong `PORTAL_COOLDOWN_MS` sau mỗi `map:enter`, chạm portal không làm gì và không có thông báo (§8.2); (2) thông báo `announcements` đang hiệu lực khi vào game lần đầu (`MAINTENANCE` → `maintenance`, `EVENT` → `event`, D-14); (3) báo trước khi tắt server (`maintenance`). `text` do server soạn sẵn bằng tiếng Việt (tên bản đồ lấy theo tên hiển thị của map), client hiển thị nguyên văn; đây là ngoại lệ có chủ đích của [ASSUMPTIONS.md](ASSUMPTIONS.md) A-15. Hiển thị toast `system-notice`, mặc định 5000 ms nếu không có `ttlMs`, tính từ lúc toast thực sự hiện (màn thấp hiện lần lượt từng toast, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-351).
 
 ```ts
 export interface ChatMessagePayload { channel: 'map' | 'system'; from?: { eid: number; name: string }; text: string; ts: number }
@@ -708,14 +713,14 @@ export interface KickedPayload { reason: KickReason; message: string }
 
 | `reason` | Khi nào | Entity | Client |
 |---|---|---|---|
-| `LOGGED_IN_ELSEWHERE` | kết nối mới cùng tài khoản (D-10) | cùng nhân vật: chuyển sang socket mới, không despawn; khác: lưu + gỡ | màn thông báo, nút về CharacterSelect |
+| `LOGGED_IN_ELSEWHERE` | kết nối mới cùng tài khoản (D-10) | cùng nhân vật: chuyển sang socket mới, không despawn; khác: lưu + gỡ | `kicked-dialog` trong màn Game, nút "Về chọn nhân vật" ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-312) |
 | `MAINTENANCE` | bật bảo trì lúc đang chạy (GĐ8; GĐ1 bảo trì cần restart, D-31) | lưu + gỡ | màn bảo trì |
 | `ACCOUNT_BANNED` | khoá tài khoản lúc đang chơi (GĐ8) | lưu + gỡ | đăng xuất cục bộ, màn Login |
-| `PROTOCOL_VIOLATION` | 10 vi phạm / 10 s (D-08) | lưu + gỡ ngay | thông báo, về CharacterSelect |
-| `SERVER_SHUTDOWN` | SIGINT/SIGTERM | đã flush lưu (D-02) | `reconnect-overlay`, tự `socket.connect()` với backoff `RECONNECT_DELAY_MS` → `RECONNECT_DELAY_MAX_MS` (§1.4) |
-| `IDLE_TIMEOUT` | 30 phút (`IDLE_TIMEOUT_MS`) không có `move:input` nào với `buttons ≠ 0` và không chat | lưu + gỡ | thông báo, nút "Vào lại" |
+| `PROTOCOL_VIOLATION` | 10 vi phạm / 10 s (D-08) | lưu + gỡ ngay | `kicked-dialog`, nút "Về chọn nhân vật" (lý do lạ cũng vậy) |
+| `SERVER_SHUTDOWN` | SIGINT, SIGTERM, SIGHUP, SIGBREAK; gửi sau khi flush xong (A-297) | đã flush lưu (D-02) | `reconnect-overlay` "Máy chủ đang khởi động lại" (A-311), tự `socket.connect()` với backoff `RECONNECT_DELAY_MS` → `RECONNECT_DELAY_MAX_MS` (§1.4) |
+| `IDLE_TIMEOUT` | 30 phút (`IDLE_TIMEOUT_MS`) không có `move:input` nào với `buttons ≠ 0` và không chat | lưu + gỡ | `kicked-dialog` với nút "Vào lại" (dựng lại màn Game, cùng nhân vật) và "Về chọn nhân vật" |
 | `SESSION_REVOKED` | đăng xuất / đặt lại mật khẩu / phát hiện dùng lại refresh token (`TOKEN_REUSE`, D-43) thu hồi phiên (D-30) | lưu + gỡ | xoá token RAM, màn Login |
-| `CHARACTER_DELETED` | nhân vật đang online bị xoá ở tab khác | xoá mềm trước, rồi kick + gỡ (lần lưu cuối trả `'gone'`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-152) | về CharacterSelect |
+| `CHARACTER_DELETED` | nhân vật đang online bị xoá ở tab khác | xoá mềm trước, rồi kick + gỡ (lần lưu cuối trả `'gone'`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-152) | về CharacterSelect kèm `char-select-notice` |
 
 ### 5.16 `error` và `time:pong` (S→C)
 
@@ -990,7 +995,7 @@ arrivalTick(t)   = serverTickNow(t) − (rtt_b / 2) / TICK_MS                  �
 renderTick(t)    = arrivalTick(t) − INTERP_DELAY_MS / TICK_MS                = arrivalTick(t) − 2
 ```
 
-- Độ trễ nội suy đo được = `(tick snapshot mới nhất đã nhận − renderTick) × 50 ms`; mục tiêu 100 ± 30 ms (D-01).
+- Độ trễ nội suy đo được = `(tick snapshot mới nhất đã nhận − renderTick) × 50 ms`; mục tiêu 100 ± 30 ms (D-01). Tiêu chí D-01 (a) được đánh giá tại thời điểm áp dụng mỗi `world:snapshot` mới (bỏ 2 s đầu sau `session:welcome`/`map:enter`): đọc ở mỗi frame thì công thức này răng cưa khoảng 50–100 ms theo nhịp snapshot, nên chuỗi theo frame chỉ để tham khảo ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-303, chờ trưởng dự án ở Q-18).
 - Kẹp an toàn: nếu `renderTick` vượt tick mới nhất đã nhận quá `RENDER_TICK_MAX_AHEAD` = 2 tick, hoặc tụt sau quá `RENDER_TICK_MAX_BEHIND` = 4 tick (sau khi mạng nghẽn hoặc server tụt nhịp), client lấy lại mốc từ mẫu pong mới nhất thay vì mẫu rtt nhỏ nhất.
 
 ### 7.5 Dòng thời gian nội suy (entity khác)
@@ -1003,8 +1008,8 @@ lúc arrivalTick ≈ 103.4 → renderTick ≈ 101.4 → nội suy giữa mẫu 1
 ```
 
 - Tìm `s0.tick ≤ renderTick < s1.tick`; `alpha = (renderTick − s0.tick) / (s1.tick − s0.tick)`; `x = s0.x + (s1.x − s0.x) × alpha` (y tương tự); `anim`, `flags` lấy theo `s0`.
-- Entity vắng trong snapshot đã nhận = giữ nguyên mẫu trước (không ngoại suy).
-- Chưa có snapshot cho `renderTick` (bộ đệm cạn) → ngoại suy tuyến tính theo vận tốc của 2 mẫu cuối, tối đa 100 ms, sau đó đứng yên.
+- Entity vắng trong snapshot đã nhận = giữ nguyên mẫu trước (không ngoại suy). Khi entity có lại trong snapshot sau một quãng vắng, client chèn một mẫu ngầm bằng mẫu cũ tại tick của snapshot liền trước rồi mới thêm mẫu mới, để chuyển động bắt đầu đúng tick ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-305).
+- Chưa có snapshot cho `renderTick` (bộ đệm cạn) và entity có mặt trong snapshot mới nhất → ngoại suy tuyến tính theo vận tốc của 2 mẫu cuối (cách nhau ≤ 2 tick), tối đa 100 ms, sau đó đứng yên; entity đang đứng yên không bao giờ bị ngoại suy. Khi có dữ liệu lại, sai lệch 0,5–96 px được làm mượt bằng offset giảm tuyến tính trong `RECONCILE_SMOOTH_MS`; vị trí vẽ đổi > 96 px giữa 2 frame thì đặt thẳng (`snap`). Frame `snap` chỉ là gián đoạn (bỏ khỏi D-01 (b)) khi giữa hai frame vị trí vẽ đi qua hai mẫu server liên tiếp lệch > 96 px (tick vẽ của frame trước đã ra khỏi bộ đệm 20 mẫu thì điểm vẽ của frame trước thay cho các mẫu đã mất); `snap` do client (frame giật, đồng hồ nhảy) vẫn tính bước cho D-01 (b) ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-304, A-305).
 - Hai mẫu liên tiếp lệch > 96 px (3 tile, lớn hơn gấp đôi quãng rơi tối đa 45 px/tick) → không nội suy, đặt thẳng vị trí mới.
 - Giữ mẫu của 1 s gần nhất (20 tick) mỗi entity; đối tượng mẫu lấy từ pool để không tạo rác mỗi frame.
 
@@ -1139,20 +1144,20 @@ sequenceDiagram
     C--xGW: Mất mạng, transport close hoặc ping timeout
     GW->>W: Entity sang LINKDEAD, hẹn giờ RECONNECT_GRACE_MS 10000
     W-->>O: world:snapshot có cờ LINKDEAD, input trung tính, rơi xuống nếu đang trên không rồi đứng yên (D-35)
-    C->>C: Hiện reconnect-overlay, Socket.IO tự thử lại có backoff
+    C->>C: Hiện reconnect-overlay sau 1 s, GameSocket tự thử lại có backoff
     opt Access token còn dưới 30 s
         C->>API: POST /api/auth/refresh
         API-->>C: 200 accessToken mới
     end
     C->>GW: CONNECT /game, auth do hàm sinh với token mới
-    alt Cùng tài khoản và nhân vật, còn trong grace
+    alt Cùng tài khoản và nhân vật, entity còn trong RAM (A-287)
         GW->>W: Huỷ hẹn giờ, gắn socket mới vào entity cũ, đặt lại seq về 0
         GW-->>C: session:welcome resumed=true
         GW-->>C: map:enter reason=resume
         C->>GW: map:ready kèm ack
         GW->>W: Xoá cờ LINKDEAD, ACTIVE
         W-->>C: entity:spawn toàn bộ AOI, player:stats, world:snapshot
-    else Đã hết grace
+    else Entity đã bị gỡ (hết grace, không có handshake giữ khoá)
         W->>W: Lưu DB, gỡ entity, xoá presence
         W-->>O: entity:despawn
         GW-->>C: session:welcome resumed=false, entity mới nạp từ DB
@@ -1543,7 +1548,7 @@ export function normalizeChatText(raw: string): string {
   return raw
     .normalize('NFC')
     .replace(/[\r\n\t]/g, ' ')                 // xuống dòng → khoảng trắng
-    .replace(/[\p{Cc}\p{Cf}]/gu, '')           // ký tự điều khiển, zero-width, đảo chiều RTL/LTR
+    .replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, '')    // ký tự điều khiển, zero-width, đảo chiều RTL/LTR, surrogate lẻ (A-352)
     .replace(/(\p{M}{2})\p{M}+/gu, '$1')       // tối đa 2 dấu kết hợp liên tiếp (chống zalgo)
     .replace(/\s+/g, ' ')
     .trim();

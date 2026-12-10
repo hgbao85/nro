@@ -2027,7 +2027,7 @@ RC = `ReadCommitted` (mặc định PostgreSQL). "Retry" = số lần chạy l�
 | Đặt lại mật khẩu | 1 | RC, interactive | `UPDATE password_reset_tokens WHERE used_at IS NULL AND expires_at > now()` | 0 | đổi hash + thu hồi mọi phiên trong cùng tx (D-13) |
 | Tạo nhân vật | 1 | RC, interactive | `SELECT ... FROM accounts ... FOR UPDATE`, đếm nhân vật còn sống | 0 | `P2002` `name_normalized` → 409 |
 | Xoá nhân vật | 1 | RC, 1 UPDATE | `WHERE id AND account_id AND deleted_at IS NULL` | 0 | `name_normalized = NULL`, `version + 1` (D-15) |
-| Autosave vị trí/chỉ số | 1 | không tx, 1 `updateMany`/nhân vật | `WHERE id AND deleted_at IS NULL` | 0 | lỗi → giữ cờ dirty, thử lại với backoff 1 → 2 → 4 ... tối đa 30 s, có jitter (D-02; [ARCHITECTURE.md](ARCHITECTURE.md) mục 8.5, 11.3) |
+| Autosave vị trí/chỉ số | 1 | không tx, 1 `updateMany`/nhân vật | `WHERE id AND deleted_at IS NULL` | 0 | lỗi → `PersistenceService` giữ bản chụp mới nhất, thử lại với backoff 1 → 2 → 4 ... tối đa 30 s, có jitter (`dirty` không đặt lại, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-295; D-02; [ARCHITECTURE.md](ARCHITECTURE.md) mục 8.5, 11.3) |
 | Công cụ dev `stats` | 1 | nhân vật trong RAM: không tx, lưu qua `PersistenceService` như autosave; không có trong RAM: RC, mảng | — | 0 | + audit `dev.stats.set` (D-16): nhân vật trong RAM ghi audit qua `AuditService` sau khi lưu xong, không có trong RAM ghi audit cùng mảng; thứ tự theo [ARCHITECTURE.md](ARCHITECTURE.md) mục 12 |
 | `inv:move` / `inv:sort` / `inv:lock` | 3 | RC | `version` (mục 6.2, 6.7); `inv:sort` khoá cả vị trí bằng `lockItems` | 0 | xung đột → gửi `inv:snapshot` |
 | `inv:use` / `inv:drop` | 3 | RC | `version`, giảm `quantity` hoặc xoá | 0 | ledger `CONSUME` / `DESTROY` |
@@ -2320,11 +2320,11 @@ void main()
 
 | Sự kiện | Khi nào ghi |
 |---|---|
-| Autosave nhân vật "bẩn" | Mỗi `AUTOSAVE_INTERVAL_MS=10000` (D-02). Rải đều: mỗi entity có `saveOffsetTick = fnv1a32(characterId) % SAVE_SLOTS`, với `SAVE_SLOTS = AUTOSAVE_INTERVAL_MS / TICK_MS` (= 10000 / 50 = 200 với giá trị mặc định; [ARCHITECTURE.md](ARCHITECTURE.md) mục 8.5, AR-25); mỗi tick chỉ đẩy entity tới hạn vào hàng đợi ghi; worker ngoài tick ghi tối đa 4 câu song song, tick không bao giờ `await` DB |
+| Autosave nhân vật "bẩn" | Mỗi `AUTOSAVE_INTERVAL_MS=10000` (D-02). Rải đều: mỗi entity có `saveOffsetTick = fnv1a32(characterId) % SAVE_SLOTS`, với `SAVE_SLOTS = AUTOSAVE_INTERVAL_MS / TICK_MS` (= 10000 / 50 = 200 với giá trị mặc định; [ARCHITECTURE.md](ARCHITECTURE.md) mục 8.5, AR-25); mỗi tick chỉ đẩy entity tới hạn vào hàng đợi ghi (gồm slot của các tick scheduler đã bỏ, mọi vòng đời `ACTIVE`/`LINKDEAD`/`LOADING`); worker ngoài tick ghi tối đa 4 câu song song, tick không bao giờ `await` DB. Ghi lỗi không đặt lại `dirty`: `PersistenceService` giữ bản chụp mới nhất của nhân vật và tự thử lại theo backoff; thay đổi mới đặt lại `dirty` và slot kế tiếp thay bản chờ bằng bản mới hơn. Autosave không đọc, không tăng cột `version` (mục 4.2; [ASSUMPTIONS.md](ASSUMPTIONS.md) A-295) |
 | Qua portal | Ngay khi chuyển sang `LOADING`: lưu `mapId` + toạ độ spawn đích |
 | Ngắt chủ động (`client namespace disconnect`) | Lưu và gỡ entity ngay (D-26) |
-| Mất kết nối khác (`transport close`, `ping timeout`...) | Khi hết `RECONNECT_GRACE_MS=10000` (D-10) |
-| SIGINT/SIGTERM | Ngừng nhận input → flush mọi người online (`Promise.allSettled`, tối đa 10 câu song song) → `kicked { reason: 'SERVER_SHUTDOWN' }`. Lệch ≤ 1 tile (D-02) |
+| Mất kết nối khác (`transport close`, `ping timeout`...) | Khi hết `RECONNECT_GRACE_MS=10000` (D-10): hết hạn được kiểm ở bước 1 của tick, entity bị gỡ ngay sau tick đó (10 000–10 050 ms sau `disconnect`), bản chụp được xếp hàng ghi lúc gỡ nên DB có vị trí ≤ 1 s sau đó khi PostgreSQL chạy (A-288). Phiên bị thu hồi khi đang `LINKDEAD` thì lưu ngay (A-290) |
+| SIGINT, SIGTERM, SIGHUP, SIGBREAK | Ngừng nhận input → flush mọi người online, kể cả `LINKDEAD`/`LOADING` (`Promise.allSettled`, tối đa 10 câu song song, chờ ≤ 10 s; bản chưa lưu được ghi log error `persistence.unsaved_on_shutdown`) → `kicked { reason: 'SERVER_SHUTDOWN' }`. Lệch ≤ 1 tile (D-02; [ARCHITECTURE.md](ARCHITECTURE.md) mục 8.6) |
 | Server sập | Mất tối đa 1 chu kỳ lưu: ≤ 10 s × 220 px/s = 2200 px (D-02) |
 
 ```ts

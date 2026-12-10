@@ -1,6 +1,7 @@
 // Câu tiếng Việt đi kèm mã lỗi/lý do trên socket (PROTOCOL.md mục 2.3, 3.3, 5.15, 5.16). Chỉ để tham khảo:
 // client không hiển thị `message`, luôn dịch theo mã (CLAUDE.md, chuỗi UI chỉ ở i18n/vi.ts).
-import type { ErrorCode, HandshakeErrorCode, KickReason } from '@dw/shared';
+// Ngoại lệ hiển thị nguyên văn: `system:notice.text` (PROTOCOL.md mục 5.14) — báo tắt server (A-297).
+import type { ErrorCode, HandshakeErrorCode, KickReason, SystemNoticePayload } from '@dw/shared';
 
 export const HANDSHAKE_ERROR_MESSAGE: Readonly<Record<HandshakeErrorCode, string>> = {
   PROTOCOL_MISMATCH: 'Đã có phiên bản mới, đang tải lại…',
@@ -45,4 +46,10 @@ export const SOCKET_ERROR_MESSAGE: Readonly<Record<ErrorCode, string>> = {
   CHAT_EMPTY: 'Tin nhắn trống',
   CHAT_TOO_LONG: 'Tin nhắn quá dài',
   CHAT_MUTED: 'Đang bị cấm chat',
+};
+
+/** Báo tắt server (ARCHITECTURE.md mục 8.6 bước 1, A-297): kèm bản chép kênh system (A-294), không đặt `ttlMs`. */
+export const SHUTDOWN_NOTICE: SystemNoticePayload = {
+  kind: 'maintenance',
+  text: 'Máy chủ đang khởi động lại. Bạn sẽ được kết nối lại tự động.',
 };

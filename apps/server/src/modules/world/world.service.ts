@@ -1,6 +1,7 @@
 // Mặt tiền của world cho session và dev-tools (ARCHITECTURE.md mục 10, 12; PROTOCOL.md mục 5.4). Chỉ gọi ngoài tick
 // (handler socket, REST); việc phát sinh trong tick đi qua `GameLoopService.defer`. Gỡ entity chạy ngay trong handler,
-// người khác nhận `entity:despawn` ở outbound của tick kế tiếp (A-199).
+// người khác nhận `entity:despawn` ở outbound của tick kế tiếp (A-199). Module khác phản ứng với việc gỡ entity qua
+// `onLeave` (presence, sổ phiên mất socket), không bao giờ world import session/chat.
 import {
   type AckErr,
   type AckOk,
@@ -14,18 +15,20 @@ import {
   PORTAL_COOLDOWN_MS,
   round2,
   type SystemNoticePayload,
-  TICK_MS,
 } from '@dw/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { describeError } from '../../common/utils/describe-error';
 import { fnv1a32 } from '../../common/utils/fnv1a32';
 import { type AppConfig, InjectConfig } from '../../infra/config/app-config';
 import type { CharacterPlayRow, CharacterRuntimeSnapshot } from '../character';
 import type { ResolvedPosition } from '../map';
 import { InputProcessor } from '../movement';
 import { activate } from './activation';
+import { saveSlotsFor } from './autosave.phase';
 import { GAME_CLOCK, type GameClock } from './clock';
 import { EidAllocator } from './eid-allocator';
 import { GameLoopService } from './game-loop.service';
+import { LifecyclePhase } from './lifecycle.phase';
 import type { MapInstance } from './map-instance';
 import { MapInstanceManager } from './map-instance-manager';
 import { PersistenceService } from './persistence.service';
@@ -41,7 +44,11 @@ export interface FreshEntry {
   appearance: Appearance;
 }
 
-export type LeaveCause = 'client_disconnect' | 'kicked' | 'takeover' | 'deleted' | 'grace_expired' | 'shutdown';
+export type LeaveCause =
+  'client_disconnect' | 'kicked' | 'takeover' | 'deleted' | 'grace_expired' | 'revoked' | 'shutdown';
+
+/** Gọi đồng bộ ở cuối `leave()` (entity đã ra khỏi khu và danh bạ). Không được throw; nếu throw thì chỉ bị log. */
+export type LeaveListener = (e: PlayerEntity, cause: LeaveCause) => void;
 
 /** Giá trị đã kẹp bởi nơi gọi (công cụ dev). */
 export interface VitalsPatch {
@@ -54,6 +61,7 @@ export interface VitalsPatch {
 export class WorldService {
   private readonly logger = new Logger('WorldService');
   private readonly saveSlots: number;
+  private readonly leaveListeners: LeaveListener[] = [];
 
   constructor(
     private readonly directory: PlayerDirectory,
@@ -62,10 +70,13 @@ export class WorldService {
     private readonly loop: GameLoopService,
     private readonly persistence: PersistenceService,
     private readonly inputProcessor: InputProcessor,
+    lifecycle: LifecyclePhase,
     @Inject(GAME_CLOCK) private readonly clock: GameClock,
     @InjectConfig() config: AppConfig,
   ) {
-    this.saveSlots = Math.max(1, Math.round(config.AUTOSAVE_INTERVAL_MS / TICK_MS));
+    this.saveSlots = saveSlotsFor(config.AUTOSAVE_INTERVAL_MS);
+    // Hết grace (bước 1 của tick, hoãn tới ngay sau tick, A-288): lưu + gỡ nếu entity vẫn không socket.
+    lifecycle.onGraceExpired((e) => this.expireLinkdead(e));
     // Lần lưu trả 'gone' (nhân vật bị xoá mềm trong lúc online): kick nếu còn socket, không thì gỡ (A-152).
     persistence.onGone((characterId) =>
       this.loop.defer(() => {
@@ -75,6 +86,11 @@ export class WorldService {
         else this.leave(e, 'deleted');
       }),
     );
+  }
+
+  /** Đăng ký phản ứng khi entity bị gỡ khỏi RAM (mọi `LeaveCause`). Listener chạy theo thứ tự đăng ký. */
+  onLeave(fn: LeaveListener): void {
+    this.leaveListeners.push(fn);
   }
 
   findByCharacter(characterId: string): PlayerEntity | undefined {
@@ -146,11 +162,12 @@ export class WorldService {
     e.portalCooldownUntil = now + PORTAL_COOLDOWN_MS;
     e.lastActiveAt = now;
     e.noticesOnActivation = notices;
+    // Mọi lần gắn đều huỷ hẹn gỡ (ARCHITECTURE.md mục 13.3): entity LINKDEAD/LOADING không socket được giữ tiếp.
+    e.linkdeadUntil = null;
     if (reason === 'resume' && e.lifecycle === 'ACTIVE') {
       // Vẫn hiện với người khác (cờ LINKDEAD) tới khi socket mới gửi map:ready; LOADING giữ nguyên (A-198).
       e.lifecycle = 'LINKDEAD';
       e.flags |= EntityFlags.LINKDEAD;
-      e.linkdeadUntil = null;
     }
     const inst = e.instance;
     return {
@@ -162,20 +179,28 @@ export class WorldService {
     };
   }
 
-  /** P1-34 (chưa dùng ở M3, SD-1): mất socket không chủ động → LINKDEAD trong grace. */
+  /**
+   * Mất socket không chủ động (D-26, A-285): entity ở lại khu tới `linkdeadUntil`. ACTIVE → LINKDEAD (cờ trong mọi
+   * tuple, mô phỏng bằng input trung tính, D-35); LOADING giữ LOADING: không hiện với người khác, vẫn giữ chỗ ở khu
+   * đích (A-286). Hàng đợi input bị xoá; seq và bucket đặt lại ở lần gắn sau. Link khác (socket cũ) → không làm gì.
+   */
   detachLink(e: PlayerEntity, link: PlayerLink, linkdeadUntil: number): void {
     this.assertOutsideTick('detachLink');
     if (e.link !== link) return;
     void link.socket.leave(e.instance.room);
     e.link = null;
     e.linkdeadUntil = linkdeadUntil;
+    this.inputProcessor.resetForLoading(e.input);
     if (e.lifecycle === 'ACTIVE') {
       e.lifecycle = 'LINKDEAD';
       e.flags |= EntityFlags.LINKDEAD;
     }
   }
 
-  /** Lưu ngay rồi gỡ entity khỏi khu và danh bạ (rời game, kick, đăng nhập đè, xoá nhân vật). Gọi lại không sao. */
+  /**
+   * Lưu ngay rồi gỡ entity khỏi khu và danh bạ (rời game, kick, đăng nhập đè, xoá nhân vật, hết grace, thu hồi phiên,
+   * tắt server), rồi báo các listener `onLeave`. Gọi lại không sao (lần sau không làm gì, không báo lại).
+   */
   leave(e: PlayerEntity, cause: LeaveCause): void {
     this.assertOutsideTick('leave');
     if (this.directory.byEid(e.eid) !== e) return;
@@ -193,6 +218,7 @@ export class WorldService {
       mapId: e.instance.mapId,
       instanceId: e.instance.instanceId,
     });
+    for (const fn of this.leaveListeners) this.notifyLeave(fn, e, cause);
   }
 
   /** Handler `map:ready` (PROTOCOL.md mục 5.4, D-36): ack đồng bộ; spawn/stats/snapshot đi ở outbound kế tiếp. */
@@ -229,6 +255,25 @@ export class WorldService {
 
   forEachEntity(fn: (e: PlayerEntity) => void): void {
     for (const e of [...this.directory.all()]) fn(e);
+  }
+
+  /** Hoãn từ LifecyclePhase (chạy ngay sau tick): kiểm lại vì handshake/handler có thể đã gắn socket hoặc gỡ entity. */
+  private expireLinkdead(e: PlayerEntity): void {
+    if (this.directory.byEid(e.eid) !== e || e.link !== null || e.linkdeadUntil === null) return;
+    this.leave(e, 'grace_expired');
+  }
+
+  private notifyLeave(fn: LeaveListener, e: PlayerEntity, cause: LeaveCause): void {
+    try {
+      fn(e, cause);
+    } catch (err) {
+      this.logger.error({
+        msg: 'world.leave_listener_failed',
+        cause,
+        characterId: e.characterId,
+        error: describeError(err),
+      });
+    }
   }
 
   private assertOutsideTick(op: string): void {

@@ -11,7 +11,7 @@
     "start:pretty": "node --enable-source-maps dist/main.js | pino-pretty --translateTime SYS:HH:MM:ss.l",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "test:unit": "prisma generate && vitest run --config vitest.config.mts",
-    "test:int": "prisma generate && vitest run --config vitest.int.config.mts --coverage",
+    "test:int": "prisma generate && tsc -p tsconfig.build.json && vitest run --config vitest.int.config.mts --coverage",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma generate && prisma db seed",

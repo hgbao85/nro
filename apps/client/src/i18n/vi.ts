@@ -1,7 +1,9 @@
 // Toàn bộ chuỗi UI tiếng Việt (CLAUDE.md: chuỗi UI chỉ đi qua file này). Server chỉ trả mã lỗi; client dịch ở đây.
-// `{x}` là chỗ điền giá trị, dùng `format()` trong i18n/format.ts. Chuỗi của màn Game nằm ở vi-game.ts (trải vào đây).
+// `{x}` là chỗ điền giá trị, dùng `format()` trong i18n/format.ts. Chuỗi của màn Game nằm ở vi-game.ts, của chat, Cài
+// đặt, mất kết nối và bị ngắt nằm ở vi-social.ts (cả hai trải vào đây).
 import type { ApiErrorCode, Race } from '@dw/shared';
 import { viGame } from './vi-game';
+import { viSocial } from './vi-social';
 
 type ClientErrorText = Record<ApiErrorCode | 'NETWORK' | 'BAD_RESPONSE', string>;
 type PerRace<T> = Record<Race, T>;
@@ -208,6 +210,7 @@ export const vi = {
     stats: { hp: 'HP', ki: 'KI', atk: 'Tấn công', def: 'Phòng thủ', crit: 'Chí mạng', dodge: 'Né tránh' },
   },
   ...viGame,
+  ...viSocial,
   errors,
 } as const;
 

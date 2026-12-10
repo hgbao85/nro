@@ -4,6 +4,9 @@
 import {
   type ConnectErrorData,
   ConnectErrorDataSchema,
+  type EntityDespawnPayload,
+  type EntitySpawnPayload,
+  type EntityTuple,
   type ErrorCode,
   ErrorCode as ErrorCodes,
   type HandshakeErrorCode,
@@ -13,6 +16,7 @@ import {
   type SessionWelcomePayload,
   SOCKET_NAMESPACE,
   SOCKET_PATH,
+  type WorldSnapshot,
 } from '@dw/shared';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import type { TestPlayer } from './player-fixtures';
@@ -38,6 +42,13 @@ export interface GameClient {
   enterWorld(): Promise<{ welcome: SessionWelcomePayload; enter: MapEnterPayload; stats: PlayerStatsPayload }>;
   /** Gửi `count` gói `move:input [seq, buttons]` cách nhau `intervalMs` (0 = liền một lượt); trả seq cuối. */
   sendInputs(buttons: number, count: number, intervalMs?: number): Promise<number>;
+  /** `chat:send { channel: 'map', text }` có ack; trả ack thô (quá hạn → reject). */
+  sendChat(text: string): Promise<unknown>;
+  /**
+   * Đóng transport engine.io mà không gửi DISCONNECT của namespace: server thấy `transport close` (mất mạng,
+   * PROTOCOL.md mục 2.8). Dùng với `reconnection: false`.
+   */
+  closeTransport(): void;
   close(): void;
 }
 
@@ -90,6 +101,40 @@ export function errorCodeOfAck(ack: unknown): ErrorCode | 'OK' | undefined {
   if (ack.ok === true) return 'OK';
   return 'code' in ack && typeof ack.code === 'string' ? (ack.code as ErrorCode) : undefined;
 }
+
+/** Tuple của `eid` trong một `world:snapshot` (không có → undefined). */
+export function entityTuple(s: WorldSnapshot, eid: number): EntityTuple | undefined {
+  return s[3].find((t) => t[0] === eid);
+}
+
+/** Tuple mới nhất của `eid` qua các `world:snapshot` đã nhận (snapshot delta chỉ chứa entity đổi, PROTOCOL.md mục 5.12). */
+export function lastKnownTuple(c: GameClient, eid: number): EntityTuple | undefined {
+  for (let i = c.log.length - 1; i >= 0; i -= 1) {
+    const entry = c.log[i];
+    if (entry === undefined || entry.event !== 'world:snapshot') continue;
+    const found = entityTuple(entry.payload as WorldSnapshot, eid);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+/** Mọi tuple của `eid` trong các `world:snapshot` của nhật ký, kể từ vị trí `from`. */
+export function tuplesOf(c: GameClient, eid: number, from = 0): EntityTuple[] {
+  return c.log.slice(from).flatMap((e) => {
+    const tuple = e.event === 'world:snapshot' ? entityTuple(e.payload as WorldSnapshot, eid) : undefined;
+    return tuple === undefined ? [] : [tuple];
+  });
+}
+
+/** Đã nhận `entity:spawn` chứa `eid`. */
+export const sawSpawn = (c: GameClient, eid: number): boolean =>
+  c.log.some(
+    (e) => e.event === 'entity:spawn' && (e.payload as EntitySpawnPayload).entities.some((x) => x.eid === eid),
+  );
+
+/** Đã nhận `entity:despawn` chứa `eid`. */
+export const sawDespawn = (c: GameClient, eid: number): boolean =>
+  c.log.some((e) => e.event === 'entity:despawn' && (e.payload as EntityDespawnPayload).eids.includes(eid));
 
 export function connectGame(
   baseUrl: string,
@@ -186,6 +231,10 @@ export function connectGame(
         if (intervalMs > 0 && i < count - 1) await new Promise((resolve) => setTimeout(resolve, intervalMs));
       }
       return seq;
+    },
+    sendChat: (text) => emitWithAck(socket, 'chat:send', { channel: 'map', text }),
+    closeTransport: () => {
+      socket.io.engine.close();
     },
     close: () => {
       waiters.clear();

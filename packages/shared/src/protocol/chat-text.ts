@@ -2,11 +2,15 @@
 import { CHAT_MAX_LEN } from '../constants';
 import type { ChatTextErrorCode } from './codes';
 
+/**
+ * Surrogate lẻ (loại Cs; với cờ u, \p{Cs} chỉ khớp nửa cặp đứng một mình, cặp hợp lệ như emoji giữ nguyên) bị bỏ cùng
+ * ký tự điều khiển: JSON mã hoá mỗi cái 6 byte, bỏ đi thì mỗi code point tối đa 4 byte trong khung `chat:send` (A-352).
+ */
 export function normalizeChatText(raw: string): string {
   return raw
     .normalize('NFC')
     .replace(/[\r\n\t]/g, ' ') // xuống dòng, tab → khoảng trắng
-    .replace(/[\p{Cc}\p{Cf}]/gu, '') // ký tự điều khiển, zero-width, đảo chiều RTL/LTR
+    .replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, '') // ký tự điều khiển, zero-width, đảo chiều RTL/LTR, surrogate lẻ
     .replace(/(\p{M}{2})\p{M}+/gu, '$1') // tối đa 2 dấu kết hợp liên tiếp (chống zalgo)
     .replace(/\s+/g, ' ')
     .trim();

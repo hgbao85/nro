@@ -1,7 +1,10 @@
-// PROTOCOL.md mục 3.2–3.5, 9; A-200, A-201, SD-2: thứ tự allowlist → tách ack → cổng trạng thái → rate limit → zod →
-// handler; ack đúng một lần; `next` của socket.use không bao giờ được gọi; 10 vi phạm → kick.
+// PROTOCOL.md mục 3.2–3.5, 9; A-200, A-201, A-291, A-296: thứ tự cổng tắt server → allowlist → tách ack → cổng trạng
+// thái → rate limit → zod → handler; ack đúng một lần; `next` của socket.use không bao giờ được gọi; 10 vi phạm → kick.
+import type { AckCallback, C2SEventName } from '@dw/shared';
 import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createSlidingWindowLog } from '../../common/utils/sliding-window-log';
+import type { AppConfig } from '../../infra/config/app-config';
 import type { AuditService } from '../audit';
 import { InputProcessor, inputProcessorOptions } from '../movement';
 import type { GameSocket, PlayerEntity } from '../world';
@@ -9,6 +12,7 @@ import type { C2SHandlerMap } from './c2s-handler';
 import { EventRateLimiter } from './event-limiter';
 import { InboundPipeline } from './inbound-pipeline';
 import { SessionDiscipline } from './session-discipline';
+import { ShutdownGate } from './shutdown-gate';
 import { SocketSession } from './socket-session';
 
 Logger.overrideLogger(false);
@@ -17,15 +21,18 @@ interface Harness {
   session: SocketSession;
   emitted: Array<[string, unknown]>;
   audit: { record: ReturnType<typeof vi.fn> };
-  handlers: { move: ReturnType<typeof vi.fn>; ready: ReturnType<typeof vi.fn>; ping: ReturnType<typeof vi.fn> };
+  handlers: Record<'move' | 'ready' | 'ping' | 'chat', ReturnType<typeof vi.fn>>;
   send: (...packet: unknown[]) => void;
   nextCalls: number;
   disconnect: ReturnType<typeof vi.fn>;
   input: InputProcessor;
+  gate: ShutdownGate;
   setNow: (ms: number) => void;
 }
 
-function harness(): Harness {
+const limiterConfig = { CHAT_RATE_COUNT: 5, CHAT_RATE_WINDOW_MS: 10_000 } as AppConfig;
+
+function harness(omit: readonly C2SEventName[] = []): Harness {
   let now = 1_000;
   const clock = { now: (): number => now };
   const emitted: Array<[string, unknown]> = [];
@@ -46,6 +53,7 @@ function harness(): Harness {
     lifecycle: 'ACTIVE',
     readyReceived: true,
     input: input.createState(now),
+    chatSends: createSlidingWindowLog(),
     link: null,
   } as unknown as PlayerEntity;
   const audit = { record: vi.fn() };
@@ -65,9 +73,21 @@ function harness(): Harness {
     violations: { kickCount: 10, windowMs: 10_000, mergeMs: 1_000 },
   });
   entity.link = session;
-  const handlers = { move: vi.fn(), ready: vi.fn(), ping: vi.fn() };
-  const map: C2SHandlerMap = { 'move:input': handlers.move, 'map:ready': handlers.ready, 'time:ping': handlers.ping };
-  const pipeline = new InboundPipeline(discipline, new EventRateLimiter(input), map, clock);
+  const handlers = {
+    move: vi.fn(),
+    ready: vi.fn(),
+    ping: vi.fn(),
+    chat: vi.fn((_s: unknown, _p: unknown, ack?: AckCallback) => ack?.({ ok: true })),
+  };
+  const map: C2SHandlerMap = {
+    'move:input': handlers.move,
+    'map:ready': handlers.ready,
+    'time:ping': handlers.ping,
+    'chat:send': handlers.chat,
+  };
+  for (const event of omit) delete map[event];
+  const gate = new ShutdownGate();
+  const pipeline = new InboundPipeline(discipline, new EventRateLimiter(input, limiterConfig), gate, map, clock);
   pipeline.install(session);
   const h: Harness = {
     session,
@@ -75,6 +95,7 @@ function harness(): Harness {
     audit,
     handlers,
     input,
+    gate,
     disconnect,
     nextCalls: 0,
     setNow: (ms) => {
@@ -193,11 +214,64 @@ describe('InboundPipeline', () => {
     expect(errors(h)).toEqual([{ code: 'INVALID_PAYLOAD', message: expect.any(String) as string, event: 'map:ready' }]);
   });
 
-  it('chat:send hợp lệ sau khi vào map → ack INTERNAL, không tính vi phạm (SD-2)', () => {
+  it('chat:send hợp lệ sau khi vào map → tới handler với payload đã parse và hàm ack', () => {
     const ack = vi.fn();
     h.send('chat:send', { channel: 'map', text: 'chào' }, ack);
-    expect(ack).toHaveBeenCalledExactlyOnceWith({ ok: false, code: 'INTERNAL' });
+    expect(h.handlers.chat).toHaveBeenCalledExactlyOnceWith(
+      h.session,
+      { channel: 'map', text: 'chào' },
+      expect.any(Function),
+    );
+    expect(ack).toHaveBeenCalledExactlyOnceWith({ ok: true });
     expect(h.session.violations.counts(1_000)).toEqual({});
+  });
+
+  it('chat:send quá 5 tin / 10 s → ack RATE_LIMITED + retryAfterMs; vi phạm tính ≤ 1 lần / 1000 ms (A-202, A-291)', () => {
+    const acks = Array.from({ length: 7 }, () => vi.fn());
+    for (const [i, ack] of acks.entries()) {
+      h.setNow(1_000 + i * 100);
+      h.send('chat:send', { channel: 'map', text: `tin ${i}` }, ack);
+    }
+    expect(h.handlers.chat).toHaveBeenCalledTimes(5);
+    expect(acks[5]).toHaveBeenCalledExactlyOnceWith({ ok: false, code: 'RATE_LIMITED', retryAfterMs: 10_000 - 500 });
+    expect(acks[6]).toHaveBeenCalledExactlyOnceWith({ ok: false, code: 'RATE_LIMITED', retryAfterMs: 10_000 - 600 });
+    expect(h.session.violations.counts(1_600)).toEqual({ RATE_LIMITED: 1 });
+    h.setNow(11_000); // mốc đầu (1 000) vừa đủ 10 000 ms → hết hạn
+    const late = vi.fn();
+    h.send('chat:send', { channel: 'map', text: 'lại được' }, late);
+    expect(late).toHaveBeenCalledExactlyOnceWith({ ok: true });
+  });
+
+  it('chat:send tốn lượt trước zod: payload sai vẫn ghi mốc (A-103)', () => {
+    for (let i = 0; i < 5; i += 1) h.send('chat:send', { channel: 'world', text: 'x' }, vi.fn());
+    const ack = vi.fn();
+    h.send('chat:send', { channel: 'map', text: 'hợp lệ' }, ack);
+    expect(ack).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ ok: false, code: 'RATE_LIMITED' }));
+    expect(h.handlers.chat).not.toHaveBeenCalled();
+  });
+
+  it('đang tắt server: map:ready/chat:send có ack → ack INTERNAL; move:input bỏ; không vi phạm, không gọi handler (A-296)', () => {
+    h.gate.close(0);
+    const readyAck = vi.fn();
+    const chatAck = vi.fn();
+    h.send('map:ready', READY, readyAck);
+    h.send('chat:send', { channel: 'map', text: 'chào' }, chatAck);
+    h.send('move:input', [1, 2]);
+    h.send('teleport', {});
+    expect(readyAck).toHaveBeenCalledExactlyOnceWith({ ok: false, code: 'INTERNAL' });
+    expect(chatAck).toHaveBeenCalledExactlyOnceWith({ ok: false, code: 'INTERNAL' });
+    for (const fn of Object.values(h.handlers)) expect(fn).not.toHaveBeenCalled();
+    expect(h.emitted).toEqual([]);
+    expect(h.session.violations.counts(1_000)).toEqual({});
+    expect(h.session.entity.chatSends.stamps).toEqual([]);
+  });
+
+  it('event không có handler (nhánh phòng thủ) → INTERNAL, không tính vi phạm', () => {
+    const bare = harness(['chat:send']);
+    const ack = vi.fn();
+    bare.send('chat:send', { channel: 'map', text: 'chào' }, ack);
+    expect(ack).toHaveBeenCalledExactlyOnceWith({ ok: false, code: 'INTERNAL' });
+    expect(bare.session.violations.counts(1_000)).toEqual({});
   });
 
   it('handler ném lỗi → ack INTERNAL đúng một lần', () => {

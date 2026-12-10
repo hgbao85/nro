@@ -1,7 +1,7 @@
 // `bgm_village` — nhạc nền Làng Bình Minh (AS-009): nhịp 4/4 thong thả, thang ngũ cung trưởng, tiếng chính sóng
 // tam giác mềm. Vòng lặp 12 ô nhịp × 4 phách ở 96 BPM = 30 s.
-import type { GeneratedAudio } from './generated-audio';
-import { composeTheme, type ThemeSpec } from './theme-composer';
+import type { AudioPlan } from './audio-job';
+import { planTheme, type ThemeSpec } from './theme-composer';
 
 export const BGM_VILLAGE_SPEC: ThemeSpec = {
   seed: 'bgm_village',
@@ -24,6 +24,6 @@ export const BGM_VILLAGE_SPEC: ThemeSpec = {
   pad: { wave: 'sine', gain: 0.07, attackSec: 0.35, releaseSec: 0.35, decayPerSec: 0 },
 };
 
-export function generateBgmVillage(): GeneratedAudio {
-  return composeTheme(BGM_VILLAGE_SPEC);
+export function planBgmVillage(): AudioPlan {
+  return planTheme(BGM_VILLAGE_SPEC);
 }

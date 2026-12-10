@@ -1,5 +1,5 @@
-// PROTOCOL.md mục 2.2, NT1-49, A-193, A-196, A-210: mỗi bước hỏng trả đúng mã và các bước sau không chạy; lần chờ bị
-// treo hết hạn ở 8 s với INTERNAL và khoá tài khoản được nhả.
+// PROTOCOL.md mục 2.2, NT1-49, A-193, A-196, A-210, A-296: mỗi bước hỏng trả đúng mã và các bước sau không chạy; lần
+// chờ bị treo hết hạn ở 8 s với INTERNAL và khoá tài khoản được nhả; đang tắt server → INTERNAL trước bước 0.
 import type { AccessTokenClaims, ConnectErrorData } from '@dw/shared';
 import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,7 @@ import { SessionRevocationCheck } from './revocation-check';
 import type { SessionAttacher } from './session-attacher';
 import type { SessionPlanStep } from './session-plan-step';
 import type { SessionPlan } from './session-planner';
+import { ShutdownGate } from './shutdown-gate';
 
 Logger.overrideLogger(false);
 
@@ -54,6 +55,7 @@ function setup(over: { maintenance?: boolean } = {}) {
   const planStep = { plan: vi.fn(() => Promise.resolve(PLAN)), assertCapacity: vi.fn() };
   const attacher = { attach: vi.fn(() => Promise.resolve({})) };
   const config = { MIN_CLIENT_VERSION: '0.1.0' } as AppConfig;
+  const gate = new ShutdownGate();
   const service = new HandshakeService(
     limiter as unknown as SocketConnectionLimiter,
     verifier as unknown as AccessTokenVerifier,
@@ -64,6 +66,7 @@ function setup(over: { maintenance?: boolean } = {}) {
     maps as unknown as MapService,
     planStep as unknown as SessionPlanStep,
     attacher as unknown as SessionAttacher,
+    gate,
     { now: () => Date.now() },
     config,
   );
@@ -76,7 +79,21 @@ function setup(over: { maintenance?: boolean } = {}) {
     const err: unknown = next.mock.calls[0]?.[0];
     return err === undefined ? 'OK' : (err as { data: ConnectErrorData }).data;
   };
-  return { run, limiter, verifier, locks, pending, redis, characters, serverStatus, maps, planStep, attacher, service };
+  return {
+    run,
+    limiter,
+    verifier,
+    locks,
+    pending,
+    redis,
+    characters,
+    serverStatus,
+    maps,
+    planStep,
+    attacher,
+    service,
+    gate,
+  };
 }
 
 describe('HandshakeService — thứ tự bước và mã lỗi', () => {
@@ -93,6 +110,15 @@ describe('HandshakeService — thứ tự bước và mã lỗi', () => {
       expect.any(Object),
     );
     expect(t.locks.isHeld('acc-1')).toBe(false);
+  });
+
+  it('đang tắt server → INTERNAL trước bước 0, không bước nào chạy (A-296)', async () => {
+    const t = setup();
+    t.gate.close(0);
+    await expect(t.run()).resolves.toMatchObject({ code: 'INTERNAL' });
+    expect(t.limiter.consumeIp).not.toHaveBeenCalled();
+    expect(t.verifier.verify).not.toHaveBeenCalled();
+    expect(t.attacher.attach).not.toHaveBeenCalled();
   });
 
   it('bước 0: vượt giới hạn IP → RATE_LIMITED + retryAfterMs; các bước sau không chạy', async () => {

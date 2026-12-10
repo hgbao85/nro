@@ -1,6 +1,7 @@
-// P1-26 (PROTOCOL.md mục 2.7, 2.8, 5.4, 5.6, 5.15, 8.4–8.6; D-10, D-26, D-29, D-30, A-152, A-209, A-212, SD-1): vòng
+// P1-26 (PROTOCOL.md mục 2.7, 2.8, 5.4, 5.6, 5.15, 8.4–8.6; D-10, D-26, D-29, D-30, A-152, A-209, A-212, A-285): vòng
 // đời phiên sau handshake — đăng nhập đè cùng/khác nhân vật, kick do thu hồi phiên/xoá nhân vật/không hoạt động, ngắt
-// kết nối lưu + gỡ ngay, map:ready sai, tự kích hoạt sau 15 s.
+// chủ động của client lưu + gỡ ngay, map:ready sai, tự kích hoạt sau 15 s. Mất transport (LINKDEAD, grace, resume) ở
+// reconnect.int-spec.ts.
 import { Buttons, type SessionWelcomePayload, type WorldSnapshot } from '@dw/shared';
 import { Redis } from 'ioredis';
 import request from 'supertest';
@@ -130,7 +131,7 @@ describe('kick theo domain event', () => {
     await sleep(1_000);
     const later = await prisma.character.findUniqueOrThrow({ where: { id: characterId } });
     expect(later.deletedAt).not.toBeNull();
-    expect(later.posX).toBe(enter.spawn.x);
+    expect(later.posX).toBe(after.posX); // autosave lúc đang đi (P1-33) có thể đã ghi trước khi xoá; sau xoá thì không
     expect(later.updatedAt.getTime()).toBe(after.updatedAt.getTime());
     expect(entityIds(player.accountId)).toEqual([]);
   });
@@ -151,26 +152,22 @@ describe('time:ping', () => {
   });
 });
 
-describe('ngắt kết nối: lưu + gỡ ngay (D-26; M3 mọi lý do, SD-1)', () => {
-  it.each(['client disconnect', 'transport close'] as const)(
-    '%s → presence xoá, online:chars rời, DB lưu ≤ 1 s, entity gỡ',
-    async (how) => {
-      const { player, characterId } = await seed();
-      const c = open(handshakeAuth(player, characterId), t, false);
-      const { enter } = await c.enterWorld();
-      const x = await walkRight(c, enter.spawn.x);
-      await waitFor(async () => (await redis.exists(presenceKey(player.accountId))) === 1, 2_000);
-      const closedAt = Date.now();
-      if (how === 'client disconnect') c.socket.disconnect();
-      else c.socket.io.engine.close();
-      await waitFor(async () => (await dbPosX(characterId)) > enter.spawn.x, 2_000, 25);
-      expect(Date.now() - closedAt).toBeLessThanOrEqual(1_500);
-      expect(await dbPosX(characterId)).toBeGreaterThanOrEqual(x - 1);
-      expect(entityIds(player.accountId)).toEqual([]);
-      await waitFor(async () => (await redis.exists(presenceKey(player.accountId))) === 0, 2_000);
-      expect(await redis.zscore('online:chars', characterId)).toBeNull();
-    },
-  );
+describe('ngắt chủ động của client: lưu + gỡ ngay (D-26, A-285)', () => {
+  it('client namespace disconnect → presence xoá, online:chars rời, DB lưu ≤ 1 s, entity gỡ', async () => {
+    const { player, characterId } = await seed();
+    const c = open(handshakeAuth(player, characterId), t, false);
+    const { enter } = await c.enterWorld();
+    const x = await walkRight(c, enter.spawn.x);
+    await waitFor(async () => (await redis.exists(presenceKey(player.accountId))) === 1, 2_000);
+    const closedAt = Date.now();
+    c.socket.disconnect();
+    await waitFor(async () => (await dbPosX(characterId)) > enter.spawn.x, 2_000, 25);
+    expect(Date.now() - closedAt).toBeLessThanOrEqual(1_500);
+    expect(await dbPosX(characterId)).toBeGreaterThanOrEqual(x - 1);
+    expect(entityIds(player.accountId)).toEqual([]);
+    await waitFor(async () => (await redis.exists(presenceKey(player.accountId))) === 0, 2_000);
+    expect(await redis.zscore('online:chars', characterId)).toBeNull();
+  });
 });
 
 describe('map:ready', () => {

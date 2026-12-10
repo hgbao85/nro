@@ -5,8 +5,12 @@
 // (bản clone khác, ROADMAP R1-09) đổi cổng được; DB test và Redis của lượt đó phải là đích riêng (ARCHITECTURE.md
 // mục 15.3): resetTestData() của lượt này xoá sạch DB test và Redis /1 mà lượt kia đang dùng.
 // Chạy trên trình duyệt có sẵn của máy thay cho Chromium của Playwright: DW_E2E_CHANNEL=msedge (hoặc chrome).
+// Gate và đo hiệu năng (QA-P1-12): file này là gate `pnpm test:e2e` (NT1-05) gồm ba project chromium, firefox, webkit,
+// chỉ kiểm hành vi; test tag `@perf` không chạy ở đây (`grepInvert`). Test tag `@sla` chạy ở gate với giới hạn chống
+// treo và ở `pnpm test:perf` (playwright.perf.config.ts, project `perf`) với đúng ngưỡng SLA (e2e/support/sla.ts).
+// Hạn chờ và hạn test tính cho máy bận 100 % CPU (Chromium/WebKit headless dựng hình bằng phần mềm, fps 9–18).
 import { createRequire } from 'node:module';
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, type Project } from '@playwright/test';
 
 // Code server là CommonJS: từ file ESM này, import có tên không thấy export của nó, nên nạp qua require của Playwright.
 const loadServerModule = createRequire(import.meta.url);
@@ -72,6 +76,11 @@ const SERVER_ENV: Record<string, string> = {
   RL_API_PER_MIN_PER_IP: '10000',
   RL_SOCKET_CONNECT_PER_MIN_PER_ACCOUNT: '100',
   RL_SOCKET_CONNECT_PER_MIN_PER_IP: '1000',
+  // Heartbeat engine.io nới cho trình duyệt headless bị bỏ đói CPU (QA-P1-12, A-349): trang dựng hình bằng phần mềm có
+  // lúc không trả pong trong 5 s mặc định và bị server ngắt giữa test. Không spec nào kiểm phát hiện mất mạng im lặng:
+  // ws-control cắt bằng cách đóng socket (server thấy `transport close` ngay).
+  SOCKET_PING_INTERVAL_MS: '10000',
+  SOCKET_PING_TIMEOUT_MS: '20000',
   LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
 };
 
@@ -89,28 +98,58 @@ function chromiumChannel(): string | undefined {
 
 const channel = chromiumChannel();
 
+/** Thiết bị của project chromium (gate) và perf: Chrome desktop, hoặc trình duyệt cài sẵn theo DW_E2E_CHANNEL. */
+export const CHROMIUM_USE: NonNullable<Project['use']> = {
+  ...devices['Desktop Chrome'],
+  ...(channel !== undefined ? { channel } : {}),
+};
+
+/**
+ * Trình duyệt của project perf (A-353): Chromium bản đầy đủ ở chế độ headless mới (`channel: 'chromium'`), dựng hình
+ * WebGL bằng GPU thật như trên desktop; bản headless mặc định của Playwright (chromium-headless-shell) dựng bằng
+ * SwiftShader trên CPU, nên FPS của D-01 (NT1-23) chỉ đo đúng ở đây. DW_E2E_CHANNEL vẫn được ưu tiên.
+ */
+export const PERF_CHROMIUM_USE: NonNullable<Project['use']> = {
+  ...devices['Desktop Chrome'],
+  channel: channel ?? 'chromium',
+};
+
+/** Test chỉ để đo hiệu năng: không thuộc gate (support/sla.ts). */
+const PERF_ONLY = /@perf/;
+
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
   globalSetup: './e2e/global-setup.ts',
   fullyParallel: true,
+  // Hai worker: mỗi worker có thể giữ 2–3 trang đang chơi game (dựng hình bằng phần mềm); 4 worker mặc định trên máy
+  // dev 4 nhân 8 luồng làm CPU kẹt 100 % (QA-P1-12). Ghi đè bằng `--workers=N`.
+  workers: 2,
   forbidOnly: IS_CI,
   retries: 0, // NT1-05: 3 lượt liên tiếp phải xanh thật, không che lỗi chập chờn bằng chạy lại
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
+  timeout: 120_000,
+  // Hạn mặc định của expect là giới hạn chống treo: trên máy bị bỏ đói CPU một bước có REST (về chọn nhân vật, đăng
+  // xuất) có lúc mất 10–30 s (QA-P1-12, A-349).
+  expect: { timeout: 60_000 },
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: CLIENT_URL,
     locale: 'vi-VN',
-    trace: 'retain-on-failure',
+    // Trace không chụp màn hình liên tục và không chụp DOM mỗi thao tác: trang dựng hình bằng phần mềm đã chiếm gần hết
+    // CPU (QA-P1-12); khi lỗi vẫn có `error-context.md` (cây trợ năng), ảnh lỗi, network và nguồn.
+    trace: { mode: 'retain-on-failure', screenshots: false, snapshots: false },
     screenshot: 'only-on-failure',
-    actionTimeout: 15_000,
-    navigationTimeout: 30_000,
+    // Thao tác chờ phần tử hiện, bật và đứng yên qua hai frame: trang bị bỏ đói CPU có lúc vài giây mới có một frame.
+    actionTimeout: 60_000,
+    navigationTimeout: 90_000,
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], ...(channel !== undefined ? { channel } : {}) } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'chromium', grepInvert: PERF_ONLY, use: CHROMIUM_USE },
+    { name: 'firefox', grepInvert: PERF_ONLY, use: { ...devices['Desktop Firefox'] } },
+    // WebKit của Playwright trên Windows dựng hình bằng phần mềm; DPR 2 của `Desktop Safari` nhân bốn số điểm ảnh phải vẽ
+    // và làm trang thiếu frame khi máy bận (thao tác chờ "đứng yên qua hai frame" quá hạn). Gate dùng DPR 1 như hai
+    // project kia; nhánh DPR > 1 chạy ở system-notice-layout (Pixel 7) và unit `viewport.spec.ts` (A-350).
+    { name: 'webkit', grepInvert: PERF_ONLY, use: { ...devices['Desktop Safari'], deviceScaleFactor: 1 } },
   ],
   webServer: [
     {
@@ -122,7 +161,7 @@ export default defineConfig({
       url: `http://127.0.0.1:${SERVER_PORT}/health`,
       env: SERVER_ENV,
       reuseExistingServer: false,
-      timeout: 180_000,
+      timeout: 300_000,
     },
     {
       name: 'client',
@@ -138,7 +177,7 @@ export default defineConfig({
       env: { NODE_ENV: 'development', CLIENT_PORT: String(CLIENT_PORT), PORT: String(SERVER_PORT) },
       url: CLIENT_URL_IPV4, // chỉ nghe 127.0.0.1 (ARCHITECTURE.md mục 15.4)
       reuseExistingServer: false,
-      timeout: 180_000,
+      timeout: 300_000,
     },
   ],
 });

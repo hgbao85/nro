@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// C3.3: game-session nối socket với store HUD/toast/cài đặt và bridge; đóng ngay khi tab mất phiên (D-27); lỗi map
-// chặn màn Game và đóng socket; close() gỡ mọi đăng ký.
+// C3.3: game-session nối socket với store HUD/toast/cài đặt/chat và bridge; đóng ngay khi tab mất phiên (D-27); lỗi map
+// chặn màn Game và đóng socket; mốc mất kết nối và nguyên nhân "server khởi động lại" vào HUD (A-311); chat (P1-45);
+// close() chỉ đóng socket (Thử lại vẫn chạy), dispose() gỡ mọi đăng ký.
 import type { MapEnterPayload } from '@dw/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameEvents } from '../game/bridge/game-events';
@@ -9,6 +10,7 @@ import type { AuthProvider } from '../net/game-socket-types';
 import { ACCOUNT_A, fakeAccessToken } from '../net/testing/fake-fetch';
 import type { FakeGameIo } from '../net/testing/fake-game-io';
 import { WELCOME } from '../net/testing/game-socket-harness';
+import { chatStore } from '../state/chat-store';
 import { hudStore } from '../state/hud-store';
 import { sessionStore } from '../state/session-store';
 import { settingsStore } from '../state/settings-store';
@@ -54,11 +56,12 @@ let session: GameSession | null = null;
 beforeEach(() => {
   hudStore.getState().reset();
   systemNoticeStore.getState().reset();
+  chatStore.getState().reset();
   authClient.acceptAuthResponse({ accessToken: fakeAccessToken('a'), account: ACCOUNT_A });
 });
 
 afterEach(() => {
-  session?.close('leave');
+  session?.dispose();
   session = null;
   sessionStore.getState().clearSession();
   gameEvents.clear();
@@ -145,15 +148,36 @@ describe('createGameSession', () => {
     expect(c.session.socket.connection).toBe('connecting');
   });
 
-  it('close() gỡ mọi đăng ký: store không còn bị ghi', async () => {
+  it('dispose() gỡ mọi đăng ký: store không còn bị ghi', async () => {
     const c = await connected();
-    c.session.close('leave');
+    c.session.dispose();
+    c.session.dispose();
+    expect(c.session.socket.connection).toBe('closed');
     hudStore.getState().reset();
     vi.spyOn(console, 'error').mockImplementation(() => undefined); // payload thiếu trường: DEV chỉ ghi log
     c.io.fire('player:stats', { hp: 1 });
     gameEvents.emit('scene:transition', { phase: 'done' });
     expect(hudStore.getState().stats).toBeNull();
     expect(hudStore.getState().worldShown).toBe(false);
+    c.io.fire('chat:message', { channel: 'map', from: { eid: 3, name: 'B' }, text: 'x', ts: 1 });
+    expect(chatStore.getState().lines).toEqual([]);
+  });
+
+  it('close() (đăng xuất lỗi) chỉ đóng socket: khung lỗi closed → Thử lại nối lại, HUD vẫn được ghi', async () => {
+    const c = await connected();
+    session = c.session;
+    c.session.close('logout');
+    expect(c.session.socket.connection).toBe('closed');
+    expect(hudStore.getState().connection).toBe('closed');
+    hudStore.getState().setFatal({ kind: 'closed' });
+    c.session.retryNow();
+    expect(hudStore.getState().fatal).toBeNull();
+    expect(hudStore.getState().connection).toBe('connecting');
+    await vi.waitFor(() => expect(c.io.authSent).toHaveLength(2));
+    c.io.acceptConnect();
+    c.io.fire('session:welcome', WELCOME);
+    c.io.fire('map:enter', ENTER);
+    expect(hudStore.getState().connection).toBe('loading-map');
   });
 
   it('pagehide ngắt ngay; pageshow từ bfcache nối lại', async () => {
@@ -166,5 +190,72 @@ describe('createGameSession', () => {
     window.dispatchEvent(show);
     expect(c.session.socket.connection).toBe('connecting');
     detach();
+  });
+});
+
+describe('createGameSession — kết nối lại và chat (M4)', () => {
+  it('mất transport → HUD có lostAt (performance.now), nguyên nhân network; welcome.limits → chat-store', async () => {
+    const c = await connected();
+    session = c.session;
+    expect(chatStore.getState().limits).toEqual({ maxLen: 200, rateCount: 5, rateWindowMs: 10_000 });
+    c.io.fire('disconnect', 'transport close');
+    const hud = hudStore.getState();
+    expect(hud.connection).toBe('reconnecting');
+    expect(typeof hud.lostAt).toBe('number');
+    expect(hud.lossCause).toBe('network');
+    c.session.close('leave');
+    c.session.retryNow();
+    await vi.waitFor(() => expect(c.io.authSent).toHaveLength(2));
+    c.io.acceptConnect();
+    c.io.fire('session:welcome', {
+      ...WELCOME,
+      resumed: true,
+      limits: { chatMaxLen: 120, chatRateCount: 3, chatRateWindowMs: 6_000, inputMaxPerSec: 25 },
+    });
+    expect(chatStore.getState().limits).toEqual({ maxLen: 120, rateCount: 3, rateWindowMs: 6_000 });
+  });
+
+  it('kicked SERVER_SHUTDOWN → nguyên nhân server-restart giữ qua lần reconnecting', async () => {
+    const c = await connected();
+    session = c.session;
+    c.io.fire('kicked', { reason: 'SERVER_SHUTDOWN', message: 'x' });
+    expect(hudStore.getState().lossCause).toBe('server-restart');
+    c.io.fire('disconnect', 'io server disconnect');
+    expect(hudStore.getState()).toMatchObject({ connection: 'reconnecting', lossCause: 'server-restart' });
+    expect(hudStore.getState().lostAt).not.toBeNull();
+  });
+
+  it('chat:message → chat-store (tin của mình theo eid HUD); gõ chat → ui:keyboard-capture nguồn chat', async () => {
+    const c = await connected();
+    session = c.session;
+    const capture = vi.fn();
+    gameEvents.on('ui:keyboard-capture', capture);
+    c.io.fire('chat:message', { channel: 'map', from: { eid: 3, name: 'B' }, text: 'chào', ts: 1 });
+    c.io.fire('chat:message', { channel: 'map', from: { eid: WELCOME.you.eid, name: 'A' }, text: 'mình', ts: 2 });
+    c.io.fire('chat:message', { channel: 'system', text: 'bảo trì', ts: 3 });
+    expect(chatStore.getState().lines.map((l) => [l.channel, l.text, l.mine])).toEqual([
+      ['map', 'chào', false],
+      ['map', 'mình', true],
+      ['system', 'bảo trì', false],
+    ]);
+    expect(chatStore.getState().unread).toBe(1);
+    chatStore.getState().setTyping(true);
+    chatStore.getState().setTyping(true);
+    chatStore.getState().setTyping(false);
+    expect(capture.mock.calls).toEqual([[{ source: 'chat', captured: true }], [{ source: 'chat', captured: false }]]);
+  });
+
+  it('sendChat: cổng đóng → OFFLINE; active → emit chat:send, ack ok', async () => {
+    const c = await connected();
+    session = c.session;
+    await expect(c.session.sendChat('sớm quá')).resolves.toEqual({ ok: false, code: 'OFFLINE' });
+    expect(c.io.emitted('chat:send')).toEqual([]);
+    c.session.socket.sendMapReady({ mapId: ENTER.mapId, instanceId: ENTER.instanceId });
+    c.io.lastAck().reply({ ok: true });
+    expect(hudStore.getState().connection).toBe('active');
+    const sent = c.session.sendChat('xin chào');
+    expect(c.io.emitted('chat:send')[0]?.args).toEqual([{ channel: 'map', text: 'xin chào' }]);
+    c.io.ackLast({ ok: true });
+    await expect(sent).resolves.toEqual({ ok: true });
   });
 });

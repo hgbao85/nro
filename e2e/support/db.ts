@@ -1,4 +1,4 @@
-// Đặt vị trí nhân vật thẳng trong DB test trước khi vào game (T4): spec cần đứng sát portal, sát hố hoặc ở vùng
+// Đặt vị trí nhân vật thẳng trong DB test trước khi vào game: spec cần đứng sát portal, sát hố hoặc ở vùng
 // riêng của map để không lọt vào AOI của nhân vật thuộc spec khác chạy song song. Chỉ dùng cho nhân vật đang OFFLINE:
 // nhân vật online có entity trong RAM của server, ghi DB lúc đó sẽ bị autosave ghi đè và sai luật server authoritative.
 // Server đọc lại vị trí khi handshake (DATABASE.md mục 11.4) và vẫn tự kiểm biên/ô rắn (resolveLoadPosition).

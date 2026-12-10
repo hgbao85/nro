@@ -1,5 +1,6 @@
 // Router màn hình của client (ARCHITECTURE.md mục 6.2): Boot → Login → CharacterSelect → Game, cộng các màn phụ.
-// Store vanilla để cả React (app/) lẫn net/ (phân nhánh refresh lỗi) và game/ (M3) cùng đổi màn được.
+// Store vanilla để cả React (app/) lẫn net/ (phân nhánh refresh lỗi) cùng đổi màn được. `nonce` tăng khi cần dựng lại
+// màn hiện tại từ đầu dù id không đổi ("Vào lại" của `kicked-dialog`, A-312): app.tsx dùng nó làm React key.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { GameNoticeCode } from '../net/game-socket-types';
 
@@ -29,12 +30,16 @@ export interface ScreenOptions {
   notice?: ScreenNotice | null;
   /** Token đặt lại mật khẩu đọc từ URL `/reset-password?token=…` (PROTOCOL.md mục 10.5). */
   resetToken?: string | null;
+  /** Dựng lại màn từ đầu (tăng `nonce`), kể cả khi đang ở đúng màn đó. */
+  remount?: boolean;
 }
 
 export interface ScreenState {
   screen: ScreenId;
   notice: ScreenNotice | null;
   resetToken: string | null;
+  /** React key của màn hiện tại; chỉ tăng khi `showScreen(…, { remount: true })`. */
+  nonce: number;
 }
 
 export interface ScreenActions {
@@ -50,8 +55,14 @@ export function createScreenStore(initial: ScreenId = 'boot'): ScreenStore {
     screen: initial,
     notice: null,
     resetToken: null,
+    nonce: 0,
     showScreen: (screen, options = {}) =>
-      set({ screen, notice: options.notice ?? null, resetToken: options.resetToken ?? null }),
+      set((s) => ({
+        screen,
+        notice: options.notice ?? null,
+        resetToken: options.resetToken ?? null,
+        nonce: options.remount === true ? s.nonce + 1 : s.nonce,
+      })),
     clearNotice: () => set({ notice: null }),
   }));
 }

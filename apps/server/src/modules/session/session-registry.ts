@@ -1,13 +1,20 @@
 // Danh bạ phiên socket trong RAM của tiến trình (một tiến trình GĐ1): theo socket.id, theo tài khoản và theo sid
-// (SessionRevoked kick mọi socket của sid, D-30). `shuttingDown` bật khi tắt server: handler disconnect không gỡ entity.
+// (SessionRevoked kick mọi socket của sid, D-30). Thêm sổ nhân vật đang LINKDEAD không socket → sid/tài khoản của socket
+// vừa mất (A-290): giữ tới khi entity được gắn socket mới (`forgetDetached` ở bước 10) hoặc bị gỡ (`world.onLeave`).
+// Trạng thái đang tắt server nằm ở ShutdownGate.
 import { Injectable } from '@nestjs/common';
 import type { SocketSession } from './socket-session';
+
+interface DetachedOwner {
+  sid: string;
+  accountId: string;
+}
 
 @Injectable()
 export class SessionRegistry {
   private readonly bySocket = new Map<string, SocketSession>();
   private readonly byAccount = new Map<string, Set<SocketSession>>();
-  shuttingDown = false;
+  private readonly detachedByCharacter = new Map<string, DetachedOwner>();
 
   add(s: SocketSession): void {
     this.bySocket.set(s.socket.id, s);
@@ -48,5 +55,21 @@ export class SessionRegistry {
 
   get size(): number {
     return this.bySocket.size;
+  }
+
+  /** Entity của phiên vừa vào LINKDEAD không socket: nhớ sid để SessionRevoked gỡ được (A-290). */
+  rememberDetached(s: SocketSession): void {
+    this.detachedByCharacter.set(s.characterId, { sid: s.sid, accountId: s.accountId });
+  }
+
+  forgetDetached(characterId: string): void {
+    this.detachedByCharacter.delete(characterId);
+  }
+
+  /** Nhân vật đang LINKDEAD không socket mà socket cuối thuộc `sid`. */
+  detachedCharactersOfSid(sid: string): readonly string[] {
+    const out: string[] = [];
+    for (const [characterId, owner] of this.detachedByCharacter) if (owner.sid === sid) out.push(characterId);
+    return out;
   }
 }

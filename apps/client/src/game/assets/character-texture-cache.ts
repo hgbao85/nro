@@ -63,6 +63,11 @@ export class CharacterTextureCache {
     }
   }
 
+  /** Texture đã có (đang giữ trong cache hoặc đã nằm trong sink): acquire sẽ không phải sinh mới. */
+  has(key: CharacterTextureKey): boolean {
+    return this.entries.has(key) || this.sink.has(key);
+  }
+
   refCount(key: CharacterTextureKey): number {
     return this.entries.get(key)?.refs ?? 0;
   }

@@ -6,6 +6,7 @@
 import {
   CLIENT_MAX_STEPS_PER_FRAME,
   createPlayerState,
+  physicsFlags,
   RECONCILE_IGNORE_PX,
   RECONCILE_SNAP_PX,
   stepPlayer,
@@ -50,6 +51,7 @@ export class PredictionSystem {
   private prev: PlayerPhysicsState = this.baseline;
   private current: PlayerPhysicsState = this.baseline;
   private readonly serverPos: Vec2 = { x: 0, y: 0 };
+  private serverFlagBits = 0;
   private hasServer = false;
   private active = false;
   /** Sau `suspend()` tới `enterMap()`: không bước, không reconcile (khung vẽ cuối giữ nguyên, A-233, A-234). */
@@ -60,6 +62,7 @@ export class PredictionSystem {
   private lastAckSeq = 0;
   private correctionCount = 0;
   private correctionOver2Count = 0;
+  private snapTotal = 0;
   private readonly renderOut: Vec2 = { x: 0, y: 0 };
   private readonly offsetOut: Vec2 = { x: 0, y: 0 };
 
@@ -102,6 +105,7 @@ export class PredictionSystem {
     this.accumulator = 0;
     this.serverPos.x = this.baseline.x;
     this.serverPos.y = this.baseline.y;
+    this.serverFlagBits = physicsFlags(this.baseline);
     this.hasServer = true;
     this.recentHead = 0;
     this.recentCount = 0;
@@ -150,6 +154,7 @@ export class PredictionSystem {
     this.lastAckSeq = ackSeq;
     this.serverPos.x = x;
     this.serverPos.y = y;
+    this.serverFlagBits = flags;
     this.hasServer = true;
     const grid = this.grid;
     if (grid === null || this.awaitingMap) return; // snapshot trước khi map mới dựng xong: runtime giữ lại (A-234)
@@ -164,7 +169,10 @@ export class PredictionSystem {
     this.correctionCount++;
     if (err > CORRECTION_REPORT_PX) this.correctionOver2Count++;
     if (err < RECONCILE_SNAP_PX) this.offset.add(ex, ey, this.lastNow ?? 0);
-    else this.offset.reset();
+    else {
+      this.offset.reset();
+      this.snapTotal++;
+    }
     this.prev = { ...this.prev, x: this.prev.x - ex, y: this.prev.y - ey };
     this.current = replayed;
   }
@@ -187,6 +195,11 @@ export class PredictionSystem {
     return this.hasServer ? this.serverPos : null;
   }
 
+  /** `flags` của self trong snapshot gần nhất (cờ của spawn trước snapshot đầu). */
+  get serverFlags(): number {
+    return this.serverFlagBits;
+  }
+
   get ackSeq(): number {
     return this.lastAckSeq;
   }
@@ -201,6 +214,11 @@ export class PredictionSystem {
 
   get correctionsOver2Px(): number {
     return this.correctionOver2Count;
+  }
+
+  /** Số lần reconcile phải đặt thẳng (sai lệch ≥ RECONCILE_SNAP_PX); D-01 đòi 0 khi mạng ổn định (A-304). */
+  get snapCount(): number {
+    return this.snapTotal;
   }
 
   get nextSeq(): number {

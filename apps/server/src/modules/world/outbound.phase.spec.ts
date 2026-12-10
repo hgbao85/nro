@@ -95,7 +95,7 @@ const NOTICE_A: SystemNoticePayload = { kind: 'maintenance', text: 'Bảo trì: 
 const NOTICE_B: SystemNoticePayload = { kind: 'warning', text: 'Cần đạt cấp 10 để vào Đồng Cỏ Gió', ttlMs: 4_000 };
 
 describe('OutboundPhase — thứ tự gửi cho một người quan sát (PROTOCOL.md mục 2.7)', () => {
-  it('despawn → spawn → stats + thông báo kích hoạt → update → cảnh báo → snapshot', () => {
+  it('despawn → spawn → stats + thông báo kích hoạt (+ bản chép chat) → update → cảnh báo → snapshot', () => {
     const { phase, dawn } = setup();
     const me = place(dawn, 400);
     const gone = place(dawn, 2000); // đang thấy, đã ra tầm (|dx| 1600)
@@ -117,6 +117,7 @@ describe('OutboundPhase — thứ tự gửi cho một người quan sát (PROTO
       'entity:spawn',
       'player:stats',
       'system:notice',
+      'chat:message',
       'entity:update',
       'system:notice',
       'world:snapshot',
@@ -128,8 +129,9 @@ describe('OutboundPhase — thứ tự gửi cho một người quan sát (PROTO
     for (const ent of spawn.entities) expect(EntitySpawnPublicSchema.safeParse(ent).success).toBe(true);
     expect(me.log[2]?.payload).toMatchObject({ hp: 150, ki: 260, level: 1, gold: '0' });
     expect(me.log[3]?.payload).toEqual(NOTICE_A);
-    expect(me.log[4]?.payload).toEqual({ eid: leveled.e.eid, level: 5 });
-    expect(me.log[5]?.payload).toEqual(NOTICE_B);
+    expect(me.log[4]?.payload).toMatchObject({ channel: 'system', text: NOTICE_A.text });
+    expect(me.log[5]?.payload).toEqual({ eid: leveled.e.eid, level: 5 });
+    expect(me.log[6]?.payload).toEqual(NOTICE_B);
     expect(me.e).toMatchObject({ activationPending: false, statsDirty: false, noticesOnActivation: [] });
     expect(me.e.pendingNotices).toEqual([]);
     expect([...me.e.view.aoi].sort()).toEqual([fresh.e.eid, leveled.e.eid].sort());
@@ -159,6 +161,31 @@ describe('OutboundPhase — thứ tự gửi cho một người quan sát (PROTO
     expect(events(me.log)).toEqual(['entity:spawn', 'world:snapshot']);
     expect(events(other.log)).toEqual(['entity:spawn', 'entity:update', 'world:snapshot']);
     expect(other.log[1]?.payload).toEqual({ eid: other.e.eid, level: 7 });
+  });
+
+  it('mỗi thông báo maintenance kèm ngay chat:message kênh system (không from); event/info/warning không chép', () => {
+    const { phase, dawn } = setup();
+    const me = place(dawn, 400);
+    const event: SystemNoticePayload = { kind: 'event', text: 'Sự kiện: mở cửa' };
+    me.e.activationPending = true;
+    me.e.noticesOnActivation = [event, NOTICE_A, { kind: 'info', text: 'Chào mừng' }];
+    const before = Date.now();
+    phase.run(ctx(20));
+    expect(events(me.log)).toEqual([
+      'player:stats',
+      'system:notice',
+      'system:notice',
+      'chat:message',
+      'system:notice',
+      'world:snapshot',
+    ]);
+    expect(me.log[1]?.payload).toEqual(event);
+    expect(me.log[2]?.payload).toEqual(NOTICE_A);
+    const echo = me.log[3]?.payload as Record<string, unknown>;
+    expect(Object.keys(echo).sort()).toEqual(['channel', 'text', 'ts']);
+    expect(echo).toMatchObject({ channel: 'system', text: NOTICE_A.text });
+    expect(echo.ts).toBeGreaterThanOrEqual(before);
+    expect(echo.ts).toBeLessThanOrEqual(Date.now());
   });
 
   it('thông báo kích hoạt chỉ ở lần kích hoạt đầu (lần sau chỉ có player:stats)', () => {

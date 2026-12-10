@@ -1,5 +1,7 @@
-// Bước 8 của handshake: lập kế hoạch từ dữ liệu RAM (PROTOCOL.md mục 2.2, 8.5; A-197). Hàm thuần.
-// - resume: nhân vật được chọn còn entity và entity còn socket hoặc còn trong grace (`linkdeadUntil > now`);
+// Bước 8 của handshake: lập kế hoạch từ dữ liệu RAM (PROTOCOL.md mục 2.2, 8.5; A-197, A-287). Hàm thuần.
+// - resume: nhân vật được chọn còn entity trong RAM (có socket, LINKDEAD hay LOADING không socket, kể cả đã quá
+//   `linkdeadUntil` mà bước gỡ hết hạn chưa chạy vì handshake này giữ khoá tài khoản): RAM là nguồn đúng
+//   (ARCHITECTURE.md mục 12 quy tắc 1), takeover ở đây sẽ nạp lại dòng DB cũ hơn RAM;
 // - takeover: tài khoản còn socket hoặc entity khác → đá socket cũ, lưu và gỡ mọi entity của tài khoản;
 // - fresh: còn lại.
 import type { PlayerEntity } from '../world';
@@ -12,7 +14,6 @@ export type SessionPlan =
 export interface PlanInput {
   accountId: string;
   characterId: string;
-  nowMs: number;
   /** `registry.currentForAccount(accountId)`. */
   current: SocketSession | undefined;
   /** `world.findByAccount(accountId)`. */
@@ -21,9 +22,7 @@ export interface PlanInput {
 
 export function planSession(i: PlanInput): SessionPlan {
   const e = i.entities.find((x) => x.characterId === i.characterId);
-  if (e !== undefined && (e.link !== null || (e.linkdeadUntil ?? -1) > i.nowMs)) {
-    return { kind: 'resume', entity: e, previous: i.current };
-  }
+  if (e !== undefined) return { kind: 'resume', entity: e, previous: i.current };
   if (i.current !== undefined || i.entities.length > 0) {
     return { kind: 'takeover', previous: i.current, evictEntities: [...i.entities] };
   }

@@ -1,6 +1,6 @@
 // Handler của từng event C→S sau khi qua middleware (PROTOCOL.md mục 3.4 bước 6): chỉ nhận dữ liệu đã parse bằng zod.
-// `C2S_HANDLERS` là token DI (session.module đăng ký `move:input`, `map:ready`, `time:ping`; P1-31 thêm `chat:send`).
-import type { Ack, AckCallback, C2SEventName, ClientToServerEvents } from '@dw/shared';
+// `C2S_HANDLERS` là token DI (session.module đăng ký `move:input`, `map:ready`, `time:ping`, `chat:send`).
+import type { Ack, AckCallback, ClientToServerEvents, C2SEventName } from '@dw/shared';
 import type { SocketSession } from './socket-session';
 import { SOCKET_ERROR_MESSAGE } from './socket-messages';
 
@@ -10,7 +10,7 @@ export type C2SHandler<K extends C2SEventName> = (
   payload: C2SPayload<K>,
   ack: AckCallback | undefined,
 ) => void;
-export type C2SHandlerMap = Partial<{ [K in C2SEventName]: C2SHandler<K> }>;
+export type C2SHandlerMap = Partial<{ [K in C2SEventName as K]: C2SHandler<K> }>;
 
 export const C2S_HANDLERS = Symbol('C2S_HANDLERS');
 

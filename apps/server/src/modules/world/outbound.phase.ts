@@ -1,7 +1,8 @@
 // Bước 4 của tick (P1-29; ARCHITECTURE.md mục 8.2, PROTOCOL.md mục 2.7, 6): với mỗi khu theo `manager.ordered()`, mỗi
 // người quan sát (ACTIVE có socket, theo eid tăng dần) nhận đúng thứ tự:
-//   entity:despawn → entity:spawn → (kích hoạt) player:stats + system:notice → entity:update → player:stats
-//   → system:notice cảnh báo cổng → world:snapshot (nếu đến lượt và bộ đệm ghi ≤ SNAPSHOT_BACKPRESSURE_PACKETS).
+//   entity:despawn → entity:spawn → (kích hoạt) player:stats + system:notice (+ chat:message kênh system ngay sau mỗi
+//   thông báo `maintenance`, A-294) → entity:update → player:stats → system:notice cảnh báo cổng → world:snapshot
+//   (nếu đến lượt và bộ đệm ghi ≤ SNAPSHOT_BACKPRESSURE_PACKETS).
 // Không bao giờ `volatile.emit` (mục 6.5). Không gửi gì cho entity LOADING/LINKDEAD. `metaDirty` xoá sau mỗi khu.
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../../infra/config/app-config';
@@ -14,6 +15,7 @@ import { MapInstanceManager } from './map-instance-manager';
 import type { PlayerEntity } from './player-entity';
 import { toStatsPayload } from './player-snapshot';
 import { buildSnapshot } from './snapshot-builder';
+import { systemChatEcho } from './system-chat-echo';
 import type { TickContext, TickPhase } from './tick-context';
 import { SNAPSHOT_BACKPRESSURE_PACKETS } from './world.constants';
 
@@ -79,10 +81,15 @@ export class OutboundPhase implements TickPhase {
       }
     }
 
-    // 3. Vừa kích hoạt: chỉ số + thông báo lần kích hoạt đầu của kết nối `resumed: false` (A-203).
+    // 3. Vừa kích hoạt: chỉ số + thông báo lần kích hoạt đầu của kết nối `resumed: false` (A-203); thông báo bảo trì
+    //    kèm bản chép kênh system vào khung chat (PROTOCOL.md mục 5.14, A-294).
     if (e.activationPending) {
       socket.emit('player:stats', toStatsPayload(e));
-      for (const notice of e.noticesOnActivation) socket.emit('system:notice', notice);
+      for (const notice of e.noticesOnActivation) {
+        socket.emit('system:notice', notice);
+        const echo = systemChatEcho(notice, Date.now());
+        if (echo !== null) socket.emit('chat:message', echo);
+      }
       e.noticesOnActivation = [];
       e.activationPending = false;
       e.statsDirty = false;

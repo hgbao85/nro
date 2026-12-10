@@ -34,6 +34,12 @@ const FORWARD_REF_SELECTOR = {
   selector: "CallExpression[callee.name='forwardRef']",
   message: 'Không dùng forwardRef (ARCHITECTURE.md mục 4).',
 };
+// Tương đương `react/no-danger` (không thêm eslint-plugin-react): client không bao giờ chèn HTML thô; chat, tên và
+// thông báo hệ thống luôn là text node (PROTOCOL.md mục 11.4, M4 S0).
+const NO_DANGER_SELECTOR = {
+  selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+  message: 'Không dùng dangerouslySetInnerHTML: mọi chữ từ server hiển thị dạng text thuần (PROTOCOL.md mục 11.4).',
+};
 const CLIENT_BASE_PATTERNS = [
   { group: ['@dw/server', '**/apps/server/**', '@nestjs/*'], message: 'Client không import code server.' },
   { regex: NODE_BUILTIN_REGEX, message: 'Client không dùng API Node.' },
@@ -98,10 +104,16 @@ export default tseslint.config(
     files: ['apps/server/**/*.{ts,mts,cts,js,mjs}', 'tools/**/*.{ts,mjs,js}', '*.{js,mjs,cjs,ts}', 'e2e/**/*.ts'],
     languageOptions: { globals: { ...globals.node } },
   },
-  // Trình duyệt: client
+  // File CommonJS nạp trước của integration test (A-301): `require`, `process`, `module` của Node
+  {
+    files: ['apps/server/test/**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
+  },
+  // Trình duyệt: client; không chèn HTML thô (NO_DANGER_SELECTOR)
   {
     files: ['apps/client/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
+    rules: { 'no-restricted-syntax': ['error', FORWARD_REF_SELECTOR, NO_DANGER_SELECTOR] },
   },
   // packages/shared: TS thuần, chỉ được import zod (không React, Phaser, NestJS, DOM, API Node, @dw/*)
   {

@@ -35,7 +35,8 @@ export class SelfController {
     return this.key;
   }
 
-  get label(): string {
+  /** Nhãn nameplate hiện tại ("tên · Cấp n", chuỗi do app/ dịch qua GameText); cùng mẫu với người chơi khác. */
+  get nameplate(): string {
     return this.labelText;
   }
 

@@ -1,8 +1,9 @@
 // Bản giả `GameIoSocket` cho test của GameSocket (không mạng): ghi lại emit và ack, cho test tự phát event server,
 // mô phỏng hành vi của socket.io-client 4.8 mà GameSocket dựa vào: `disconnect()` khi đang nối phát `disconnect`
-// ('io client disconnect') đồng bộ; `auth` được gọi ở mỗi `connect()` (gói CONNECT).
-import type { ClientToServerEvents, HandshakeAuth, MapReadyPayload } from '@dw/shared';
-import type { AuthProvider, GameIoSocket } from '../game-socket-types';
+// ('io client disconnect') đồng bộ; `auth` được gọi ở mỗi `connect()` (gói CONNECT). Ack của `map:ready` nằm ở `acks`,
+// của `chat:send` ở `chatAcks` (mỗi ack trả lời được đúng một lần).
+import type { ClientToServerEvents, HandshakeAuth } from '@dw/shared';
+import type { AckEvent, AuthProvider, GameIoSocket } from '../game-socket-types';
 
 type Listener = (...args: unknown[]) => void;
 
@@ -12,7 +13,8 @@ export interface RecordedEmit {
 }
 
 export interface PendingAck {
-  readonly payload: MapReadyPayload;
+  readonly event: AckEvent;
+  readonly payload: unknown;
   readonly timeoutMs: number;
   /** Trả lời ack (giống server gọi callback). */
   reply(res: unknown): void;
@@ -24,7 +26,10 @@ export class FakeGameIo implements GameIoSocket {
   connected = false;
   readonly sendBuffer: unknown[] = [];
   readonly emits: RecordedEmit[] = [];
+  /** Ack đang chờ của `map:ready`. */
   readonly acks: PendingAck[] = [];
+  /** Ack đang chờ của `chat:send`. */
+  readonly chatAcks: PendingAck[] = [];
   /** `auth` mà GameSocket gửi ở mỗi gói CONNECT (theo thứ tự). */
   readonly authSent: HandshakeAuth[] = [];
   connectCalls = 0;
@@ -63,9 +68,9 @@ export class FakeGameIo implements GameIoSocket {
     if (!this.connected) this.sendBuffer.push([event, ...args]);
   }
 
-  emitWithAckTimeout(
-    event: 'map:ready',
-    payload: MapReadyPayload,
+  emitWithAckTimeout<E extends AckEvent>(
+    event: E,
+    payload: Parameters<ClientToServerEvents[E]>[0],
     timeoutMs: number,
     cb: (err: Error | null, res: unknown) => void,
   ): void {
@@ -76,7 +81,8 @@ export class FakeGameIo implements GameIoSocket {
       done = true;
       cb(err, res);
     };
-    this.acks.push({
+    (event === 'chat:send' ? this.chatAcks : this.acks).push({
+      event,
       payload,
       timeoutMs,
       reply: (res) => once(null, res),
@@ -113,5 +119,13 @@ export class FakeGameIo implements GameIoSocket {
     const ack = this.acks[this.acks.length - 1];
     if (ack === undefined) throw new Error('chưa có ack map:ready nào');
     return ack;
+  }
+
+  /** Trả lời ack `chat:send` mới nhất: `Error` = hết hạn chờ, giá trị khác = server gọi callback với giá trị đó. */
+  ackLast(res: unknown): void {
+    const ack = this.chatAcks[this.chatAcks.length - 1];
+    if (ack === undefined) throw new Error('chưa có ack chat:send nào');
+    if (res instanceof Error) ack.timeout();
+    else ack.reply(res);
   }
 }

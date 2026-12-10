@@ -27,6 +27,14 @@ describe('normalizeChatText', () => {
     expect(normalizeChatText('﻿abc­')).toBe('abc');
   });
 
+  it('xoá surrogate lẻ (Cs), giữ cặp surrogate hợp lệ (A-352)', () => {
+    expect(normalizeChatText('a\uD800b\uDC00c')).toBe('abc');
+    expect(normalizeChatText('\uDC00\uD800')).toBe(''); // hai nửa sai thứ tự: đều lẻ
+    expect(normalizeChatText('x😀y')).toBe('x😀y');
+    expect(normalizeChatText('😀'.slice(0, 1) + 'z')).toBe('z');
+    expect(checkChatText('\uD800'.repeat(CHAT_MAX_LEN))).toEqual({ ok: false, code: 'CHAT_EMPTY' });
+  });
+
   it('giữ tối đa 2 dấu kết hợp liên tiếp', () => {
     expect(normalizeChatText('x̀́̂̃̄y')).toBe('x̀́y');
     expect(normalizeChatText('x̀́y')).toBe('x̀́y');

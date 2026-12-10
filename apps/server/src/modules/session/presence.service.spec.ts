@@ -1,12 +1,12 @@
-// DATABASE.md mục 10.1, A-212: trường hash presence, PEXPIRE 60 000, ZADD/ZREM online:chars, làm mới mỗi 20 s,
-// xoá có điều kiện bằng script Lua (đúng tham số), lỗi làm mới chỉ log.
+// DATABASE.md mục 10.1, A-212, A-289: trường hash presence, PEXPIRE 60 000, ZADD/ZREM online:chars, làm mới mỗi 20 s
+// (owned theo bản vừa ghi), xoá có điều kiện bằng script Lua (đúng tham số) ở mọi lần gỡ entity trừ takeover, lỗi chỉ log.
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../../infra/config/app-config';
 import type { RedisService } from '../../infra/redis';
-import type { PlayerEntity, WorldService } from '../world';
+import type { LeaveCause, LeaveListener, PlayerEntity, WorldService } from '../world';
 import { PRESENCE_REMOVE_COMMAND, PRESENCE_REMOVE_LUA } from './presence.lua';
-import { ONLINE_CHARS_KEY, PresenceService, presenceKey } from './presence.service';
+import { ONLINE_CHARS_KEY, PRESENCE_NO_MATCH, PresenceService, presenceKey } from './presence.service';
 import { PRESENCE_REFRESH_MS, PRESENCE_TTL_MS } from './session.constants';
 
 Logger.overrideLogger(false);
@@ -42,10 +42,29 @@ function fakeRedis(execResult: () => Promise<Array<[Error | null, unknown]> | nu
 
 const config = { GAME_INSTANCE_ID: 'game-1' } as AppConfig;
 
-function service(redis: RedisService, entities: PlayerEntity[] = []): PresenceService {
-  const world = { forEachEntity: (fn: (e: PlayerEntity) => void) => entities.forEach(fn) } as unknown as WorldService;
-  return new PresenceService(redis, world, config);
+interface FakeWorld {
+  entities: PlayerEntity[];
+  leaveListeners: LeaveListener[];
 }
+
+function serviceWithWorld(redis: RedisService, entities: PlayerEntity[] = []): { svc: PresenceService; w: FakeWorld } {
+  const w: FakeWorld = { entities, leaveListeners: [] };
+  const world = {
+    forEachEntity: (fn: (e: PlayerEntity) => void) => w.entities.forEach(fn),
+    findByCharacter: (characterId: string) => w.entities.find((e) => e.characterId === characterId),
+    onLeave: (fn: LeaveListener) => w.leaveListeners.push(fn),
+  } as unknown as WorldService;
+  return { svc: new PresenceService(redis, world, config), w };
+}
+
+function service(redis: RedisService, entities: PlayerEntity[] = []): PresenceService {
+  return serviceWithWorld(redis, entities).svc;
+}
+
+const leaveOf = (w: FakeWorld, accountId: string, characterId: string, cause: LeaveCause): void => {
+  const e = { accountId, characterId } as unknown as PlayerEntity;
+  for (const fn of w.leaveListeners) fn(e, cause);
+};
 
 describe('PresenceService', () => {
   beforeEach(() => {
@@ -175,5 +194,102 @@ describe('PresenceService', () => {
     client.dwPresenceRemove.mockClear();
     await svc.removeAllOwned();
     expect(client.dwPresenceRemove.mock.calls).toEqual([['presence:acc:a1', 'online:chars', 's1', 'c1']]);
+  });
+
+  it('refreshAll ghi xong thì owned theo bản vừa ghi (socketId rỗng khi không socket)', async () => {
+    const entities = [
+      { accountId: 'a1', characterId: 'c1', link: { socket: { id: 's1' } }, instance: { mapId: 'dawn_village' } },
+      { accountId: 'a2', characterId: 'c2', link: null, instance: { mapId: 'windy_meadow' } },
+    ] as unknown as PlayerEntity[];
+    const { redis, client } = fakeRedis();
+    const svc = service(redis, entities);
+    await svc.write('a2', { socketId: 's2-dead', characterId: 'c2', mapId: 'windy_meadow', since: 5 });
+    await svc.refreshAll();
+    await svc.removeAllOwned();
+    expect(client.dwPresenceRemove.mock.calls).toEqual([
+      ['presence:acc:a2', 'online:chars', '', 'c2'],
+      ['presence:acc:a1', 'online:chars', 's1', 'c1'],
+    ]);
+  });
+
+  it('refreshAll: entity rời hoặc đổi socket trong lúc chờ MULTI → owned không bị ghi đè', async () => {
+    const e = { accountId: 'a1', characterId: 'c1', link: null, instance: { mapId: 'm' } };
+    let release: (v: Array<[Error | null, unknown]>) => void = () => undefined;
+    const { redis, client } = fakeRedis(() => new Promise((resolve) => (release = resolve)));
+    const { svc } = serviceWithWorld(redis, [e as unknown as PlayerEntity]);
+    const pending = svc.refreshAll();
+    e.link = { socket: { id: 's-new' } } as never;
+    release([]);
+    await pending;
+    await svc.removeAllOwned();
+    expect(client.dwPresenceRemove).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['rời RAM hẳn → xoá lại có điều kiện theo socketId lần làm mới vừa ghi', false, [['', 'c1']]],
+    ['đã có entity mới → không xoá thêm (bản ghi của entity mới sẽ ghi đè)', true, []],
+  ] as const)('refreshAll: nhân vật %s trong lúc chờ MULTI (A-316)', async (_name, replaced, again) => {
+    const e = { accountId: 'a1', characterId: 'c1', link: null, instance: { mapId: 'm' } };
+    let release: (v: Array<[Error | null, unknown]>) => void = () => undefined;
+    const { redis, client } = fakeRedis(() => new Promise((resolve) => (release = resolve)));
+    const { svc, w } = serviceWithWorld(redis, [e as unknown as PlayerEntity]);
+    const pending = svc.refreshAll(); // MULTI ghi socketId rỗng (LINKDEAD) đang chờ
+    const next = { ...e, link: { socket: { id: 's2' } } } as unknown as PlayerEntity;
+    w.entities.splice(0, 1, ...(replaced ? [next] : [])); // hết grace (hoặc takeover) trước khi MULTI xong
+    leaveOf(w, 'a1', 'c1', replaced ? 'takeover' : 'grace_expired');
+    release([]);
+    await pending;
+    await vi.advanceTimersByTimeAsync(0);
+    const first = replaced ? [] : [['presence:acc:a1', 'online:chars', PRESENCE_NO_MATCH, 'c1']];
+    const retry = again.map(([sid, c]) => ['presence:acc:a1', 'online:chars', sid, c]);
+    expect(client.dwPresenceRemove.mock.calls).toEqual([...first, ...retry]);
+  });
+
+  it.each(['grace_expired', 'client_disconnect', 'kicked', 'deleted', 'revoked'] as const)(
+    'onLeave %s → so-rồi-xoá với socketId tiến trình ghi gần nhất',
+    async (cause) => {
+      const { redis, client } = fakeRedis();
+      const { svc, w } = serviceWithWorld(redis);
+      await svc.write('acc', { socketId: 's1', characterId: 'c1', mapId: 'm', since: 1 });
+      leaveOf(w, 'acc', 'c1', cause);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(client.dwPresenceRemove.mock.calls).toEqual([['presence:acc:acc', 'online:chars', 's1', 'c1']]);
+      client.dwPresenceRemove.mockClear();
+      await svc.removeAllOwned();
+      expect(client.dwPresenceRemove).not.toHaveBeenCalled();
+    },
+  );
+
+  it('onLeave takeover → không gọi Redis (bản ghi của handshake mới ghi đè)', async () => {
+    const { redis, client } = fakeRedis();
+    const { svc, w } = serviceWithWorld(redis);
+    await svc.write('acc', { socketId: 's1', characterId: 'c1', mapId: 'm', since: 1 });
+    leaveOf(w, 'acc', 'c1', 'takeover');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(client.dwPresenceRemove).not.toHaveBeenCalled();
+  });
+
+  it('bản ghi của tài khoản trỏ nhân vật khác (hoặc không có) → socketId không khớp, chỉ ZREM nhân vật', async () => {
+    const { redis, client } = fakeRedis();
+    const { svc, w } = serviceWithWorld(redis);
+    await svc.write('acc', { socketId: 's2', characterId: 'c2', mapId: 'm', since: 1 });
+    leaveOf(w, 'acc', 'c1', 'grace_expired');
+    leaveOf(w, 'other', 'c9', 'deleted');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(client.dwPresenceRemove.mock.calls).toEqual([
+      ['presence:acc:acc', 'online:chars', PRESENCE_NO_MATCH, 'c1'],
+      ['presence:acc:other', 'online:chars', PRESENCE_NO_MATCH, 'c9'],
+    ]);
+    expect(PRESENCE_NO_MATCH).toBe('\u0000');
+  });
+
+  it('forgetEntity: Redis lỗi → log presence.write_failed, không ném', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn');
+    const { redis, client } = fakeRedis();
+    client.dwPresenceRemove.mockRejectedValueOnce(new Error('down'));
+    await expect(service(redis).forgetEntity('acc', 'c1')).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ msg: 'presence.write_failed', op: 'remove', accountId: 'acc', characterId: 'c1' }),
+    );
   });
 });

@@ -73,3 +73,28 @@ export function toWireFacing(db: DbFacing): Facing {
 export function toDbFacing(facingLeft: boolean): DbFacing {
   return facingLeft ? 'LEFT' : 'RIGHT';
 }
+
+/**
+ * Trường log của một bản chụp chưa lưu được (`persistence.unsaved_on_shutdown`, ARCHITECTURE.md mục 8.6 bước 3): đủ
+ * cột RAM sở hữu để khôi phục tay; toạ độ đặt tên `x`, `y`; bigint thành chuỗi thập phân (JSON không có bigint).
+ */
+export function runtimeSnapshotLogFields(s: CharacterRuntimeSnapshot): Record<string, string | number> {
+  return {
+    characterId: s.characterId,
+    mapId: s.mapId,
+    x: s.posX,
+    y: s.posY,
+    facing: s.facing,
+    hp: s.hp,
+    ki: s.ki,
+    level: s.level,
+    exp: s.exp.toString(),
+    power: s.power.toString(),
+    potential: s.potential.toString(),
+    hpPoints: s.hpPoints,
+    kiPoints: s.kiPoints,
+    atkPoints: s.atkPoints,
+    defPoints: s.defPoints,
+    playTimeSec: s.playTimeSec,
+  };
+}

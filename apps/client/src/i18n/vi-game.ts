@@ -1,9 +1,9 @@
-// Chuỗi tiếng Việt của màn Game (M3): tên map, màn chờ/khung lỗi, HUD, cửa sổ Thông tin nhân vật và Bản đồ thế giới,
+// Chuỗi tiếng Việt của màn Game: tên map, màn chờ/khung lỗi, HUD, cửa sổ Thông tin nhân vật và Bản đồ thế giới,
 // lớp phủ xoay máy. Tách khỏi vi.ts để mỗi file giữ dưới 300 dòng; vi.ts trải các nhóm này vào `vi`.
 // Chỉ số HP/KI/Tấn công/Phòng thủ/Chí mạng/Né tránh dùng lại `vi.character.stats`.
 import type { MapId } from '@dw/shared';
 
-/** Tên hiển thị của map theo `mapId`; unit test đối chiếu với thuộc tính `displayName` của từng `.tmj` (A-221). */
+/** Tên hiển thị của map theo `mapId`; unit test đối chiếu với thuộc tính `displayName` trong từng `.tmj` (A-221). */
 const maps: Readonly<Record<MapId, string>> = {
   dawn_village: 'Làng Bình Minh',
   windy_meadow: 'Đồng Cỏ Gió',
@@ -19,8 +19,10 @@ export const viGame = {
     backToSelect: 'Về chọn nhân vật',
     retry: 'Thử lại',
     reload: 'Tải lại trang',
+    /** Khung `game-error` khi socket đã đóng mà người chơi đóng cửa sổ Cài đặt sau lần đăng xuất lỗi (A-310). */
+    connectionClosed: 'Đã ngắt kết nối với máy chủ.',
     /** Nhãn trên đầu nhân vật trong Phaser (truyền vào game qua `GameText`, game/ không import i18n). */
-    nameplate: '{name} · Cấp {level}',
+    nameplate: '{player} · Cấp {level}',
   },
   hud: {
     hp: 'HP',
@@ -32,8 +34,10 @@ export const viGame = {
     pingUnknown: '— ms',
     characterButton: 'Nhân vật (C)',
     worldMapButton: 'Bản đồ (M)',
+    settingsButton: 'Cài đặt (O)',
     characterMenuItem: 'Nhân vật',
     worldMapMenuItem: 'Bản đồ thế giới',
+    settingsMenuItem: 'Cài đặt',
     menu: 'Menu',
     fullscreen: 'Toàn màn hình',
     exitFullscreen: 'Thoát toàn màn hình',

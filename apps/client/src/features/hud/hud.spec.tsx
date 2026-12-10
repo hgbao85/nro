@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-// HUD M3 (P1-44, NT1-33, NT1-21, A-226): thanh chỉ số khớp tuyệt đối `player:stats` (BigInt dạng chuỗi), thanh EXP
-// đầy ở cấp tối đa, mini-map theo `minimap:update`, tên map/khu/ping, bộ nút desktop khác chế độ cảm ứng, nút toàn
-// màn hình chỉ khi trình duyệt hỗ trợ. Cửa sổ Thông tin nhân vật / Bản đồ thế giới: hud-windows.spec.tsx.
+// HUD (P1-44, P1-46, NT1-33, NT1-21, A-226): thanh chỉ số khớp tuyệt đối `player:stats` (BigInt dạng chuỗi), thanh EXP
+// đầy ở cấp tối đa, mini-map theo `minimap:update`, tên map/khu/ping, bộ nút desktop (C/M/O, `aria-pressed`) khác chế
+// độ cảm ứng (ba mục cùng id trong `touch-menu`), nút toàn màn hình chỉ khi trình duyệt hỗ trợ. Cửa sổ Thông tin nhân
+// vật / Bản đồ thế giới: hud-windows.spec.tsx; cửa sổ Cài đặt: features/settings/settings-window.spec.tsx.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameEvents } from '../../game/bridge/game-events';
@@ -138,25 +139,40 @@ describe('Hud: chỉ số', () => {
 });
 
 describe('Hud: nút desktop và chế độ cảm ứng', () => {
-  it('desktop: hàng nút C/M bật tắt cửa sổ; không có btn-menu, touch-menu, btn-fullscreen', () => {
+  it('desktop: hàng nút C/M/O bật tắt cửa sổ; không có btn-menu, touch-menu, btn-fullscreen', () => {
     stubFullscreenEnabled(true);
     render(<Hud touchMode={false} />);
     enterWorld();
     const row = screen.getByTestId('hud-top-right');
+    expect(
+      within(row)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('data-testid')),
+    ).toEqual(['hud-btn-character', 'hud-btn-world-map', 'hud-btn-settings']);
     const character = within(row).getByTestId('hud-btn-character');
+    const settings = within(row).getByTestId('hud-btn-settings');
     expect(within(row).getByTestId('hud-btn-world-map').textContent).toBe(text.hud.worldMapButton);
     expect(character.textContent).toBe(text.hud.characterButton);
+    expect(settings.textContent).toBe(text.hud.settingsButton);
     for (const id of ['btn-menu', 'touch-menu', 'btn-fullscreen']) expect(screen.queryByTestId(id)).toBeNull();
     fireEvent.click(character);
     expect(hud().openWindow).toBe('character-info');
     expect(character.getAttribute('aria-pressed')).toBe('true');
+    expect(settings.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(character);
     expect(hud().openWindow).toBeNull();
     fireEvent.click(screen.getByTestId('hud-btn-world-map'));
     expect(hud().openWindow).toBe('world-map');
+    fireEvent.click(settings);
+    expect(hud().openWindow).toBe('settings');
+    expect(settings.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('hud-btn-world-map').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(settings);
+    expect(hud().openWindow).toBeNull();
+    expect(settings.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('cảm ứng: btn-menu mở touch-menu chứa đúng hud-btn-character / hud-btn-world-map; chọn mục hoặc Esc thì đóng', () => {
+  it('cảm ứng: btn-menu mở touch-menu chứa đúng ba nút cửa sổ; chọn mục hoặc Esc thì đóng', () => {
     render(<Hud touchMode />);
     enterWorld();
     expect(screen.queryByTestId('hud-btn-character')).toBeNull();
@@ -171,9 +187,16 @@ describe('Hud: nút desktop và chế độ cảm ứng', () => {
       within(menu)
         .getAllByRole('button')
         .map((b) => b.getAttribute('data-testid')),
-    ).toEqual(['hud-btn-character', 'hud-btn-world-map']);
+    ).toEqual(['hud-btn-character', 'hud-btn-world-map', 'hud-btn-settings']);
+    expect(within(menu).getByTestId('hud-btn-settings').textContent).toBe(text.hud.settingsMenuItem);
     fireEvent.click(within(menu).getByTestId('hud-btn-world-map'));
     expect(hud().openWindow).toBe('world-map');
+    expect(screen.queryByTestId('touch-menu')).toBeNull();
+    act(() => hud().closeWindow());
+    fireEvent.click(menuButton);
+    fireEvent.click(within(screen.getByTestId('touch-menu')).getByTestId('hud-btn-settings'));
+    expect(hud().openWindow).toBe('settings');
+    expect(hud().touchMenuOpen).toBe(false);
     expect(screen.queryByTestId('touch-menu')).toBeNull();
     act(() => hud().closeWindow());
     fireEvent.click(menuButton);
@@ -187,7 +210,7 @@ describe('Hud: nút desktop và chế độ cảm ứng', () => {
     stubFullscreenEnabled(true);
     const { unmount } = render(<Hud touchMode={false} />);
     enterWorld();
-    for (const id of ['hud-btn-character', 'hud-btn-world-map']) {
+    for (const id of ['hud-btn-character', 'hud-btn-world-map', 'hud-btn-settings']) {
       expect(fireEvent.mouseDown(screen.getByTestId(id)), id).toBe(false); // false = đã preventDefault
     }
     unmount();

@@ -1,4 +1,4 @@
-// Hình dạng `window.__DW_DEBUG__` (chỉ ở dev, D-18, ARCHITECTURE.md mục 16.3, A-229). E2E import bằng `import type`.
+// Hình dạng `window.__DW_DEBUG__` (chỉ ở dev, D-18, ARCHITECTURE.md mục 16.3, A-229, A-315). E2E import bằng `import type`.
 import type { ConnectionState } from '../../net/game-socket-types';
 import type { Vec2 } from '../bridge/game-events';
 
@@ -15,17 +15,32 @@ export interface DwDebugSelf {
   flags: number;
   /** y dự đoán sau mỗi bước cố định 50 ms gần nhất (tối đa 64, cũ → mới). */
   recentStepY: readonly number[];
+  /** Vị trí đang vẽ (dự đoán + offset làm mượt reconcile). */
+  render: Vec2;
+  /** Nhãn nameplate đang hiển thị ("tên · Cấp n"). */
+  nameplate: string;
+  nameplateVisible: boolean;
+  /** Số lần reconcile phải đặt thẳng (sai lệch ≥ RECONCILE_SNAP_PX). */
+  snaps: number;
 }
 
 export interface DwDebugEntity {
   eid: number;
   name: string;
-  x: number; // M3: = mẫu server mới nhất (nội suy ở M4, P1-43)
+  level: number;
+  /** Vị trí ĐÃ NỘI SUY đang vẽ (A-315). */
+  x: number;
   y: number;
+  /** Mẫu server mới nhất. */
   serverX: number;
   serverY: number;
   anim: number;
   flags: number;
+  mode: 'interp' | 'hold' | 'extrap' | 'snap';
+  /** null khi texture còn chờ sinh (tối đa 2 texture mới mỗi frame, A-306). */
+  textureKey: string | null;
+  nameplate: string;
+  nameplateVisible: boolean;
 }
 
 export interface DwDebugRect {
@@ -61,6 +76,79 @@ export interface DwDebugAudio {
   musicVolume: number;
   sfxVolume: number;
   sfxPlayed: number;
+  /** `GainNode.gain.value` của từng kênh; null trước khi mở khoá âm thanh. */
+  musicGain: number | null;
+  sfxGain: number | null;
+}
+
+export interface DwDebugViews {
+  active: number;
+  pooled: number;
+  pendingTextures: number;
+}
+
+export interface DwDebugInterp {
+  /** (arrivalTick(now) − renderTick) × TICK_MS; null trước session:welcome. */
+  bufferMs: number | null;
+  /** Mẫu độ trễ nội suy gần nhất đo lúc áp dụng snapshot (A-303). */
+  lastDelayMs: number | null;
+}
+
+export interface DwDebugSessionEnter {
+  reason: string;
+  mapId: string;
+  instanceId: string;
+  spawn: { x: number; y: number };
+}
+
+export interface DwDebugSession {
+  /** Số session:welcome của màn Game này. */
+  welcomes: number;
+  /** `resumed` của welcome gần nhất. */
+  resumed: boolean | null;
+  enter: DwDebugSessionEnter | null;
+}
+
+export interface DwDebugDistribution {
+  count: number;
+  min: number | null;
+  max: number | null;
+  mean: number | null;
+  p05: number | null;
+  p50: number | null;
+  p95: number | null;
+  /** Số mẫu vi phạm ngưỡng D-01 của chỉ số đó. */
+  over: number;
+}
+
+export interface DwDebugViolation {
+  metric: 'delay' | 'step' | 'fps' | 'drift';
+  subject: number | 'self';
+  value: number;
+  frame: number;
+  now: number;
+}
+
+export interface DwDebugSmoothness {
+  /** Lần đặt lại gần nhất (session:welcome, map:enter). */
+  sinceMs: number;
+  /** false trong 2 s khởi động sau mỗi lần đặt lại (A-304). */
+  measuring: boolean;
+  frames: number;
+  /** Đo lúc áp dụng snapshot (A-303); over = ngoài [70, 130]. */
+  interpDelayMs: DwDebugDistribution;
+  /** Công thức PROTOCOL mục 7.4 đọc mỗi frame — chỉ tham khảo (Q-18). */
+  interpDelayFrameMs: DwDebugDistribution;
+  /** Mọi cặp frame liên tiếp; over = > 32. */
+  stepPx: { self: DwDebugDistribution; others: DwDebugDistribution };
+  /** Trạng thái ổn định; over = > 33. */
+  driftPx: { self: DwDebugDistribution; others: DwDebugDistribution };
+  /** Mỗi cửa sổ 1 s; over = < 55. */
+  fps: DwDebugDistribution;
+  excluded: { spawn: number; teleport: number; welcome: number; mapEnter: number };
+  modes: { interp: number; hold: number; extrap: number; snap: number };
+  /** 50 vi phạm đầu tiên. */
+  violations: readonly DwDebugViolation[];
 }
 
 export interface DwDebugSnapshot {
@@ -69,6 +157,7 @@ export interface DwDebugSnapshot {
   readonly renderTick: number;
   readonly latestSnapshotTick: number;
   readonly self: DwDebugSelf | null;
+  /** x, y = vị trí đã nội suy đang vẽ; serverX/Y = mẫu server mới nhất (A-315). */
   readonly entities: ReadonlyArray<DwDebugEntity>;
   readonly fps: number;
   readonly pingMs: number | null; // null trước time:pong đầu tiên (A-229)
@@ -79,6 +168,14 @@ export interface DwDebugSnapshot {
   readonly camera: DwDebugCamera;
   readonly parallax: { far: DwDebugRect; near: DwDebugRect; skyFillH: number };
   readonly audio: DwDebugAudio;
+  /** Tăng 1 mỗi frame vẽ. */
+  readonly frame: number;
+  /** performance.now() của frame. */
+  readonly now: number;
+  readonly views: DwDebugViews;
+  readonly interp: DwDebugInterp;
+  readonly session: DwDebugSession;
+  readonly smoothness: DwDebugSmoothness;
 }
 
 export interface DebugSink {

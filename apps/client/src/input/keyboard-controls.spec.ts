@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// Bàn phím PC (P1-47, MASTER_SPEC Phần 18, A-224, A-308): bảng phím, preventDefault, ô nhập, Enter trên nút đang focus.
 import { Buttons } from '@dw/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InputState } from './input-state';
@@ -6,6 +7,7 @@ import {
   buttonForCode,
   commandForCode,
   installKeyboardControls,
+  isActivatableTarget,
   isEditableTarget,
   shouldPreventDefault,
   type KeyCommand,
@@ -85,6 +87,28 @@ describe('bảng phím', () => {
     expect(isEditableTarget(window)).toBe(false);
     expect(isEditableTarget(null)).toBe(false);
   });
+
+  it('isActivatableTarget: button, a[href], summary, role=button; không: a không href, div, input, window', () => {
+    const link = document.createElement('a');
+    link.setAttribute('href', '#map');
+    const roleButton = document.createElement('div');
+    roleButton.setAttribute('role', 'button');
+    for (const el of [document.createElement('button'), link, document.createElement('summary'), roleButton]) {
+      expect(isActivatableTarget(el)).toBe(true);
+    }
+    const roleOther = document.createElement('div');
+    roleOther.setAttribute('role', 'dialog');
+    for (const t of [
+      document.createElement('a'),
+      roleOther,
+      document.createElement('input'),
+      document.body,
+      window,
+      null,
+    ]) {
+      expect(isActivatableTarget(t)).toBe(false);
+    }
+  });
 });
 
 describe('installKeyboardControls', () => {
@@ -149,6 +173,39 @@ describe('installKeyboardControls', () => {
     expect(key('keydown', 'Space').defaultPrevented).toBe(true);
     expect(key('keydown', 'ArrowDown').defaultPrevented).toBe(true);
     expect(key('keydown', 'KeyD').defaultPrevented).toBe(false);
+  });
+
+  it('Enter ở màn chơi → lệnh chat + preventDefault; Enter lặp không phát lại lệnh', () => {
+    const e = key('keydown', 'Enter');
+    expect(e.defaultPrevented).toBe(true);
+    expect(key('keydown', 'Enter', { repeat: true }).defaultPrevented).toBe(true);
+    expect(commands).toEqual(['chat']);
+  });
+
+  it('Enter trên nút/liên kết/role=button đang focus → chỉ bấm nút đó: không lệnh, không preventDefault', () => {
+    const button = document.createElement('button');
+    const link = document.createElement('a');
+    link.setAttribute('href', '#x');
+    const roleButton = document.createElement('span');
+    roleButton.setAttribute('role', 'button');
+    roleButton.tabIndex = 0;
+    document.body.append(button, link, roleButton);
+    for (const el of [button, link, roleButton]) {
+      el.focus();
+      expect(key('keydown', 'Enter', {}, el).defaultPrevented).toBe(false);
+    }
+    expect(commands).toEqual([]);
+    key('keydown', 'KeyC', {}, button); // phím lệnh khác trên nút vẫn chạy như cũ
+    expect(commands).toEqual(['toggle-character-info']);
+  });
+
+  it('Enter trong ô nhập (ô chat) không tới đây: không lệnh, không preventDefault', () => {
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.focus();
+    expect(key('keydown', 'Enter', {}, field).defaultPrevented).toBe(false);
+    expect(key('keydown', 'Escape', {}, field).defaultPrevented).toBe(false);
+    expect(commands).toEqual([]);
   });
 
   it.each([

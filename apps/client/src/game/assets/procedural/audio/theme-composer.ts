@@ -2,8 +2,9 @@
 // giai điệu đi từng bậc theo câu 2 ô nhịp, phách mạnh rơi vào nốt của hợp âm, bass theo phách, pad giữ hợp âm.
 // Độ dài = số ô nhịp nguyên, mọi nốt kết thúc trước điểm lặp nên hai đầu vòng lặp đều về 0.
 import { createRng, hashSeed, type Rng } from '../prng';
-import { PROCEDURAL_AUDIO_SAMPLE_RATE, type GeneratedAudio } from './generated-audio';
-import { createSamples, fadeEdges, midiToFreq, normalizePeak, renderNote, type Voice } from './synth';
+import type { AudioPlan, PlannedNote } from './audio-job';
+import { PROCEDURAL_AUDIO_SAMPLE_RATE } from './generated-audio';
+import { midiToFreq, type Voice } from './synth';
 
 export interface ThemeSpec {
   readonly seed: string;
@@ -85,12 +86,12 @@ function composePhrase(spec: ThemeSpec, rng: Rng, chords: readonly [number, numb
   return notes;
 }
 
-export function composeTheme(spec: ThemeSpec): GeneratedAudio {
-  const sr = PROCEDURAL_AUDIO_SAMPLE_RATE;
+/** Kế hoạch của một bài (thứ tự nốt = thứ tự cộng dồn); mẫu được sinh bằng `createPlanJob` (audio-job.ts). */
+export function planTheme(spec: ThemeSpec): AudioPlan {
   const beatSec = 60 / spec.bpm;
   const barSec = beatSec * spec.beatsPerBar;
   const total = barSec * spec.bars;
-  const out = createSamples(total, sr);
+  const notes: PlannedNote[] = [];
   const rng = createRng(hashSeed(spec.seed));
   const [c0, c1, c2, c3] = spec.progression;
   // Câu 0 trên hợp âm của ô 1–2; câu 1 và 2 trên hợp âm của ô 3–4 (gọi PRNG theo đúng thứ tự này).
@@ -107,10 +108,9 @@ export function composeTheme(spec: ThemeSpec): GeneratedAudio {
     for (const n of phrase) {
       const start = sectionStart + n.beat * beatSec;
       const duration = Math.min(n.beats * beatSec * 0.9, total - start);
-      renderNote(out, sr, spec.lead, {
-        startSec: start,
-        durationSec: duration,
-        freq: midiToFreq(degreeToMidi(spec, n.degree)),
+      notes.push({
+        voice: spec.lead,
+        note: { startSec: start, durationSec: duration, freq: midiToFreq(degreeToMidi(spec, n.degree)) },
       });
     }
   }
@@ -121,19 +121,19 @@ export function composeTheme(spec: ThemeSpec): GeneratedAudio {
     const barStart = bar * barSec;
     for (let k = 0; k < spec.beatsPerBar; k++) {
       const midi = degreeToMidi(spec, chordRoot + (k % 2 === 0 ? 0 : 4)) - 24;
-      renderNote(out, sr, spec.bass, {
-        startSec: barStart + k * beatSec,
-        durationSec: beatSec * 0.85,
-        freq: midiToFreq(midi),
+      notes.push({
+        voice: spec.bass,
+        note: { startSec: barStart + k * beatSec, durationSec: beatSec * 0.85, freq: midiToFreq(midi) },
       });
     }
     for (const step of [0, 2, 4]) {
       const midi = degreeToMidi(spec, chordRoot + step) - 12;
-      renderNote(out, sr, spec.pad, { startSec: barStart, durationSec: barSec - 0.02, freq: midiToFreq(midi) });
+      notes.push({
+        voice: spec.pad,
+        note: { startSec: barStart, durationSec: barSec - 0.02, freq: midiToFreq(midi) },
+      });
     }
   }
 
-  normalizePeak(out, 0.7);
-  fadeEdges(out, sr, 0.005);
-  return { sampleRate: sr, samples: out, loop: true };
+  return { sampleRate: PROCEDURAL_AUDIO_SAMPLE_RATE, seconds: total, notes, peak: 0.7, fadeSec: 0.005, loop: true };
 }

@@ -2,9 +2,9 @@
 // thắng, D-10), lập kế hoạch từ RAM, rồi kiểm sức chứa (bỏ qua khi resume; takeover trừ chỗ entity sắp gỡ, A-197).
 // Dùng ở lần lập đầu (HandshakeService) và lần lập lại duy nhất của bước 10 (SessionAttacher).
 import type { MapId } from '@dw/shared';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { type AppConfig, InjectConfig } from '../../infra/config/app-config';
-import { GAME_CLOCK, type GameClock, WorldService } from '../world';
+import { WorldService } from '../world';
 import type { HandshakeDeadline } from './handshake-deadline';
 import { HandshakeRejection } from './handshake-rejection';
 import { PresenceService } from './presence.service';
@@ -24,7 +24,6 @@ export class SessionPlanStep {
     private readonly presence: PresenceService,
     private readonly registry: SessionRegistry,
     private readonly world: WorldService,
-    @Inject(GAME_CLOCK) private readonly clock: GameClock,
     @InjectConfig() private readonly config: AppConfig,
   ) {}
 
@@ -42,7 +41,6 @@ export class SessionPlanStep {
     return planSession({
       accountId: input.accountId,
       characterId: input.characterId,
-      nowMs: this.clock.now(),
       current: this.registry.currentForAccount(input.accountId),
       entities: this.world.findByAccount(input.accountId),
     });

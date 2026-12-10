@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { CharacterModule } from '../character';
 import { MovementModule } from '../movement';
 import { AccountLocks } from './account-locks';
+import { AutosavePhase } from './autosave.phase';
 import { GAME_CLOCK, realClock } from './clock';
 import { EidAllocator } from './eid-allocator';
 import { GameLoopService } from './game-loop.service';
@@ -18,8 +19,9 @@ import { WorldTransport } from './world-transport';
 import { WorldService } from './world.service';
 
 /**
- * `modules/world` (P1-27..P1-30, P1-32): entity, khu, game loop 20 Hz và các phase của tick, lưu trạng thái RAM.
- * Phụ thuộc map (module global), movement, character, config, audit; không bao giờ import session (S2.4).
+ * `modules/world` (P1-27..P1-30, P1-32..P1-34): entity, khu, game loop 20 Hz và các phase của tick (gồm autosave,
+ * hết grace LINKDEAD), lưu trạng thái RAM. Phụ thuộc map (module global), movement, character, config, audit; không
+ * bao giờ import session hay chat: các module đó phản ứng qua listener (`WorldService.onLeave`).
  */
 @Module({
   imports: [MovementModule, CharacterModule],
@@ -36,6 +38,7 @@ import { WorldService } from './world.service';
     SimulationPhase,
     TransferPhase,
     OutboundPhase,
+    AutosavePhase,
     HousekeepingPhase,
     GameLoopService,
     WorldService,

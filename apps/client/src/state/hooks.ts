@@ -2,6 +2,7 @@
 // lần gọi), nếu không React sẽ render lại vô hạn.
 import { useStore } from 'zustand';
 import { characterStore, type CharacterStoreState } from './character-store';
+import { chatStore, type ChatStoreState } from './chat-store';
 import { hudStore, type HudStoreState } from './hud-store';
 import { screenStore, type ScreenStoreState } from './screen-store';
 import { sessionStore, type SessionStoreState } from './session-store';
@@ -17,3 +18,4 @@ export const useHudStore = <T>(selector: (s: HudStoreState) => T): T => useStore
 export const useSystemNoticeStore = <T>(selector: (s: SystemNoticeStoreState) => T): T =>
   useStore(systemNoticeStore, selector);
 export const useSettingsStore = <T>(selector: (s: SettingsStoreState) => T): T => useStore(settingsStore, selector);
+export const useChatStore = <T>(selector: (s: ChatStoreState) => T): T => useStore(chatStore, selector);

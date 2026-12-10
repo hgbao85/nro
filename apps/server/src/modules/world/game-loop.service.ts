@@ -1,5 +1,5 @@
 // Game loop 20 Hz (ARCHITECTURE.md mục 8.1–8.3, D-05). `runTick` chạy đồng bộ các phase theo thứ tự cố định:
-//   1 lifecycle → 2 simulation → 3 transfer → 4 outbound → 5 (P1-33 autosave) → 6 housekeeping → 7 metrics.
+//   1 lifecycle → 2 simulation → 3 transfer → 4 outbound → 5 autosave → 6 housekeeping → 7 metrics.
 // Lỗi của một phase được log `tick.error` và không làm dừng loop; việc hoãn (`defer`: kick, gỡ entity) luôn chạy sau
 // khi `inTick = false`. `tickFloat` (A-195) = tick + (now − mốc lý thuyết của tick) / TICK_MS, tuyến tính theo đồng hồ.
 import { TICK_MS } from '@dw/shared';
@@ -7,6 +7,7 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplica
 import { describeError } from '../../common/utils/describe-error';
 import { type AppConfig, InjectConfig } from '../../infra/config/app-config';
 import { InputProcessor } from '../movement';
+import { AutosavePhase } from './autosave.phase';
 import { GAME_CLOCK, type GameClock } from './clock';
 import { DriftCorrectedScheduler } from './drift-corrected-scheduler';
 import { HousekeepingPhase } from './housekeeping.phase';
@@ -15,26 +16,12 @@ import { MetricsService } from './metrics.service';
 import { OutboundPhase } from './outbound.phase';
 import { PlayerDirectory } from './player-directory';
 import { SimulationPhase } from './simulation.phase';
+import { ThrottledCounter } from './throttled-counter';
 import type { TickContext, TickPhase } from './tick-context';
 import { TransferPhase } from './transfer.phase';
-import { TICK_OVERRUN_MS, TICK_SLOW_LOG_MIN_INTERVAL_MS, TICK_SLOW_MS } from './world.constants';
+import { TICK_OVERRUN_MS, TICK_SLOW_MS } from './world.constants';
 
 type NamedPhase = readonly [name: string, phase: TickPhase];
-
-/** Ghi log tối đa 1 dòng mỗi TICK_SLOW_LOG_MIN_INTERVAL_MS, kèm số lần dồn từ dòng trước. */
-class ThrottledCounter {
-  private count = 0;
-  private lastLogAt = Number.NEGATIVE_INFINITY;
-
-  hit(nowMs: number): number | null {
-    this.count += 1;
-    if (nowMs - this.lastLogAt < TICK_SLOW_LOG_MIN_INTERVAL_MS) return null;
-    const count = this.count;
-    this.count = 0;
-    this.lastLogAt = nowMs;
-    return count;
-  }
-}
 
 @Injectable()
 export class GameLoopService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -58,6 +45,7 @@ export class GameLoopService implements OnApplicationBootstrap, OnApplicationShu
     simulationPhase: SimulationPhase,
     transferPhase: TransferPhase,
     outboundPhase: OutboundPhase,
+    autosavePhase: AutosavePhase,
     housekeepingPhase: HousekeepingPhase,
   ) {
     this.slotAt = clock.now();
@@ -66,7 +54,7 @@ export class GameLoopService implements OnApplicationBootstrap, OnApplicationShu
       ['simulation', simulationPhase],
       ['transfer', transferPhase],
       ['outbound', outboundPhase],
-      // 5: P1-33 AutosavePhase (tick % SAVE_SLOTS === e.saveOffsetTick && e.dirty)
+      ['autosave', autosavePhase],
       ['housekeeping', housekeepingPhase],
     ];
   }

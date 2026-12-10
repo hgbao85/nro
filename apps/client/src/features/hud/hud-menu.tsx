@@ -1,6 +1,7 @@
-// Hàng nút cửa sổ của HUD trên desktop (MASTER_SPEC Phần 17 dòng 10, 12): Nhân vật (C) và Bản đồ (M). Bấm lại nút
-// của cửa sổ đang mở thì đóng (giống phím tắt). Ở chế độ cảm ứng hàng này không render; hai nút cùng id nằm trong
-// `touch-menu` (A-226). Bấm chuột không đưa focus vào nút (A-274). M4 thêm nút Cài đặt (O).
+// Hàng nút cửa sổ của HUD trên desktop (MASTER_SPEC Phần 17 dòng 10, 12 và "Cài đặt"): Nhân vật (C), Bản đồ (M),
+// Cài đặt (O). Bấm lại nút của cửa sổ đang mở thì đóng (giống phím tắt); `aria-pressed` cho biết cửa sổ đang mở. Ở chế
+// độ cảm ứng hàng này không render; ba nút cùng id nằm trong `touch-menu` (A-226). Bấm chuột không đưa focus vào nút
+// (A-274).
 import { vi } from '../../i18n/vi';
 import { hudStore, type HudWindow } from '../../state/hud-store';
 import { useHudStore } from '../../state/hooks';
@@ -15,11 +16,13 @@ export interface HudWindowButton {
 export const HUD_WINDOW_BUTTONS: readonly HudWindowButton[] = [
   { target: 'character-info', testId: 'hud-btn-character' },
   { target: 'world-map', testId: 'hud-btn-world-map' },
+  { target: 'settings', testId: 'hud-btn-settings' },
 ];
 
 const DESKTOP_LABEL: Readonly<Record<HudWindow, string>> = {
   'character-info': vi.hud.characterButton,
   'world-map': vi.hud.worldMapButton,
+  settings: vi.hud.settingsButton,
 };
 
 export function HudMenu() {

@@ -1,4 +1,4 @@
-import { EntityFlags, INPUT_BUDGET_START, type MapReadyPayload } from '@dw/shared';
+import { Buttons, EntityFlags, INPUT_BUDGET_START, type MapReadyPayload } from '@dw/shared';
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fnv1a32 } from '../../common/utils/fnv1a32';
@@ -6,15 +6,18 @@ import { loadConfig } from '../../infra/config/load-config';
 import { type CharacterPlayRow, toWireFacing } from '../character';
 import { MapService, readMapSources } from '../map';
 import { InputProcessor, inputProcessorOptions } from '../movement';
+import { AccountLocks } from './account-locks';
 import { EidAllocator } from './eid-allocator';
 import type { GameLoopService } from './game-loop.service';
 import type { GameSocket } from './game-socket.types';
+import { LifecyclePhase } from './lifecycle.phase';
 import { MapInstanceManager } from './map-instance-manager';
 import type { PersistenceService } from './persistence.service';
 import { PlayerDirectory } from './player-directory';
 import type { PlayerEntity } from './player-entity';
 import type { PlayerLink } from './player-link';
-import { WorldService } from './world.service';
+import type { TickContext } from './tick-context';
+import { type LeaveCause, WorldService } from './world.service';
 
 const maps = new MapService(readMapSources());
 const APPEARANCE = { gender: 'MALE', hairStyle: 1, hairColor: 2, outfitColor: 0 } as const;
@@ -68,6 +71,8 @@ function setup() {
   const directory = new PlayerDirectory();
   const loop = { inTick: false, defer: vi.fn((fn: () => void) => fn()) };
   const persistence = { enqueue: vi.fn(), onGone: vi.fn() };
+  const locks = new AccountLocks();
+  const lifecycle = new LifecyclePhase(instances, locks);
   const world = new WorldService(
     directory,
     instances,
@@ -75,23 +80,49 @@ function setup() {
     loop as unknown as GameLoopService,
     persistence as unknown as PersistenceService,
     new InputProcessor(inputProcessorOptions(config.INPUT_MAX_PER_SEC)),
+    lifecycle,
     clock,
     config,
   );
+  /** Một bước 1 của tick tại `clock.t`; các việc hoãn chạy sau khi `run` trả về (như GameLoopService). */
+  const tickLifecycle = (): void => {
+    const deferred: Array<() => void> = [];
+    const ctx: TickContext = {
+      tick: 1,
+      nowMs: clock.t,
+      snapshotDue: false,
+      transfers: [],
+      defer: (fn) => deferred.push(fn),
+    };
+    loop.inTick = true;
+    lifecycle.run(ctx);
+    loop.inTick = false;
+    for (const fn of deferred) fn();
+  };
   const enter = (r: CharacterPlayRow = row()): PlayerEntity => {
     const position = maps.resolveLoadPosition({ mapId: r.mapId, x: r.posX, y: r.posY, facing: toWireFacing(r.facing) });
     const instance = instances.reserve(position.map.mapId);
     if (instance === null) throw new Error('đầy');
     return world.enterFresh({ row: r, position, instance, appearance: { ...APPEARANCE } });
   };
-  return { world, clock, instances, directory, loop, persistence, enter };
+  return { world, clock, instances, directory, loop, persistence, enter, locks, tickLifecycle };
+}
+
+/** Entity đã vào game (ACTIVE, có socket, trong room và lưới AOI). */
+function activeEntity(world: WorldService, e: PlayerEntity): FakeLink {
+  const link = fakeLink();
+  world.attachLink(e, link, 'login', []);
+  world.handleMapReady(e, link, { mapId: e.instance.mapId, instanceId: e.instance.instanceId });
+  return link;
 }
 
 describe('WorldService (S10.6, S13)', () => {
   let warn: ReturnType<typeof vi.spyOn>;
+  let error: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
   });
 
@@ -115,6 +146,8 @@ describe('WorldService (S10.6, S13)', () => {
     expect(a.saveOffsetTick).toBe(fnv1a32(a.characterId) % 200);
     expect(a.points).toEqual({ hp: 1, ki: 2, atk: 3, def: 4 });
     expect(a.dirty).toBe(false);
+    expect(a.chatSends.stamps).toEqual([]);
+    expect(b.chatSends).not.toBe(a.chatSends);
   });
 
   it('enterFresh: cấp luôn tính lại từ EXP; lệch thì đánh dấu cần lưu và log character.level_fixed (A-208)', () => {
@@ -164,6 +197,98 @@ describe('WorldService (S10.6, S13)', () => {
     const loading = enter(row({ accountId: 'acc-3' }));
     world.attachLink(loading, fakeLink(), 'resume', []);
     expect(loading.lifecycle).toBe('LOADING');
+  });
+
+  it('detachLink: ACTIVE → LINKDEAD + cờ, rời room, xoá hàng đợi input, hẹn grace; vẫn trong khu và lưới AOI', () => {
+    const { world, enter, instances } = setup();
+    const e = enter();
+    const link = activeEntity(world, e);
+    e.input.queue.push([1, Buttons.RIGHT], [2, Buttons.RIGHT]);
+    e.input.budget = 7;
+    world.detachLink(e, link, 15_000);
+    expect(e).toMatchObject({ lifecycle: 'LINKDEAD', link: null, linkdeadUntil: 15_000 });
+    expect(e.flags & EntityFlags.LINKDEAD).toBe(EntityFlags.LINKDEAD);
+    expect(link.leave).toHaveBeenCalledWith('map:dawn_village:1');
+    expect(e.input.queue).toEqual([]);
+    expect(e.input.budget).toBe(INPUT_BUDGET_START);
+    expect(world.findByCharacter(e.characterId)).toBe(e);
+    expect(instances.get('dawn_village:1')?.isVisible(e)).toBe(true);
+  });
+
+  it('detachLink: LOADING giữ LOADING (A-286); link khác → không làm gì; cấm trong tick', () => {
+    const { world, enter, loop } = setup();
+    const e = enter();
+    const link = fakeLink();
+    world.attachLink(e, link, 'login', []);
+    world.detachLink(e, fakeLink(), 15_000);
+    expect(e).toMatchObject({ link, linkdeadUntil: null, lifecycle: 'LOADING' });
+    world.detachLink(e, link, 15_000);
+    expect(e).toMatchObject({ link: null, linkdeadUntil: 15_000, lifecycle: 'LOADING' });
+    expect(e.flags & EntityFlags.LINKDEAD).toBe(0);
+    loop.inTick = true;
+    expect(() => world.detachLink(e, link, 1)).toThrow();
+  });
+
+  it('attachLink xoá linkdeadUntil cho entity LINKDEAD và LOADING không socket (huỷ hẹn gỡ)', () => {
+    const { world, enter } = setup();
+    const dead = enter();
+    world.detachLink(dead, activeEntity(world, dead), 15_000);
+    world.attachLink(dead, fakeLink(), 'resume', []);
+    expect(dead).toMatchObject({ lifecycle: 'LINKDEAD', linkdeadUntil: null });
+    const loading = enter(row({ accountId: 'acc-4' }));
+    const l = fakeLink();
+    world.attachLink(loading, l, 'login', []);
+    world.detachLink(loading, l, 15_000);
+    world.attachLink(loading, fakeLink(), 'resume', []);
+    expect(loading).toMatchObject({ lifecycle: 'LOADING', linkdeadUntil: null });
+  });
+
+  it("hết grace: leave('grace_expired') sau tick, chỉ khi vẫn không socket và còn trong danh bạ", async () => {
+    const { world, enter, clock, persistence, locks, tickLifecycle } = setup();
+    const causes: LeaveCause[] = [];
+    world.onLeave((_e, cause) => causes.push(cause));
+    const e = enter();
+    world.detachLink(e, activeEntity(world, e), clock.t + 10_000);
+    clock.t += 9_999;
+    tickLifecycle();
+    expect(world.findByCharacter(e.characterId)).toBe(e);
+    clock.t += 1;
+    let release = (): void => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const held = locks.runExclusive(e.accountId, () => gate);
+    tickLifecycle();
+    expect(world.findByCharacter(e.characterId)).toBe(e);
+    release();
+    await held;
+    tickLifecycle();
+    expect(world.findByCharacter(e.characterId)).toBeUndefined();
+    expect(causes).toEqual(['grace_expired']);
+    expect(persistence.enqueue).toHaveBeenCalledTimes(1);
+    // Entity đã gắn lại socket hoặc đã bị gỡ: grace listener không làm gì.
+    const back = enter(row({ accountId: 'acc-5' }));
+    world.detachLink(back, activeEntity(world, back), clock.t);
+    world.attachLink(back, fakeLink(), 'resume', []);
+    tickLifecycle();
+    expect(world.findByCharacter(back.characterId)).toBe(back);
+    expect(causes).toEqual(['grace_expired']);
+  });
+
+  it('onLeave: listener nhận (e, cause) theo thứ tự đăng ký; listener throw → log, listener sau vẫn chạy', () => {
+    const { world, enter } = setup();
+    const seen: string[] = [];
+    world.onLeave((x, cause) => seen.push(`a:${x.eid}:${cause}:${world.findByCharacter(x.characterId) === undefined}`));
+    world.onLeave(() => {
+      throw new Error('hỏng');
+    });
+    world.onLeave((x, cause) => seen.push(`c:${x.eid}:${cause}`));
+    const e = enter();
+    world.leave(e, 'revoked');
+    world.leave(e, 'kicked');
+    expect(seen).toEqual([`a:${e.eid}:revoked:true`, `c:${e.eid}:revoked`]);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ msg: 'world.leave_listener_failed', cause: 'revoked', characterId: e.characterId }),
+    );
   });
 
   it('handleMapReady: socket cũ → INTERNAL; sai map/khu → MAP_MISMATCH; khớp → kích hoạt; gửi trùng → chỉ readyReceived', () => {

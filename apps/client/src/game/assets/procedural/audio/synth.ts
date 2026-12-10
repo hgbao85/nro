@@ -74,40 +74,77 @@ export function createSamples(seconds: number, sampleRate: number): Float32Array
   return new Float32Array(Math.max(1, Math.round(seconds * sampleRate)));
 }
 
-/** Cộng một nốt vào `out`; phần vượt cuối mảng bị cắt (nốt phải tự kết thúc trước đó để về 0). */
-export function renderNote(out: Float32Array, sampleRate: number, voice: Voice, note: Note, rng?: Rng): void {
-  const t = table();
-  const osc = oscillator(voice.wave, rng);
-  const start = Math.round(note.startSec * sampleRate);
-  const length = Math.round(note.durationSec * sampleRate);
-  const attack = Math.max(1, Math.round(voice.attackSec * sampleRate));
-  const release = Math.max(1, Math.round(voice.releaseSec * sampleRate));
-  const freqStep = ((note.endFreq ?? note.freq) - note.freq) / Math.max(1, length);
-  const decayMul = voice.decayPerSec > 0 ? Math.exp(-voice.decayPerSec / sampleRate) : 1;
-  let decay = 1;
-  let freq = note.freq;
-  let cycle = 0;
-  const end = Math.min(length, out.length - start);
-  for (let i = Math.max(0, -start); i < end; i++) {
-    const rise = i < attack ? i / attack : 1;
-    const left = length - 1 - i;
-    const fall = left < release ? left / release : 1;
-    const idx = start + i;
-    out[idx] = (out[idx] ?? 0) + voice.gain * rise * fall * decay * osc(t, cycle);
-    decay *= decayMul;
-    freq += freqStep;
-    cycle += freq / sampleRate;
-    if (cycle >= 1) cycle -= Math.floor(cycle);
-  }
-}
+/**
+ * Cộng một nốt vào `out` theo từng đoạn (`render(max)`); phần vượt cuối mảng bị cắt (nốt phải tự kết thúc trước đó để
+ * về 0). Trạng thái dao động được giữ giữa hai đoạn và phép tính theo đúng thứ tự của một lượt, nên chia bao nhiêu
+ * đoạn cũng ra cùng từng mẫu (A-257).
+ */
+export class NoteCursor {
+  private readonly t = table();
+  private readonly osc: Osc;
+  private readonly gain: number;
+  private readonly start: number;
+  private readonly length: number;
+  private readonly attack: number;
+  private readonly release: number;
+  private readonly freqStep: number;
+  private readonly decayMul: number;
+  private readonly end: number;
+  private i: number;
+  private decay = 1;
+  private freq: number;
+  private cycle = 0;
 
-/** Đưa đỉnh |mẫu| về `peak` (≤ 1). */
-export function normalizePeak(samples: Float32Array, peak: number): void {
-  let max = 0;
-  for (const v of samples) max = Math.max(max, Math.abs(v));
-  if (max === 0) return;
-  const k = peak / max;
-  for (let i = 0; i < samples.length; i++) samples[i] = (samples[i] ?? 0) * k;
+  constructor(
+    private readonly out: Float32Array,
+    private readonly sampleRate: number,
+    voice: Voice,
+    note: Note,
+    rng?: Rng,
+  ) {
+    this.osc = oscillator(voice.wave, rng);
+    this.gain = voice.gain;
+    this.start = Math.round(note.startSec * sampleRate);
+    this.length = Math.round(note.durationSec * sampleRate);
+    this.attack = Math.max(1, Math.round(voice.attackSec * sampleRate));
+    this.release = Math.max(1, Math.round(voice.releaseSec * sampleRate));
+    this.freqStep = ((note.endFreq ?? note.freq) - note.freq) / Math.max(1, this.length);
+    this.decayMul = voice.decayPerSec > 0 ? Math.exp(-voice.decayPerSec / sampleRate) : 1;
+    this.freq = note.freq;
+    this.end = Math.min(this.length, out.length - this.start);
+    this.i = Math.max(0, -this.start);
+  }
+
+  get done(): boolean {
+    return this.i >= this.end;
+  }
+
+  /** Vẽ tiếp tối đa `max` mẫu; trả số mẫu đã vẽ. */
+  render(max: number): number {
+    const { out, t, osc, gain, start, length, attack, release, freqStep, decayMul, sampleRate } = this;
+    const from = this.i;
+    const stop = Math.min(this.end, from + max);
+    let decay = this.decay;
+    let freq = this.freq;
+    let cycle = this.cycle;
+    let i = from;
+    for (; i < stop; i++) {
+      const rise = i < attack ? i / attack : 1;
+      const left = length - 1 - i;
+      const fall = left < release ? left / release : 1;
+      const idx = start + i;
+      out[idx] = (out[idx] ?? 0) + gain * rise * fall * decay * osc(t, cycle);
+      decay *= decayMul;
+      freq += freqStep;
+      cycle += freq / sampleRate;
+      if (cycle >= 1) cycle -= Math.floor(cycle);
+    }
+    this.i = i;
+    this.decay = decay;
+    this.freq = freq;
+    this.cycle = cycle;
+    return i - from;
+  }
 }
 
 /** Vuốt tuyến tính về 0 ở hai đầu (mép vòng lặp không có tiếng tách). */

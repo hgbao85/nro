@@ -5,7 +5,8 @@
 // 1 ≤ ΔackSeq ≤ MAX_INPUTS_PER_TICK: cặp như vậy không chứa input bị bỏ do tràn hàng đợi (tràn nghĩa là hàng đợi
 // ≥ INPUT_QUEUE_MAX nên tick lấy đủ MAX_INPUTS_PER_TICK input, ΔackSeq ≥ MAX_INPUTS_PER_TICK + 1), và Δx phải đúng bằng
 // n bước, 0 ≤ n ≤ ΔackSeq (ΔackSeq − n input bị bỏ vì vượt ngân sách). Số đo không phụ thuộc nhịp frame, độ trễ mạng
-// hay việc input tới thành đợt (T4).
+// hay việc input tới thành đợt.
+import { expect } from '@playwright/test';
 import { sharedGame, sharedNet } from './shared';
 import type { SocketFrameLog } from './socket-frames';
 
@@ -129,4 +130,60 @@ export function expectedJumpApex(): number {
     vy = next;
   }
   return -minY;
+}
+
+/**
+ * Chờ tới khi snapshot của server (từ frame `from`) cho thấy nhân vật đã thôi chạy theo `vx` (có mẫu đứng đất vx 0 sau
+ * một mẫu đứng đất vx = `vx`) rồi trả mọi mẫu: frame của Playwright có thể tới trễ vài giây khi máy bận (QA-P1-12),
+ * nên không đo ngay sau khi nhả phím hay nhấc ngón.
+ */
+export async function waitServerStopped(
+  frames: SocketFrameLog,
+  from: number,
+  vx: number,
+  timeoutMs: number,
+): Promise<SelfSample[]> {
+  let samples: SelfSample[] = [];
+  await expect
+    .poll(
+      () => {
+        samples = selfSamples(frames, from);
+        const moved = samples.findIndex((s) => isGrounded(s) && s.vx === vx);
+        return moved >= 0 && samples.slice(moved).some((s) => isGrounded(s) && s.vx === 0);
+      },
+      { timeout: timeoutMs, message: `snapshot server: chạy với vx ${vx} rồi dừng` },
+    )
+    .toBe(true);
+  return samples;
+}
+
+/** Số input (≈ 1 s) server phải xử lý thêm sau lúc dự đoán tiếp đất trước khi kết luận server không nhảy. */
+const JUMP_SETTLE_INPUTS = 20;
+
+/**
+ * Chờ snapshot server (từ frame `from`) cho thấy cú nhảy: rời đất rồi tiếp đất lại (`jumped`). Hoặc kết thúc khi server
+ * đã xử lý mọi input tới lúc dự đoán tiếp đất (`landedSeq` = ackSeq + số input chờ ack lúc đó) thêm
+ * JUMP_SETTLE_INPUTS mà vẫn không rời đất: input nhảy đã bị bỏ vì tới server thành đợt (hàng đợi tràn hoặc vượt ngân
+ * sách, D-35, xảy ra khi máy quá tải), lượt đó chưa đủ điều kiện kết luận (QA-P1-12).
+ */
+export async function waitServerJump(
+  frames: SocketFrameLog,
+  from: number,
+  landedSeq: number,
+  timeoutMs: number,
+): Promise<{ samples: SelfSample[]; jumped: boolean }> {
+  let samples: SelfSample[] = [];
+  let jumped = false;
+  await expect
+    .poll(
+      () => {
+        samples = selfSamples(frames, from);
+        const up = samples.findIndex((s) => !isGrounded(s));
+        jumped = up >= 0 && samples.slice(up).some((s) => isGrounded(s));
+        return jumped || samples.some((s) => s.ackSeq >= landedSeq + JUMP_SETTLE_INPUTS);
+      },
+      { timeout: timeoutMs, message: 'snapshot server: nhảy xong, hoặc đã xử lý hết input của lượt nhảy' },
+    )
+    .toBe(true);
+  return { samples, jumped };
 }

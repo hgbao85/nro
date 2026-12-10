@@ -1,6 +1,12 @@
 // GameSocketPort giả cho test của runtime: test tự phát event server, mở/đóng cổng gameplay, đếm handler còn đăng ký.
+// Game không gửi chat; `sendChat` chỉ ghi lại chữ và trả `OFFLINE` khi cổng đóng (để thoả cổng chung).
 import type { MapReadyPayload, ServerToClientEvents } from '@dw/shared';
-import type { ConnectionState, GameServerEventName, GameSocketPort } from '../../../net/game-socket-types';
+import type {
+  ChatSendResult,
+  ConnectionState,
+  GameServerEventName,
+  GameSocketPort,
+} from '../../../net/game-socket-types';
 
 type AnyHandler = (...args: never[]) => void;
 
@@ -11,6 +17,7 @@ export class FakeGameSocket implements GameSocketPort {
   gateOpen = false;
   readonly inputs: [number, number][] = [];
   readonly readies: MapReadyPayload[] = [];
+  readonly chats: string[] = [];
   private readonly handlers = new Map<string, Set<AnyHandler>>();
   private readonly gates = new Set<(open: boolean) => void>();
   private readonly conns = new Set<(state: ConnectionState, attempt: number) => void>();
@@ -50,6 +57,12 @@ export class FakeGameSocket implements GameSocketPort {
 
   sendMapReady(payload: MapReadyPayload): void {
     this.readies.push(payload);
+  }
+
+  sendChat(text: string): Promise<ChatSendResult> {
+    if (!this.gateOpen) return Promise.resolve({ ok: false, code: 'OFFLINE' });
+    this.chats.push(text);
+    return Promise.resolve({ ok: true });
   }
 
   /** Server gửi một event. */

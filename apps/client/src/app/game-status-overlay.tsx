@@ -1,13 +1,13 @@
 // Lớp phủ trạng thái của màn Game (C3.5): màn chờ `game-loading` tới khi thế giới hiện lần đầu; khung `game-error`
-// khi có lỗi chặn (bản cũ, máy chủ lỗi, không tải được map, không tải được chunk), mỗi loại chỉ có các nút làm được
-// thật (D-07): tải lại trang, thử lại, về Chọn nhân vật.
+// khi có lỗi chặn (bản cũ, máy chủ lỗi, không tải được map, không tải được chunk, socket đã đóng sau lần đăng xuất lỗi
+// A-310), mỗi loại chỉ có các nút làm được thật (D-07): tải lại trang, thử lại, về Chọn nhân vật.
 import { vi } from '../i18n/vi';
 import { useHudStore } from '../state/hooks';
 import type { HudFatal } from '../state/hud-store';
-import { showScreen } from '../state/screen-store';
 import { Button } from '../ui/button';
 import { FormMessage } from '../ui/form-message';
 import { Panel } from '../ui/panel';
+import { leaveToCharacterSelect } from './game-exit';
 import type { GameSessionView } from './game-session';
 
 interface FatalView {
@@ -27,12 +27,14 @@ function viewOf(fatal: HudFatal): FatalView {
       return { message: vi.game.mapLoadFailed, reload: false, retry: true, back: true };
     case 'chunk':
       return { message: vi.game.loadFailed, reload: true, retry: false, back: false };
+    case 'closed':
+      return { message: vi.game.connectionClosed, reload: false, retry: true, back: true };
   }
 }
 
 export interface GameStatusOverlayProps {
   /** null khi phiên chưa dựng xong (chưa có gì để thử lại). */
-  session: GameSessionView | null;
+  session: Pick<GameSessionView, 'retryNow'> | null;
 }
 
 export function GameStatusOverlay({ session }: GameStatusOverlayProps) {
@@ -66,7 +68,7 @@ export function GameStatusOverlay({ session }: GameStatusOverlayProps) {
             </Button>
           )}
           {view.back && (
-            <Button variant="secondary" testId="game-back" onClick={() => showScreen('character-select')}>
+            <Button variant="secondary" testId="game-back" onClick={() => leaveToCharacterSelect()}>
               {vi.game.backToSelect}
             </Button>
           )}

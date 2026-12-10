@@ -146,6 +146,21 @@ describe('PredictionSystem — reconcile', () => {
     expect(h.prediction.renderPosition(t).x).toBeCloseTo(x0 + 80, 6);
   });
 
+  it('snapCount chỉ tăng khi lệch ≥ RECONCILE_SNAP_PX (64 px); serverFlags là cờ self của snapshot', () => {
+    const h = harness();
+    enterAndRun(h, 3);
+    expect(h.prediction.snapCount).toBe(0);
+    expect(h.prediction.serverFlags).toBe(physicsFlags(h.prediction.predicted)); // cờ của spawn trước snapshot đầu
+    h.prediction.reconcile(snapshotOf(h.prediction.predicted, 3, 63));
+    expect(h.prediction.snapCount).toBe(0);
+    h.prediction.reconcile(snapshotOf(h.prediction.predicted, 3, 64));
+    expect(h.prediction.snapCount).toBe(1);
+    const p = h.prediction.predicted;
+    h.prediction.reconcile([101, 3, [p.x, p.y, p.vx, p.vy, EntityFlags.FACING_LEFT], []]);
+    expect(h.prediction.serverFlags).toBe(EntityFlags.FACING_LEFT);
+    expect(h.prediction.corrections).toBe(2);
+  });
+
   it('lệch 1 px chỉ tăng corrections, không tăng correctionsOver2Px', () => {
     const h = harness();
     enterAndRun(h, 2);

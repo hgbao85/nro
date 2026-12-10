@@ -1,8 +1,8 @@
 // HUD của màn Game (P1-44, MASTER_SPEC Phần 17, C10.1): lớp React phủ trên canvas, chỉ bắt chạm ở các nút
 // (`pointer-events: none` cho phần còn lại). Ẩn hoàn toàn tới khi có `player:stats` đầu tiên.
 // - `hud-top-left`: tên + cấp, thanh HP/KI/EXP.
-// - `hud-top-right`: mini-map, tên map + khu + ping, hàng nút: desktop là Nhân vật (C) / Bản đồ (M); chế độ cảm ứng
-//   chỉ có nút toàn màn hình (khi trình duyệt hỗ trợ).
+// - `hud-top-right`: mini-map, tên map + khu + ping, hàng nút: desktop là Nhân vật (C) / Bản đồ (M) / Cài đặt (O);
+//   chế độ cảm ứng chỉ có nút toàn màn hình (khi trình duyệt hỗ trợ).
 // - Chế độ cảm ứng: `btn-menu` + `touch-menu` ở góc dưới phải, ngay trên `btn-jump` (A-226).
 // Chế độ cảm ứng nhận qua prop từ `app/` (features/ không import input/).
 import { useHudStore } from '../../state/hooks';

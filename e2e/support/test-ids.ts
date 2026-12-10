@@ -52,7 +52,7 @@ export const TID = {
   charLogout: 'char-logout',
 
   // Tạo nhân vật — tài liệu
-  charCreateName: 'char-create-name',
+  charCreateName: /* ô nhập */ 'char-create-name', // tên 3–16 ký tự (D-15)
   charCreateGenderMale: 'char-create-gender-male',
   charCreateGenderFemale: 'char-create-gender-female',
   // Tạo nhân vật — đề xuất
@@ -64,7 +64,8 @@ export const TID = {
   charSelectNotice: 'char-select-notice',
 
   // Màn Game — tài liệu (D-18, MASTER_SPEC Phần 17/18, ARCHITECTURE.md mục 16.3).
-  // Đã bỏ ở M3: `game-character` (nút "Đổi nhân vật" của màn Game tạm M2, A-165); không còn lối thoát trong game (SD-3).
+  // Đã bỏ ở M3: `game-character` (nút "Đổi nhân vật" của màn Game tạm M2, A-165). Lối thoát trong game nằm trong cửa sổ
+  // Cài đặt ("Về chọn nhân vật", "Đăng xuất", A-310) và `kicked-dialog` (A-312).
   gameScreen: 'game-screen',
   gameHost: 'game-host', // phần tử chứa canvas Phaser
   hudHpBar: 'hud-hp-bar', // role=progressbar, data-value/data-max = hp/hpMax của player:stats
@@ -101,10 +102,58 @@ export const TID = {
   worldMapNode: 'world-map-node', // data-map-id; nút hiện tại có aria-current="location"
   worldMapCurrent: 'world-map-current', // nằm trong `world-map-node` của map hiện tại
   btnMenu: 'btn-menu', // 48×48, chỉ ở chế độ cảm ứng; MASTER_SPEC Phần 18 ghi "—" (A-226)
-  touchMenu: 'touch-menu', // chứa đúng `hud-btn-character` và `hud-btn-world-map`
+  touchMenu: 'touch-menu', // chứa đúng `hud-btn-character`, `hud-btn-world-map`, `hud-btn-settings` (C8.4)
   btnFullscreen: 'btn-fullscreen', // chỉ ở chế độ cảm ứng và khi document.fullscreenEnabled (A-92, A-226)
   joystickBase: 'joystick-base', // hiện tại điểm chạm
   joystickKnob: 'joystick-knob',
+
+  // M4 — tài liệu (D-18, A-92, AR-16; C10)
+  hudBtnSettings: 'hud-btn-settings', // phím O; ở chế độ cảm ứng nằm trong `touch-menu`
+  chatInput: 'chat-input',
+  chatSend: 'chat-send',
+  chatLog: 'chat-log', // role=log, chỉ có khi khung chat mở rộng
+  reconnectOverlay: 'reconnect-overlay', // data-state reconnecting|reconnected, data-cause, data-attempt
+  reconnectRetry: 'reconnect-retry', // chỉ sau 60 s mất kết nối (AR-16)
+  kickedDialog: 'kicked-dialog', // data-reason KICKED_ELSEWHERE|KICKED_VIOLATION|KICKED_IDLE
+  settingsMusicVolume: 'settings-music-volume', // <input type=range> 0–100
+  settingsSfxVolume: 'settings-sfx-volume',
+  // M4 — mới (A-315)
+  chat: 'chat', // gốc khung chat; data-expanded "true"/"false", data-touch-mode
+  chatToggle: 'chat-toggle', // aria-expanded
+  chatUnread: 'chat-unread', // data-value
+  chatPeek: 'chat-peek', // xem nhanh khi thu gọn (không bắt chuột/chạm)
+  chatPeekLine: 'chat-peek-line',
+  chatLine: 'chat-line', // data-channel map|system, data-from-eid, data-mine
+  chatLineFrom: 'chat-line-from', // "tên:" (vi.chat.from)
+  chatLineText: 'chat-line-text',
+  chatCounter: 'chat-counter', // data-value, data-max, data-over
+  chatNotice: 'chat-notice', // role=status; data-code, data-until (performance.now() của trang)
+  settingsWindow: 'settings-window',
+  settingsWindowClose: 'settings-window-close',
+  settingsMusicVolumeValue: 'settings-music-volume-value', // "{v}%"
+  settingsSfxVolumeValue: 'settings-sfx-volume-value',
+  settingsShowNames: 'settings-show-names', // checkbox
+  settingsControlMode: 'settings-control-mode', // radio group
+  settingsControlModeAuto: 'settings-control-mode-auto',
+  settingsControlModePc: 'settings-control-mode-pc',
+  settingsControlModeMobile: 'settings-control-mode-mobile',
+  settingsToCharacterSelect: 'settings-to-character-select',
+  settingsLogout: 'settings-logout',
+  settingsError: 'settings-error',
+  reconnectOverlayMessage: 'reconnect-overlay-message',
+  kickedDialogClose: 'kicked-dialog-close',
+  kickedDialogMessage: 'kicked-dialog-message',
+  kickedDialogBack: 'kicked-dialog-back',
+  kickedDialogReenter: 'kicked-dialog-reenter', // chỉ khi data-reason = KICKED_IDLE
+
+  // Các màn ngoài game mà spec NT1-34 quét (đã có từ M2)
+  loginScreen: 'login-screen',
+  registerScreen: 'register-screen',
+  forgotScreen: 'forgot-screen',
+  resetScreen: 'reset-screen',
+  maintenanceScreen: 'maintenance-screen',
+  charSelectScreen: 'char-select-screen',
+  charCreateScreen: 'char-create-screen',
 } as const;
 
 /** Tài liệu (A-235): một ô của cửa sổ Thông tin nhân vật, mang `data-value` là giá trị thô. */
@@ -115,17 +164,63 @@ export function characterInfoField(field: CharacterInfoField): string {
   return `character-info-${field}`;
 }
 
-/** Dành cho M4 (P1-45, P1-46, P1-49), KHÔNG được render ở M3 (D-07): spec kiểm chúng không có trong DOM. */
-export const M4_RESERVED_TIDS = [
-  'hud-btn-settings',
-  'settings-music-volume',
-  'settings-sfx-volume',
-  'chat-input',
-  'chat-send',
-  'chat-log',
-  'reconnect-overlay',
-  'reconnect-retry',
-  'kicked-dialog',
+/**
+ * NT1-34, D-07 (C10): không màn nào được render phần tử cho tính năng chưa có ở GĐ1 (đánh thường, kỹ năng, túi đồ,
+ * nhiệm vụ, cửa hàng, đệ tử, bạn bè, bang hội, tổ đội, giao dịch), kể cả disabled hay ẩn. `data-testid` bị coi là vi
+ * phạm khi một đoạn (tách theo `-`) nằm trong danh sách này.
+ */
+export const FORBIDDEN_FEATURE_TIDS = [
+  'attack',
+  'skill',
+  'skills',
+  'inventory',
+  'bag',
+  'quest',
+  'quests',
+  'shop',
+  'store',
+  'pet',
+  'disciple',
+  'friend',
+  'friends',
+  'guild',
+  'clan',
+  'party',
+  'team',
+  'trade',
+] as const;
+
+/**
+ * Nhãn (chữ của nút/liên kết, `aria-label`, `title`) bị cấm, so không phân biệt hoa thường. Tiếng Việt so theo chuỗi
+ * con có dấu; tiếng Anh so theo ranh giới từ (`FORBIDDEN_FEATURE_LABEL_WORDS`).
+ */
+export const FORBIDDEN_FEATURE_LABELS = [
+  'đánh thường',
+  'tấn công',
+  'kỹ năng',
+  'túi đồ',
+  'hành trang',
+  'nhiệm vụ',
+  'cửa hàng',
+  'đệ tử',
+  'thú cưng',
+  'bạn bè',
+  'bang hội',
+  'tổ đội',
+  'giao dịch',
+] as const;
+
+export const FORBIDDEN_FEATURE_LABEL_WORDS = [
+  'attack',
+  'skill',
+  'inventory',
+  'quest',
+  'shop',
+  'pet',
+  'friend',
+  'guild',
+  'party',
+  'trade',
 ] as const;
 
 export type RaceTestKey = 'human' | 'spirit' | 'blood';

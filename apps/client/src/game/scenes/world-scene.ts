@@ -1,8 +1,10 @@
-// Scene thế giới (ARCHITECTURE.md mục 6.4, C5.2): cài đặt WorldPort cho runtime; mỗi frame theo đúng thứ tự
-// (1) runtime.frame → prediction; (2) chỗ của M4 (nội suy + view thực thể khác); (3) vị trí/anim/hướng của mình
-// (bỏ qua khi đang đóng băng); (4) camera tự tính → setZoom/setScroll → parallax; (5) nameplate, debug, mini-map.
+// Scene thế giới (ARCHITECTURE.md mục 6.4, C5.2, C3.8): cài đặt WorldPort cho runtime; mỗi frame theo đúng thứ tự
+// (1) runtime.frame → prediction + nội suy entity khác; (2) EntityRegistry đồng bộ view người chơi khác (pool);
+// (3) vị trí/anim/hướng của mình (bỏ qua khi đang đóng băng); (4) camera tự tính → setZoom/setScroll → parallax;
+// (5) nameplate, debug, mini-map.
 import Phaser from 'phaser';
 import type { CharacterTextureKey } from '../assets/texture-keys';
+import { EntityRegistry } from '../entities/entity-registry';
 import { PlayerView } from '../entities/player-view';
 import type { ViewportSize } from '../game-types';
 import type { SceneFrameInfo } from '../runtime/debug-recorder';
@@ -32,6 +34,7 @@ export class WorldScene extends Phaser.Scene implements WorldPort {
   private mapView: WorldMapView | null = null;
   private parallax: ParallaxLayers | null = null;
   private selfView: PlayerView | null = null;
+  private otherViews: EntityRegistry<PlayerView> | null = null;
   private boundKey: CharacterTextureKey | null = null;
   private frozen = false;
   private cam: CameraFrame | null = null;
@@ -50,6 +53,7 @@ export class WorldScene extends Phaser.Scene implements WorldPort {
     mapH: 0,
     textureCount: 0,
     fps: 0,
+    views: { active: 0, pooled: 0 },
   };
 
   constructor(private readonly deps: WorldSceneDeps) {
@@ -60,6 +64,7 @@ export class WorldScene extends Phaser.Scene implements WorldPort {
   create(): void {
     this.cameras.main.setRoundPixels(false); // scroll đã làm tròn theo pixel thiết bị (camera-system)
     this.selfView = new PlayerView(this);
+    this.otherViews = new EntityRegistry(() => new PlayerView(this)); // cấp sẵn 32 view (mỗi view một Text, A-306)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
     this.deps.onCreate();
   }
@@ -74,7 +79,8 @@ export class WorldScene extends Phaser.Scene implements WorldPort {
     if (source === null) return;
     const now = performance.now();
     const frame = source.frame(now); // (1)
-    // (2) M4: interpolation-system + view thực thể khác
+    const otherViews = this.otherViews;
+    otherViews?.sync(frame.others, frame.showNames, this.cam?.zoom ?? 1); // (2)
     const self = frame.self;
     const view = this.selfView;
     if (!this.frozen && self !== null && view !== null && this.mapView !== null) {
@@ -86,7 +92,7 @@ export class WorldScene extends Phaser.Scene implements WorldPort {
       view.setVisible(true);
       this.followCamera(self.x, self.y); // (4)
       view.setLabel(self.label); // (5) nameplate (chữ chỉ vẽ lại khi đổi)
-      view.setLabelVisible(self.showLabel);
+      view.setLabelVisible(frame.showNames);
     }
     this.info.camera = this.cam;
     this.info.parallax = this.layout;
@@ -94,6 +100,8 @@ export class WorldScene extends Phaser.Scene implements WorldPort {
     this.info.mapH = this.mapH;
     this.info.textureCount = this.textureCount();
     this.info.fps = this.fpsMeter.frame(now); // khung thật sự vẽ (sau FramePacer, A-271)
+    this.info.views.active = otherViews?.activeCount ?? 0;
+    this.info.views.pooled = otherViews?.pooledCount ?? 0;
     source.endFrame(now, this.info); // (5) debug + mini-map
   }
 
@@ -162,8 +170,10 @@ export class WorldScene extends Phaser.Scene implements WorldPort {
     this.mapView?.destroy();
     this.parallax?.destroy();
     this.selfView?.destroy();
+    this.otherViews?.destroy();
     this.mapView = null;
     this.parallax = null;
     this.selfView = null;
+    this.otherViews = null;
   }
 }

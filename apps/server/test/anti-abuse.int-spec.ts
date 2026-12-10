@@ -1,9 +1,9 @@
-// P1-26 chống lạm dụng trên socket thật (PROTOCOL.md mục 3.2–3.6, 5.3–5.6, 9; D-08, D-29, A-200, A-201, A-202, SD-2;
-// TC-P1-AC-01..04): cổng trạng thái, allowlist, zod, seq, rate limit theo event, ack đúng một lần, `error` ≤ 1/s/mã,
-// 10 vi phạm → kick + audit, message quá 1 KB đóng transport rồi lưu + gỡ entity.
-import { Buttons, type WorldSnapshot } from '@dw/shared';
-import { Logger } from '@nestjs/common';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+// P1-26 chống lạm dụng trên socket thật (PROTOCOL.md mục 3.2–3.5, 5.3–5.6, 9; D-08, D-29, A-200, A-201, A-202;
+// TC-P1-AC-01..03): cổng trạng thái (chat:send trước map:ready → NOT_IN_GAME, sau → phát được), allowlist, zod, seq,
+// rate limit theo event, ack đúng một lần, `error` ≤ 1/s/mã, 10 vi phạm → kick + audit. Message quá 1 KB (TC-P1-AC-04,
+// transport đóng → LINKDEAD) ở reconnect.int-spec.ts.
+import { Buttons, type ChatMessagePayload, type WorldSnapshot } from '@dw/shared';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaService } from '../src/infra/prisma/prisma.service';
 import { AuditService } from '../src/modules/audit';
 import { WorldService } from '../src/modules/world';
@@ -70,17 +70,16 @@ describe('cổng trạng thái (D-29)', () => {
     expect(errorsOf(c)).toEqual([]);
   });
 
-  it('chat:send trước map:ready → ack NOT_IN_GAME; sau map:ready → ack INTERNAL, không tính vi phạm (SD-2)', async () => {
+  it('chat:send trước map:ready → ack NOT_IN_GAME; sau map:ready → ack ok + chat:message kênh map', async () => {
     const { c, enter } = await join(false);
     expect(await emitWithAck(c.socket, 'chat:send', { channel: 'map', text: 'chào' })).toEqual({
       ok: false,
       code: 'NOT_IN_GAME',
     });
     await emitWithAck(c.socket, 'map:ready', { mapId: enter.mapId, instanceId: enter.instanceId });
-    expect(await emitWithAck(c.socket, 'chat:send', { channel: 'map', text: 'chào' })).toEqual({
-      ok: false,
-      code: 'INTERNAL',
-    });
+    expect(await emitWithAck(c.socket, 'chat:send', { channel: 'map', text: 'chào' })).toEqual({ ok: true });
+    const line = await c.waitFor('chat:message', (p) => (p as ChatMessagePayload).channel === 'map');
+    expect(line).toMatchObject({ channel: 'map', text: 'chào' });
   });
 });
 
@@ -157,24 +156,5 @@ describe('vi phạm và kick (D-08)', () => {
     const audit = await prisma.auditLog.findFirst({ where: { action: 'session.kick', targetId: accountId } });
     expect(audit).toMatchObject({ actorAccountId: accountId, characterId, targetType: 'account' });
     expect(audit?.metadata).toEqual({ reason: 'PROTOCOL_VIOLATION', counts: { UNKNOWN_EVENT: 10 } });
-  });
-});
-
-describe('message quá 1 KB (TC-P1-AC-04)', () => {
-  it('message 2 KB qua websocket → transport đóng, log PAYLOAD_TOO_LARGE, entity được lưu và gỡ', async () => {
-    const warn = vi.spyOn(Logger.prototype, 'warn');
-    const { c, accountId, characterId, enter } = await join(true, false);
-    await c.sendInputs(Buttons.RIGHT, 10, 50);
-    await waitFor(() => Promise.resolve((lastSnapshot(c)?.[2][0] ?? 0) > enter.spawn.x + 30), 5_000);
-    c.socket.emit('chat:send', { channel: 'map', text: 'x'.repeat(2_048) });
-    await waitFor(() => Promise.resolve(!c.socket.connected), 3_000);
-    await waitFor(() => Promise.resolve(t.app.get(WorldService).findByAccount(accountId).length === 0), 3_000);
-    await waitFor(async () => {
-      const row = await prisma.character.findUniqueOrThrow({ where: { id: characterId }, select: { posX: true } });
-      return row.posX > enter.spawn.x;
-    }, 2_000);
-    expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ msg: 'protocol_violation', code: 'PAYLOAD_TOO_LARGE' }),
-    );
   });
 });

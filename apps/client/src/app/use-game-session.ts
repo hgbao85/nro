@@ -1,38 +1,21 @@
 // Vòng đời một phiên chơi trong màn Game (C3.2): nạp chunk Phaser và chunk socket bằng import động (AR-22), dựng
 // game vào `host`, gắn bàn phím/khung nhìn/vòng đời trang, rồi mới kết nối (game đăng ký nghe event trước `connect()`).
-// Một effect, an toàn với StrictMode (cờ `cancelled`): lần chạy bị huỷ giữa chừng tự gỡ phần đã dựng.
+// Một effect, an toàn với StrictMode (cờ `cancelled`): lần chạy bị huỷ giữa chừng tự gỡ phần đã dựng. Rời màn thì xoá
+// state của màn Game (HUD, toast, chat: mỗi lần vào màn Game khung chat thu gọn và trống, A-307).
 import { useEffect, useState, type RefObject } from 'react';
 import { gameEvents } from '../game/bridge/game-events';
 import type { GameHandle } from '../game/game-types';
 import { inputState } from '../input/input-state';
-import { installKeyboardControls, type KeyCommand } from '../input/keyboard-controls';
+import { installKeyboardControls } from '../input/keyboard-controls';
 import { setActiveGameConnection } from '../net/game-connection-registry';
 import { characterStore } from '../state/character-store';
+import { chatStore } from '../state/chat-store';
 import { hudStore } from '../state/hud-store';
 import { showScreen } from '../state/screen-store';
 import { systemNoticeStore } from '../state/system-notice-store';
 import type { GameSession, GameSessionView } from './game-session';
+import { runKeyCommand } from './key-commands';
 import { readViewport, watchViewport } from './viewport-watch';
-
-/** Phím lệnh của HUD (C9.2). `chat` và `toggle-settings` chưa có tính năng ở M3 nên không làm gì (D-07). */
-function runKeyCommand(command: KeyCommand): void {
-  const hud = hudStore.getState();
-  if (hud.fatal !== null) return;
-  switch (command) {
-    case 'toggle-character-info':
-      hud.toggleWindow('character-info');
-      return;
-    case 'toggle-world-map':
-      hud.toggleWindow('world-map');
-      return;
-    case 'close-window':
-      hud.closeWindow();
-      hud.setTouchMenuOpen(false);
-      return;
-    default:
-      return;
-  }
-}
 
 export function useGameSession(host: RefObject<HTMLDivElement | null>): GameSessionView | null {
   const [view, setView] = useState<GameSessionView | null>(null);
@@ -69,7 +52,7 @@ export function useGameSession(host: RefObject<HTMLDivElement | null>): GameSess
         started = await game.startGame(el, created.gameDeps(bootViewport));
       } catch (err) {
         console.error('[game] không khởi động được', err);
-        created.close('leave');
+        created.dispose();
         if (!cancelled) hudStore.getState().setFatal({ kind: 'chunk' });
         return;
       }
@@ -79,7 +62,7 @@ export function useGameSession(host: RefObject<HTMLDivElement | null>): GameSess
       }
       handle = started;
       detach.push(
-        installKeyboardControls({ win: window, doc: document, input: inputState, onCommand: runKeyCommand }),
+        installKeyboardControls({ win: window, doc: document, input: inputState, onCommand: (c) => runKeyCommand(c) }),
         watchViewport(el, (v) => gameEvents.emit('ui:viewport', v), bootViewport),
         created.attachPageLifecycle(window),
       );
@@ -91,12 +74,13 @@ export function useGameSession(host: RefObject<HTMLDivElement | null>): GameSess
 
     return () => {
       cancelled = true;
-      session?.close('leave');
+      session?.dispose();
       for (const off of detach.reverse()) off();
       handle?.destroy();
       inputState.reset();
       hudStore.getState().reset();
       systemNoticeStore.getState().reset();
+      chatStore.getState().reset();
       setActiveGameConnection(null);
     };
   }, [host]);

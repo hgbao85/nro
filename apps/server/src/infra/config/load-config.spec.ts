@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
+import { CHAT_MAX_LEN, CHAT_RAW_MAX_LEN, checkChatText } from '@dw/shared';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DEV_DATABASE_URL,
@@ -11,7 +12,15 @@ import {
   TEST_REDIS_URL,
 } from './dev-defaults';
 import { envSchema } from './env.schema';
-import { ConfigError, loadConfig, loadConfigOrExit, redisDbIndexOf, REQUIRED_IN_PRODUCTION } from './load-config';
+import {
+  CHAT_FRAME_OVERHEAD_BYTES,
+  chatFrameViolations,
+  ConfigError,
+  loadConfig,
+  loadConfigOrExit,
+  redisDbIndexOf,
+  REQUIRED_IN_PRODUCTION,
+} from './load-config';
 
 const PROD_OK: Record<string, string> = {
   NODE_ENV: 'production',
@@ -119,6 +128,43 @@ describe('loadConfig', () => {
     );
     expect(err.variables).toEqual(['CORS_ORIGINS', 'LOG_LEVEL', 'PORT']);
     expect(err.message).not.toContain('javascript');
+  });
+
+  it('CHAT_MAX_LEN tối đa CHAT_RAW_MAX_LEN / 2 = 200 (tin đã chuẩn hoá luôn lọt zod), 201 → ConfigError', () => {
+    expect(CHAT_RAW_MAX_LEN / 2).toBe(200);
+    expect(loadConfig({ CHAT_MAX_LEN: '200' }).CHAT_MAX_LEN).toBe(200);
+    expect(configErrorOf(() => loadConfig({ CHAT_MAX_LEN: '201' })).variables).toEqual(['CHAT_MAX_LEN']);
+  });
+
+  it('tin chat dài nhất (4 byte mỗi code point) phải vừa SOCKET_MAX_PAYLOAD_BYTES (D-08, A-352)', () => {
+    expect(chatFrameViolations({ CHAT_MAX_LEN: 200, SOCKET_MAX_PAYLOAD_BYTES: 1024 })).toEqual([]);
+    expect(chatFrameViolations({ CHAT_MAX_LEN: 200, SOCKET_MAX_PAYLOAD_BYTES: 864 })).toEqual([]);
+    expect(chatFrameViolations({ CHAT_MAX_LEN: 200, SOCKET_MAX_PAYLOAD_BYTES: 863 })).toEqual([
+      'CHAT_MAX_LEN',
+      'SOCKET_MAX_PAYLOAD_BYTES',
+    ]);
+    expect(configErrorOf(() => loadConfig({ SOCKET_MAX_PAYLOAD_BYTES: '512' })).variables).toEqual([
+      'CHAT_MAX_LEN',
+      'SOCKET_MAX_PAYLOAD_BYTES',
+    ]);
+    expect(loadConfig({ SOCKET_MAX_PAYLOAD_BYTES: '512', CHAT_MAX_LEN: '100' }).CHAT_MAX_LEN).toBe(100);
+    // Khung thật lớn nhất: 200 emoji (4 byte UTF-8 mỗi emoji), ackId 10 chữ số
+    const frame = `42/game,1234567890${JSON.stringify(['chat:send', { channel: 'map', text: '😀'.repeat(200) }])}`;
+    expect(Buffer.byteLength(frame)).toBeLessThanOrEqual(200 * 4 + CHAT_FRAME_OVERHEAD_BYTES);
+  });
+
+  it.each([
+    ['surrogate lẻ (JSON mã hoá 6 byte)', '\uD800'.repeat(CHAT_RAW_MAX_LEN / 2)],
+    ['surrogate lẻ xen chữ', 'a\uDC00'.repeat(CHAT_RAW_MAX_LEN / 2)],
+    ['nửa cặp emoji', `${'😀'.repeat(100)}${'\uD83D'.repeat(100)}`],
+    ['ngoặc kép và gạch chéo ngược (JSON mã hoá 2 byte)', '"\\'.repeat(CHAT_RAW_MAX_LEN / 4)],
+  ])('tin mà checkChatText nhận (%s) luôn vừa CHAT_MAX_LEN × 4 + 64 byte (A-352)', (_name, raw) => {
+    const checked = checkChatText(raw, CHAT_MAX_LEN);
+    if (!checked.ok) return;
+    const payload = JSON.stringify(['chat:send', { channel: 'map', text: checked.text }]);
+    expect(Buffer.byteLength(`42/game,1234567890${payload}`)).toBeLessThanOrEqual(
+      CHAT_MAX_LEN * 4 + CHAT_FRAME_OVERHEAD_BYTES,
+    );
   });
 
   it('DEV_TOOLS chỉ bật khi NODE_ENV=development (D-16)', () => {

@@ -8,9 +8,12 @@ import { TID } from './support/test-ids';
 import {
   apiErrorCode,
   expectCharacterList,
+  APP_READY_TIMEOUT_MS,
   gotoLogin,
   loginViaUi,
   logoutViaUi,
+  openApp,
+  reloadApp,
   signInWithCharacters,
   submitLogin,
   waitForApi,
@@ -112,15 +115,15 @@ test.describe('Tài khoản', () => {
       storageState: { cookies: sessionState.cookies.filter((c) => c.expires > 0), origins: sessionState.origins },
     });
     const restartedPage = await restarted.newPage();
-    await restartedPage.goto('/');
-    await expect(restartedPage.getByTestId(TID.loginUsername)).toBeVisible();
+    await openApp(restartedPage);
+    await expect(restartedPage.getByTestId(TID.loginUsername)).toBeVisible({ timeout: APP_READY_TIMEOUT_MS });
     await restarted.close();
 
     // Đăng xuất (D-30): xoá cookie, tải lại không còn phiên
     await logoutViaUi(page);
     expect(await refreshCookie(page.context())).toBeUndefined();
-    await page.reload();
-    await expect(page.getByTestId(TID.loginUsername)).toBeVisible();
+    await reloadApp(page);
+    await expect(page.getByTestId(TID.loginUsername)).toBeVisible({ timeout: APP_READY_TIMEOUT_MS });
 
     // Có ghi nhớ → cookie bền Max-Age 30 ngày (NT1-10)
     await loginViaUi(page, account, true);
@@ -132,7 +135,7 @@ test.describe('Tài khoản', () => {
     expect(remainingSec).toBeLessThanOrEqual(REMEMBER_MAX_AGE_SEC + 5);
 
     // Tải lại trang: Boot refresh im lặng → thẳng màn chọn nhân vật
-    await page.reload();
+    await reloadApp(page);
     await expectCharacterList(page, 1);
 
     // Đóng rồi mở lại trình duyệt: chỉ cookie bền còn lại, vẫn đăng nhập. Đóng tab cũ trước để nó không xoay
@@ -144,7 +147,7 @@ test.describe('Tài khoản', () => {
       storageState: { cookies: state.cookies.filter((c) => c.expires > 0), origins: state.origins },
     });
     const reopenedPage = await reopened.newPage();
-    await reopenedPage.goto('/');
+    await openApp(reopenedPage);
     await expectCharacterList(reopenedPage, 1);
     await reopened.close();
   });
@@ -174,11 +177,11 @@ test.describe('Tài khoản', () => {
     await registerViaApi(request, account);
     await gotoLogin(page);
     for (let attempt = 1; attempt <= 5; attempt += 1) {
-      const response = await submitLogin(page, account.username, `${account.password}x`);
+      const response = await submitLogin(page, account.username, `${account.password}x`, { submit: 'enter' });
       expect(await apiErrorCode(response), `lần sai thứ ${attempt}`).toBe('INVALID_CREDENTIALS');
     }
 
-    const locked = await submitLogin(page, account.username, account.password);
+    const locked = await submitLogin(page, account.username, account.password, { submit: 'enter' });
     expect(locked.status()).toBe(429);
     expect(await apiErrorCode(locked)).toBe('TOO_MANY_ATTEMPTS');
     expect(locked.headers()['retry-after']).toMatch(/^\d+$/);
@@ -206,8 +209,8 @@ test.describe('Tài khoản', () => {
     // Mail chứa `${PUBLIC_APP_URL}/reset-password?token=<43 ký tự>` (NT1-11); webServer đặt PUBLIC_APP_URL = baseURL
     const link = await waitForResetLink(account.email);
     expect(link.startsWith(`${baseURL ?? ''}/reset-password?token=`), link).toBe(true);
-    await page.goto(link);
-    await expect(page.getByTestId(TID.resetPassword)).toBeVisible();
+    await openApp(page, link);
+    await expect(page.getByTestId(TID.resetPassword)).toBeVisible({ timeout: APP_READY_TIMEOUT_MS });
     // Xoá token khỏi URL ngay sau khi đọc (PROTOCOL.md mục 11.5); token chỉ còn trong RAM của màn đặt lại
     await expect.poll(() => page.url()).not.toContain('token=');
 

@@ -596,19 +596,19 @@ Phong cách 2D MMORPG cổ điển; UI React chồng lên canvas Phaser, giao ti
 | 10 | Nút nhân vật | GĐ1 | Mở cửa sổ Thông tin nhân vật (chỉ đọc) | `hud-btn-character` |
 | 11 | Nút nhiệm vụ | GĐ4 | Mở cửa sổ Nhiệm vụ | — |
 | 12 | Nút bản đồ | GĐ1 | Mở Bản đồ thế giới (2 map, vị trí hiện tại) | `hud-btn-world-map` |
-| 13 | Khung chat | GĐ1 | Chat bản đồ, thu gọn được | `chat-input`, `chat-send`, `chat-log` |
+| 13 | Khung chat | GĐ1 | Chat bản đồ, thu gọn được (mặc định thu gọn, xem nhanh 3 dòng mới; [ASSUMPTIONS.md](ASSUMPTIONS.md) A-307, A-309) | `chat`, `chat-toggle`, `chat-unread`, `chat-peek`, `chat-peek-line`, `chat-log`, `chat-line` (`chat-line-from`, `chat-line-text`), `chat-input`, `chat-counter`, `chat-send`, `chat-notice` |
 | 14 | Thông báo hệ thống | GĐ1 | Toast từ `system:notice` và tin kênh `system` | `system-notice` |
 | 15 | Mini-map | GĐ1 | Vị trí mình + người khác trong AOI + portal | `hud-minimap` |
 
 Phần tử HUD bổ sung ở GĐ1: tên + cấp nhân vật; tên map + khu (instance); ping (`hud-ping`, đo bằng `time:ping`/`time:pong`); nút Cài đặt (`hud-btn-settings`); lớp phủ mất kết nối (`reconnect-overlay`).
 
-`data-testid` của HUD ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-235): gốc `hud`; vùng `hud-top-left` gồm `hud-name`, `hud-level`, `hud-hp-bar`, `hud-ki-bar`, `hud-exp-bar`; vùng `hud-top-right` gồm `hud-minimap` (điểm `hud-minimap-self`, `hud-minimap-player`, `hud-minimap-portal`, mỗi điểm có `data-world-x`/`data-world-y`), `hud-map-name`, `hud-instance`, `hud-ping` và hàng nút (desktop: `hud-btn-character`, `hud-btn-world-map`; chế độ cảm ứng: `btn-fullscreen`). Thanh HP/KI có `role="progressbar"`, `aria-valuenow`/`aria-valuemax`, `data-value`, `data-max`; thanh EXP có thêm `data-level` và `data-ratio` (6 chữ số thập phân) để so khớp tuyệt đối với `player:stats` (NT1-33). Cửa sổ Thông tin nhân vật `character-info-window` (+ `-close`) có các dòng `character-info-name|race|level|hp|ki|exp|power|potential|gold|atk|def|crit|dodge`, mỗi dòng có `data-value` là giá trị gốc (A-266). Bản đồ thế giới `world-map-window` (+ `-close`) có một `world-map-node` cho mỗi map; nút của map hiện tại có `aria-current="location"` và chứa `world-map-current`. Toast `system-notice` có `role="status"` và `data-kind`. Màn Game: `game-screen`, `game-host`, `game-loading`, khung lỗi `game-error` (`game-error-message`, `game-reload`, `game-retry`, `game-back`); thông báo khi rời màn Game về Chọn nhân vật: `char-select-notice` (A-222).
+`data-testid` của HUD ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-235): gốc `hud`; vùng `hud-top-left` gồm `hud-name`, `hud-level`, `hud-hp-bar`, `hud-ki-bar`, `hud-exp-bar`; vùng `hud-top-right` gồm `hud-minimap` (điểm `hud-minimap-self`, `hud-minimap-player`, `hud-minimap-portal`, mỗi điểm có `data-world-x`/`data-world-y`), `hud-map-name`, `hud-instance`, `hud-ping` và hàng nút (desktop: `hud-btn-character`, `hud-btn-world-map`, `hud-btn-settings`; chế độ cảm ứng: `btn-fullscreen`). Thanh HP/KI có `role="progressbar"`, `aria-valuenow`/`aria-valuemax`, `data-value`, `data-max`; thanh EXP có thêm `data-level` và `data-ratio` (6 chữ số thập phân) để so khớp tuyệt đối với `player:stats` (NT1-33). Cửa sổ Thông tin nhân vật `character-info-window` (+ `-close`) có các dòng `character-info-name|race|level|hp|ki|exp|power|potential|gold|atk|def|crit|dodge`, mỗi dòng có `data-value` là giá trị gốc (A-266). Bản đồ thế giới `world-map-window` (+ `-close`) có một `world-map-node` cho mỗi map; nút của map hiện tại có `aria-current="location"` và chứa `world-map-current`. Toast `system-notice` có `role="status"` và `data-kind`. Màn Game: `game-screen`, `game-host`, `game-loading`, khung lỗi `game-error` (`game-error-message`, `game-reload`, `game-retry`, `game-back`); thông báo khi rời màn Game về Chọn nhân vật: `char-select-notice` (A-222). Từ M4 (A-315): cửa sổ Cài đặt `settings-window` (+ `-close`) gồm `settings-music-volume` (+ `-value`), `settings-sfx-volume` (+ `-value`), `settings-show-names`, `settings-control-mode` (`-auto`, `-pc`, `-mobile`), `settings-to-character-select`, `settings-logout`, `settings-error`; lớp phủ mất kết nối `reconnect-overlay` (`data-state`, `data-cause`, `data-attempt`) gồm `reconnect-overlay-message` và `reconnect-retry`; hộp thoại bị ngắt `kicked-dialog` (`data-reason`) gồm `kicked-dialog-close`, `kicked-dialog-message`, `kicked-dialog-back`, `kicked-dialog-reenter` (A-312).
 
 | Cửa sổ | Xuất hiện từ | Nội dung |
 |---|---|---|
 | Thông tin nhân vật | GĐ1 (chỉ đọc); GĐ2 phân phối tiềm năng | Phần 6.3 |
 | Bản đồ | GĐ1 | Bản đồ thế giới, vị trí hiện tại |
-| Cài đặt | GĐ1 | Hai thanh âm lượng riêng (D-45): nhạc (`settings-music-volume`) và hiệu ứng (`settings-sfx-volume`); hiện tên, chế độ điều khiển (auto/PC/mobile), đăng xuất |
+| Cài đặt | GĐ1 | Hai thanh âm lượng riêng (D-45): nhạc (`settings-music-volume`) và hiệu ứng (`settings-sfx-volume`); hiện tên, chế độ điều khiển (auto/PC/mobile), về chọn nhân vật ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-310, chờ trưởng dự án ở Q-19), đăng xuất |
 | Túi đồ | GĐ3 | Lưới vật phẩm, ô trang bị |
 | Nhiệm vụ, Cửa hàng | GĐ4 | Phần 13 |
 | Kỹ năng | GĐ5 | Kỹ năng đã học, cấp, hồi chiêu |
@@ -630,8 +630,8 @@ Có chế độ điều khiển tương ứng với thiết bị: tự nhận th
 | A/D hoặc ←/→ | Di chuyển (bit `LEFT=1`, `RIGHT=2`) | GĐ1 |
 | Space (hoặc W/↑) | Nhảy (`JUMP=4`) | GĐ1 |
 | Shift (giữ) | Đi bộ (`WALK=8`) | GĐ1 |
-| Enter | Mở ô chat / gửi tin; khi đang gõ chat, phím không điều khiển nhân vật | GĐ1 |
-| Esc | Đóng cửa sổ đang mở | GĐ1 |
+| Enter | Mở ô chat / gửi tin; khi đang gõ chat, phím không điều khiển nhân vật; focus đang ở một nút thì Enter chỉ bấm nút đó ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-308) | GĐ1 |
+| Esc | Đóng cửa sổ đang mở, rồi menu cảm ứng, rồi thu gọn khung chat; trong ô chat thì bỏ focus và thu gọn (A-308) | GĐ1 |
 | C / M / O | Thông tin nhân vật / Bản đồ / Cài đặt | GĐ1 |
 | J | Đánh thường (`ATTACK=64` đang dự trữ) | GĐ2 |
 | K | Kỹ năng khởi đầu | GĐ2 |
@@ -645,7 +645,8 @@ Hỗ trợ chuột: từ GĐ1 mọi nút, cửa sổ và ô chat dùng được 
 |---|---|---|---|
 | Joystick ảo bên trái | Joystick động, đế (`joystick-base`) và núm (`joystick-knob`) xuất hiện tại điểm chạm trong nửa trái màn hình, dưới dải HUD trên; chỉ dùng độ lệch ngang so với bán kính 56 CSS px: dưới 15 % đứng yên, 15–50 % đi bộ (`WALK`), từ 50 % chạy; kéo ra ngoài vùng vẫn điều khiển tới khi nhả ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-227) | GĐ1 | `joystick` |
 | Nút nhảy | Góc dưới phải, 72×72, cách mép 16 px cộng vùng an toàn; giữ là giữ `JUMP`; chạm nhanh vẫn nhảy (A-230); không phát tiếng bấm nút | GĐ1 | `btn-jump` |
-| Nút mở giao diện | Nút menu 48×48 ngay trên nút nhảy, mở `touch-menu` chứa đúng `hud-btn-character`, `hud-btn-world-map` (cùng id với bản desktop; M4 thêm `hud-btn-settings`) | GĐ1 | `btn-menu` |
+| Nút mở giao diện | Nút menu 48×48 ngay trên nút nhảy, mở `touch-menu` chứa đúng `hud-btn-character`, `hud-btn-world-map`, `hud-btn-settings` (cùng id với bản desktop, một hàng) | GĐ1 | `btn-menu` |
+| Nút chat | Nút tròn 48×48 bên trái `btn-jump`, cùng đáy, không nằm trong nửa joystick; chạm mở khung chat và focus ô nhập để bàn phím ảo hiện; xem nhanh và khung mở rộng neo dưới góc trên trái HUD, xem nhanh không bắt chạm ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-309) | GĐ1 | `chat-toggle` |
 | Nút đánh, các nút kỹ năng | Bên phải, quanh nút nhảy | GĐ2 (nút đánh + 1 nút kỹ năng khởi đầu) / GĐ5 (đủ nút kỹ năng) | — |
 | Màn hình ngang | Màn hình dọc → lớp phủ "Xoay ngang thiết bị" và tạm dừng điều khiển | GĐ1 | `rotate-device-overlay` |
 | Nhiều kích thước màn hình | Zoom theo chiều cao viewport; hỗ trợ safe-area (tai thỏ); nút toàn màn hình, chỉ hiện ở chế độ cảm ứng và khi `document.fullscreenEnabled` là `true` (Safari trên iPhone không hỗ trợ; không có nút giả, D-07, A-92) | GĐ1 | `btn-fullscreen` |
@@ -655,7 +656,7 @@ Hỗ trợ chuột: từ GĐ1 mọi nút, cửa sổ và ô chat dùng được 
 
 Bố cục cảm ứng ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-226): góc dưới trái là vùng joystick (nửa trái màn hình, từ dưới dải HUD trên). Góc dưới phải là `btn-jump` 72×72, cách mép 16 px cộng vùng an toàn; `btn-menu` 48×48 nằm ngay trên nó; `touch-menu` mở thành một hàng phía trên `btn-menu`, căn phải (A-264). `btn-fullscreen` 48×48 nằm ở hàng nút góc trên phải. Hàng nút desktop không hiện ở chế độ cảm ứng. Mọi nút tối thiểu 48×48 CSS px; ở 740×360 không phần tử nào chồng nhau. Lớp phủ `rotate-device-overlay` chỉ hiện ở chế độ cảm ứng khi màn hình dọc (A-228).
 
-Phím đọc theo `KeyboardEvent.code` (không phụ thuộc bố cục phím, bộ gõ); phím kèm Ctrl/Meta/Alt bị bỏ qua; Space và mũi tên không cuộn trang; mất focus, ẩn tab hoặc mở cửa sổ thì nhả mọi phím; cửa sổ Thông tin nhân vật hoặc Bản đồ đang mở thì phím di chuyển bị khoá ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-224).
+Phím đọc theo `KeyboardEvent.code` (không phụ thuộc bố cục phím, bộ gõ); phím kèm Ctrl/Meta/Alt bị bỏ qua; Space và mũi tên không cuộn trang; mất focus, ẩn tab hoặc mở cửa sổ thì nhả mọi phím; cửa sổ Thông tin nhân vật, Bản đồ hoặc Cài đặt đang mở, hoặc đang gõ trong ô chat, thì phím di chuyển bị khoá ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-224, A-308).
 
 Trình duyệt hỗ trợ: Chrome/Edge/Firefox 2 bản mới nhất, Chrome Android, Safari iOS 16+.
 

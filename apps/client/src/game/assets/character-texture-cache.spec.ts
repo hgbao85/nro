@@ -148,4 +148,24 @@ describe('CharacterTextureCache', () => {
     expect(sink.has(male)).toBe(true);
     expect(sink.has(female)).toBe(true);
   });
+
+  it('has: chưa sinh → false; đang giữ hoặc chờ gỡ 30 s → true; đã gỡ → false; sink đã có sẵn → true', () => {
+    const { schedule, timers } = manualSchedule();
+    const sink = new MemorySink();
+    const cache = new CharacterTextureCache(sink, new CharacterSheetFactory(), schedule);
+    const key = 'char_spirit_h2_c3_o2_g1';
+    expect(cache.has(key)).toBe(false);
+    expect(cache.acquire('SPIRIT', FEMALE)).toBe(key);
+    expect(cache.has(key)).toBe(true);
+    cache.release(key);
+    expect(cache.has(key)).toBe(true);
+    fire(timers);
+    expect(cache.has(key)).toBe(false);
+    sink.textures.set('char_blood_h0_c0_o0_g0', {
+      image: { width: 1, height: 1, data: new Uint8ClampedArray(4) },
+      frames: [],
+      anims: [],
+    });
+    expect(cache.has('char_blood_h0_c0_o0_g0')).toBe(true);
+  });
 });

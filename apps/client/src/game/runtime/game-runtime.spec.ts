@@ -1,5 +1,6 @@
-// GameRuntime (C5.4): đăng ký mọi event trước khi app gọi connect(); snapshot/spawn tới trước khi dựng map được giữ và
-// áp dụng ngay sau khi dựng (A-234); bảng xử lý event bridge; dispose() huỷ hết đăng ký và dọn tài nguyên.
+// GameRuntime (C5.4, C3.8): đăng ký mọi event trước khi app gọi connect(); snapshot/spawn tới trước khi dựng map được
+// giữ và áp dụng ngay sau khi dựng (A-234); người chơi khác ra `frame().others` (đã nội suy, có texture), "hiện tên" áp
+// cho cả mình lẫn người khác; khung debug có frame, views, session; bảng event bridge; dispose() dọn hết.
 import dawnVillageRaw from '@dw/shared/content/maps/dawn_village.tmj?raw';
 import type { EntitySpawn, MapEnterPayload, SessionWelcomeYou } from '@dw/shared';
 import { describe, expect, it, vi } from 'vitest';
@@ -46,7 +47,16 @@ const WELCOME = {
   resumed: false,
   you: YOU,
 };
-const SCENE = { camera: null, parallax: null, mapW: 3840, mapH: 640, textureCount: 3, fps: 60 };
+const SCENE = {
+  camera: null,
+  parallax: null,
+  mapW: 3840,
+  mapH: 640,
+  textureCount: 3,
+  fps: 60,
+  views: { active: 1, pooled: 31 },
+};
+const KEY = 'char_spirit_h1_c2_o0_g1';
 
 class Sink implements TextureSink {
   readonly keys = new Set<string>();
@@ -76,7 +86,13 @@ function setup() {
   });
   const runtime = new GameRuntime({
     socket,
-    clock: { serverTickNow: () => 100, arrivalTick: () => 99, renderTick: () => 98, pingMs: () => null },
+    // renderTick nửa tick sau tick snapshot mới nhất: nội suy giữa hai mẫu cuối.
+    clock: {
+      serverTickNow: () => 100,
+      arrivalTick: (now) => now,
+      renderTick: (_now, l) => l - 0.5,
+      pingMs: () => null,
+    },
     input,
     text: { nameplate: (name, level) => `${name} · ${level}` },
     hooks: { onFatal: (f) => world.log.push(`fatal:${f.kind}`) },
@@ -138,18 +154,48 @@ describe('GameRuntime', () => {
     s.socket.setGate(true);
     await flush();
     const frame = s.runtime.frame(16);
-    expect(frame.self).toMatchObject({ x: 400, y: 512, label: 'Mai · 3', showLabel: true, facingLeft: false });
-    expect(frame.self?.textureKey).toBe('char_spirit_h1_c2_o0_g1');
+    expect(frame.self).toMatchObject({ x: 400, y: 512, label: 'Mai · 3', facingLeft: false });
+    expect(frame.showNames).toBe(true);
+    expect(frame.self?.textureKey).toBe(KEY);
+    expect(frame.others).toEqual([
+      { eid: 9, textureKey: KEY, label: 'Lan · 3', x: 705, y: 512, anim: 0, facingLeft: false, alpha: 1 },
+    ]);
     s.runtime.endFrame(16, SCENE);
     const dbg = s.frames.at(-1);
     expect(dbg?.map).toEqual({ mapId: 'dawn_village', instanceId: 'dawn_village:1' });
+    // x/y = vị trí đã nội suy đang vẽ; serverX/Y = mẫu server mới nhất (A-315).
     expect(dbg?.entities).toEqual([
-      { eid: 9, name: 'Lan', x: 710, y: 512, serverX: 710, serverY: 512, anim: 2, flags: 2 },
+      {
+        eid: 9,
+        name: 'Lan',
+        level: 3,
+        x: 705,
+        y: 512,
+        serverX: 710,
+        serverY: 512,
+        anim: 0,
+        flags: 2,
+        mode: 'interp',
+        textureKey: KEY,
+        nameplate: 'Lan · 3',
+        nameplateVisible: true,
+      },
     ]);
     expect(dbg?.latestSnapshotTick).toBe(6);
     expect(dbg?.transition.phase).toBe('shown');
-    expect(dbg?.self?.textureKey).toBe('char_spirit_h1_c2_o0_g1');
-    expect(dbg?.audio).toEqual({ unlocked: false, music: null, musicVolume: 0.5, sfxVolume: 0.8, sfxPlayed: 0 });
+    expect(dbg?.self).toMatchObject({ textureKey: KEY, nameplate: 'Mai · 3', nameplateVisible: true, snaps: 0 });
+    expect(dbg?.self?.render).toEqual({ x: 400, y: 512 });
+    expect(dbg?.audio).toEqual({
+      unlocked: false,
+      music: null,
+      musicVolume: 0.5,
+      sfxVolume: 0.8,
+      sfxPlayed: 0,
+      musicGain: null,
+      sfxGain: null,
+    });
+    expect(dbg?.views).toEqual({ active: 1, pooled: 31, pendingTextures: 0 });
+    expect(dbg?.interp).toEqual({ bufferMs: (16 - 5.5) * 50, lastDelayMs: null }); // snapshot giữ lại: không đo
   });
 
   it('snapshot cũ bị bỏ; entity:update của mình đổi nameplate; map:enter mới xoá thực thể khác', async () => {
@@ -163,11 +209,12 @@ describe('GameRuntime', () => {
     s.socket.setGate(true);
     s.runtime.frame(0);
     s.runtime.endFrame(0, SCENE);
-    expect(s.frames.at(-1)?.entities[0]?.x).toBe(720);
+    expect(s.frames.at(-1)?.entities[0]).toMatchObject({ x: 715, serverX: 720, mode: 'interp' }); // 11,5 giữa 10 và 12
     s.socket.fire('entity:update', { eid: 7, level: 4 });
     expect(s.runtime.frame(16).self?.label).toBe('Mai · 4');
     s.socket.setGate(false);
     s.socket.fire('map:enter', { ...ENTER, reason: 'respawn' });
+    expect(s.runtime.frame(32).others).toEqual([]);
     s.runtime.endFrame(32, SCENE);
     expect(s.frames.at(-1)?.entities).toEqual([]);
   });
@@ -184,20 +231,58 @@ describe('GameRuntime', () => {
     expect(s.input.suppressed).toBe(false);
     s.events.emit('ui:settings', { musicVolume: 0.1, sfxVolume: 0.2, showNames: false, controlMode: 'auto' });
     expect(s.audio.volumes).toEqual({ music: 0.1, sfx: 0.2 });
-    expect(s.runtime.frame(0).self?.showLabel).toBe(false);
+    s.socket.fire('entity:spawn', { tick: 2, entities: [OTHER] });
+    const frame = s.runtime.frame(0);
+    expect(frame.showNames).toBe(false); // áp cho mình và người khác
+    expect(frame.others[0]?.label).toBe('Lan · 3');
+    s.runtime.endFrame(0, SCENE);
+    expect(s.frames.at(-1)?.entities[0]?.nameplateVisible).toBe(false);
+    expect(s.frames.at(-1)?.self?.nameplateVisible).toBe(false);
     s.events.emit('ui:viewport', { cssWidth: 740, cssHeight: 360, landscape: true, dpr: 2 });
     expect(s.world.log.at(-1)).toBe('resize:740x360');
     s.events.emit('ui:sfx', { key: 'sfx_ui_click' });
     expect(sfx).toHaveBeenCalledWith('sfx_ui_click');
   });
 
-  it('dispose: huỷ mọi đăng ký socket và bridge, gỡ debug, đóng âm thanh, huỷ hẹn giờ texture', () => {
+  it('debug: frame tăng mỗi frame vẽ, now, session (welcome, resumed, map:enter), smoothness chưa đo', async () => {
+    const s = setup();
+    s.socket.fire('session:welcome', WELCOME);
+    s.socket.fire('map:enter', ENTER);
+    await flush();
+    s.socket.setGate(true);
+    for (const t of [16, 33, 50]) {
+      s.runtime.frame(t);
+      s.runtime.endFrame(t, SCENE);
+    }
+    const dbg = s.frames.at(-1);
+    expect(s.frames.map((f) => f.frame)).toEqual([1, 2, 3]);
+    expect(dbg?.now).toBe(50);
+    expect(dbg?.session).toEqual({
+      welcomes: 1,
+      resumed: false,
+      enter: { reason: 'login', mapId: 'dawn_village', instanceId: 'dawn_village:1', spawn: { x: 400, y: 512 } },
+    });
+    expect(dbg?.smoothness).toMatchObject({ measuring: false, frames: 0, violations: [] });
+    expect(dbg?.smoothness.excluded).toMatchObject({ welcome: 1, mapEnter: 1 });
+    s.socket.fire('session:welcome', { ...WELCOME, resumed: true });
+    s.runtime.frame(66);
+    s.runtime.endFrame(66, SCENE);
+    expect(s.frames.at(-1)?.session).toMatchObject({ welcomes: 2, resumed: true });
+  });
+
+  it('dispose: huỷ mọi đăng ký socket và bridge, gỡ debug, đóng âm thanh, thả texture, huỷ hẹn giờ texture', async () => {
     const s = setup();
     const destroy = vi.spyOn(s.audio, 'destroy');
     const sfx = vi.spyOn(s.audio, 'playSfx');
     const disposeCache = vi.spyOn(s.characters, 'dispose');
     s.socket.fire('session:welcome', WELCOME);
+    s.socket.fire('map:enter', ENTER);
+    await flush();
+    s.socket.fire('entity:spawn', { tick: 2, entities: [OTHER] });
+    s.runtime.frame(0);
+    expect(s.characters.refCount(KEY)).toBe(2); // mình + người khác cùng ngoại hình
     s.runtime.dispose();
+    expect(s.characters.refCount(KEY)).toBe(0);
     s.runtime.dispose();
     expect(s.socket.handlerCount()).toBe(0);
     s.events.emit('ui:sfx', { key: 'sfx_ui_click' });

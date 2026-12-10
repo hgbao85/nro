@@ -24,6 +24,8 @@ import type { RequestMeta } from './request-meta';
 import { SessionRevoker } from './session-revoker.service';
 
 const RESET_TOKEN_BYTES = 32; // 256-bit → 43 ký tự base64url (RESET_TOKEN_REGEX của @dw/shared)
+/** Hạn chờ yêu cầu nền ở hook tắt server (auth không import session; cùng giá trị SHUTDOWN_STEP_TIMEOUT_MS, A-300). */
+export const PASSWORD_RESET_SHUTDOWN_FLUSH_MS = 1_500;
 
 @Injectable()
 export class PasswordResetService implements BeforeApplicationShutdown {
@@ -50,13 +52,28 @@ export class PasswordResetService implements BeforeApplicationShutdown {
     this.pending.add(task);
   }
 
-  /** Chờ các yêu cầu nền đang chạy (khi tắt server và trong test). */
+  /** Chờ các yêu cầu nền đang chạy (trong test; không có hạn). */
   async flush(): Promise<void> {
     await Promise.allSettled([...this.pending]);
   }
 
+  /**
+   * Khi tắt server chỉ chờ có hạn (A-300): SMTP chậm có thể giữ một lần gửi hơn 20 s, mà hook này chạy sau
+   * GameShutdownService trong chốt 15 s (cộng mọi hạn chờ khi tắt: 10 + 1,5 + 1,5 audit chung + 1,5 này = 14,5 s).
+   * Quá hạn thì log `auth.password_reset.flush_timeout` và để Nest đi tiếp.
+   */
   async beforeApplicationShutdown(): Promise<void> {
-    await this.flush();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(true), PASSWORD_RESET_SHUTDOWN_FLUSH_MS);
+    });
+    try {
+      if (await Promise.race([this.flush().then(() => false), timedOut])) {
+        this.logger.warn({ msg: 'auth.password_reset.flush_timeout', pending: this.pending.size });
+      }
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async completeReset(token: string, newPassword: string, meta: RequestMeta): Promise<void> {

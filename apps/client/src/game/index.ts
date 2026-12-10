@@ -44,7 +44,8 @@ function bootPhaser(
 
 export async function startGame(host: HTMLElement, deps: GameDeps): Promise<GameHandle> {
   const debug: DebugSink | null = import.meta.env.DEV ? (await import('./debug/dw-debug')).installDwDebug() : null;
-  // Cài bộ mở khoá âm thanh ngay khi màn Game hiện (cú bấm "Vào game" trước đó không tính, A-217).
+  // Cài bộ mở khoá âm thanh ngay khi màn Game hiện (cú bấm "Vào game" trước đó không tính, A-217); AudioContext được
+  // tạo sẵn (tạm dừng) ở tác vụ kế tiếp, trong lúc Phaser khởi động và map còn đang tải, không trong thao tác đầu tiên.
   const audio = new AudioEngine({
     createContext: createBrowserAudioContext,
     volumes: { music: deps.settings.musicVolume, sfx: deps.settings.sfxVolume },

@@ -1,10 +1,12 @@
-// Hình một nhân vật trong WorldScene (C5.3): sprite gốc (0.5, 1) phóng ART_SCALE, animation chỉ đổi khi trạng thái
-// đổi, nameplate là Phaser `Text` (chữ thuần, không HTML/BBCode) vẽ nét ở độ phân giải bằng zoom camera.
-// Dùng lại được (M4 gom vào pool: `bind` lại với texture khác).
+// Hình một nhân vật trong WorldScene (C5.3, C3.7): sprite gốc (0.5, 1) phóng ART_SCALE, animation chỉ đổi khi trạng
+// thái đổi, nameplate là Phaser `Text` (chữ thuần, không parse thẻ HTML/BBCode, A-306) vẽ nét ở độ phân giải bằng zoom
+// camera. Dùng cho nhân vật mình và cho pool view người chơi khác (EntityRegistry `bind` lại với texture khác); lúc ẩn
+// thì dừng animation để view rảnh trong pool không tốn CPU.
 import { AnimId } from '@dw/shared';
 import Phaser from 'phaser';
 import { ANIM_STATES, ART_SCALE, charAnimKey, charFrameName, type CharacterTextureKey } from '../assets/texture-keys';
 import { Depth } from '../scenes/depths';
+import type { EntityView } from './entity-view';
 
 /** Font của UI: đọc biến CSS `--dw-font-ui` (app.css); không đọc được thì dùng bản sao này. */
 const FALLBACK_FONT = "system-ui, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif";
@@ -25,7 +27,7 @@ function nameplateStyle(): Phaser.Types.GameObjects.Text.TextStyle {
 const NAMEPLATE_OFFSET_Y = 50;
 const FIRST_FRAME = charFrameName('idle', 0);
 
-export class PlayerView {
+export class PlayerView implements EntityView {
   private sprite: Phaser.GameObjects.Sprite | null = null;
   private readonly plate: Phaser.GameObjects.Text;
   private key: CharacterTextureKey | null = null;
@@ -33,6 +35,7 @@ export class PlayerView {
   private resolution = 1;
   private labelVisible = true;
   private visible = true;
+  private alpha = 1;
 
   constructor(private readonly scene: Phaser.Scene) {
     this.plate = scene.add.text(0, 0, '', nameplateStyle()).setOrigin(0.5, 1).setDepth(Depth.NAMEPLATES);
@@ -46,8 +49,9 @@ export class PlayerView {
   bind(textureKey: CharacterTextureKey, label: string): void {
     if (this.sprite === null) {
       this.sprite = this.scene.add.sprite(0, 0, textureKey, FIRST_FRAME).setOrigin(0.5, 1).setScale(ART_SCALE);
-      this.sprite.setDepth(Depth.PLAYERS).setVisible(this.visible);
-    } else if (this.key !== textureKey) {
+      this.sprite.setDepth(Depth.PLAYERS).setVisible(this.visible).setAlpha(this.alpha);
+    } else if (this.key !== textureKey || this.sprite.texture !== this.scene.textures.get(textureKey)) {
+      // Cùng key nhưng texture đã bị gỡ rồi sinh lại (A-172): phải trỏ sang texture mới.
       this.sprite.setTexture(textureKey, FIRST_FRAME);
     }
     this.key = textureKey;
@@ -84,7 +88,18 @@ export class PlayerView {
     this.plate.setVisible(this.labelVisible && this.visible);
   }
 
+  setAlpha(a: number): void {
+    if (a === this.alpha) return;
+    this.alpha = a;
+    this.sprite?.setAlpha(a);
+    this.plate.setAlpha(a);
+  }
+
   setVisible(v: boolean): void {
+    if (!v && this.visible && this.sprite !== null) {
+      this.sprite.anims.stop();
+      this.playing = null;
+    }
     this.visible = v;
     this.sprite?.setVisible(v);
     this.plate.setVisible(v && this.labelVisible && this.sprite !== null);

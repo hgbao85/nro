@@ -3,8 +3,9 @@
 // nhân vật (fresh/takeover, AR-14), đọc thông báo (kết nối không resume). Sau lần chờ cuối là đoạn ĐỒNG BỘ tới lúc
 // trả phiên: kiểm hạn + transport còn mở, sid/tài khoản/nhân vật vừa bị thu hồi/khoá/xoá trong lúc handshake (A-272),
 // lập lại kế hoạch từ RAM (khác → rời đoạn đồng bộ khi chưa đổi gì, lập lại đúng một lần), giữ chỗ khu, rồi mới tới các
-// thay đổi trạng thái. Socket.IO bỏ socket mà không phát
-// `connection` nếu transport đóng trong lúc middleware còn chờ, nên có thêm hẹn giờ gỡ phiên mồ côi.
+// thay đổi trạng thái. Đang tắt server → INTERNAL ngay dòng đầu của đoạn đồng bộ (A-296). Resume entity không socket
+// (LINKDEAD/LOADING, A-287) không kick ai; gắn xong thì quên sid đã nhớ của entity (A-290). Socket.IO bỏ socket mà
+// không phát `connection` nếu transport đóng trong lúc middleware còn chờ, nên có thêm hẹn giờ gỡ phiên mồ côi.
 import type { AccessTokenClaims, AccountRole, SystemNoticePayload } from '@dw/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { describeError } from '../../common/utils/describe-error';
@@ -31,6 +32,7 @@ import { SessionLifecycle } from './session-lifecycle.service';
 import { SessionPlanStep } from './session-plan-step';
 import { evictedBy, planSession, samePlan, type SessionPlan } from './session-planner';
 import { SessionRegistry } from './session-registry';
+import { ShutdownGate } from './shutdown-gate';
 import { ORPHAN_ATTACH_TIMEOUT_MS, PENDING_SAVE_WAIT_MS, VIOLATION_MERGE_MS } from './session.constants';
 import { SocketSession } from './socket-session';
 import { toWelcomeNotices } from './welcome-notices';
@@ -69,6 +71,7 @@ export class SessionAttacher {
     private readonly presence: PresenceService,
     private readonly lifecycle: SessionLifecycle,
     private readonly discipline: SessionDiscipline,
+    private readonly gate: ShutdownGate,
     @Inject(GAME_CLOCK) private readonly clock: GameClock,
     @InjectConfig() private readonly config: AppConfig,
   ) {}
@@ -124,6 +127,7 @@ export class SessionAttacher {
     prepared: Prepared,
     deadline: HandshakeDeadline,
   ): SocketSession | null {
+    if (this.gate.closing) throw new HandshakeRejection('INTERNAL'); // đang tắt server (A-296), trước mọi thay đổi
     const { socket, claims } = ctx;
     const accountId = claims.sub;
     const { row, position, notices } = prepared;
@@ -133,7 +137,6 @@ export class SessionAttacher {
     const fresh = planSession({
       accountId,
       characterId: row.id,
-      nowMs: this.clock.now(),
       current: this.registry.currentForAccount(accountId),
       entities: this.world.findByAccount(accountId),
     });
@@ -193,6 +196,7 @@ export class SessionAttacher {
       connectedAt,
     };
     this.registry.add(session);
+    this.registry.forgetDetached(row.id);
     this.writePresence(
       session,
       evicted.map((e) => e.characterId),

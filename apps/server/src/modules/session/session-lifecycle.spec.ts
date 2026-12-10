@@ -1,16 +1,16 @@
-// PROTOCOL.md mục 2.7, 2.8, 3.6; S6.3, SD-1, A-196, A-213: thứ tự welcome → map:enter, gỡ entity khi ngắt (mọi lý do ở
-// M3), phiên bị thay thế/đang tắt server không đụng entity, gỡ phiên mồ côi, nhận diện message quá cỡ.
+// PROTOCOL.md mục 2.7, 2.8, 3.6; D-26, A-196, A-213, A-285, A-290: thứ tự welcome → map:enter, ngắt chủ động lưu + gỡ
+// ngay, mọi lý do khác → LINKDEAD trong grace, phiên bị kick lưu + gỡ, phiên bị thay thế/đang tắt server không đụng
+// entity, gỡ phiên mồ côi, nhận diện message quá cỡ.
 import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../../infra/config/app-config';
-import type { GameLoopService, GameSocket, PlayerEntity, WorldService } from '../world';
-import { disconnectAction } from './disconnect-policy';
+import type { GameLoopService, GameSocket, LeaveListener, PlayerEntity, WorldService } from '../world';
 import type { InboundPipeline } from './inbound-pipeline';
 import { isPayloadTooLarge } from './payload-too-large';
-import type { PresenceService } from './presence.service';
 import type { SessionDiscipline } from './session-discipline';
 import { SessionLifecycle } from './session-lifecycle.service';
 import { SessionRegistry } from './session-registry';
+import { ShutdownGate } from './shutdown-gate';
 import { SocketSession } from './socket-session';
 
 Logger.overrideLogger(false);
@@ -42,6 +42,7 @@ function setup() {
     level: 3,
     profile: { name: 'Tc1', race: 'HUMAN', appearance: { gender: 'MALE', hairStyle: 0, hairColor: 0, outfitColor: 0 } },
     instance: { mapId: 'dawn_village', instanceId: 'dawn_village:1' },
+    lifecycle: 'ACTIVE',
     link: null,
   } as unknown as PlayerEntity;
   const discipline = { kick: vi.fn(), reject: vi.fn() };
@@ -69,21 +70,35 @@ function setup() {
   };
   const registry = new SessionRegistry();
   registry.add(session);
-  const world = { leave: vi.fn(), detachLink: vi.fn() };
-  const presence = { removeIfOwner: vi.fn(() => Promise.resolve()) };
+  const leaveListeners: LeaveListener[] = [];
+  const world = { leave: vi.fn(), detachLink: vi.fn(), onLeave: (fn: LeaveListener) => leaveListeners.push(fn) };
   const pipeline = { install: vi.fn() };
   const loop = { tickFloat: () => 123.456 };
+  const gate = new ShutdownGate();
   const lifecycle = new SessionLifecycle(
     registry,
     discipline as unknown as SessionDiscipline,
     pipeline as unknown as InboundPipeline,
     world as unknown as WorldService,
     loop as unknown as GameLoopService,
-    presence as unknown as PresenceService,
-    { now: () => 0 },
+    gate,
+    { now: () => 2_500 },
     config,
   );
-  return { socket, session, registry, world, presence, pipeline, lifecycle, listeners, emitted, entity, discipline };
+  return {
+    socket,
+    session,
+    registry,
+    world,
+    leaveListeners,
+    gate,
+    pipeline,
+    lifecycle,
+    listeners,
+    emitted,
+    entity,
+    discipline,
+  };
 }
 
 describe('SessionLifecycle.onConnected', () => {
@@ -122,34 +137,63 @@ describe('SessionLifecycle.onDisconnect', () => {
     t.lifecycle.onConnected(t.socket);
   });
 
-  it.each(['client namespace disconnect', 'transport close', 'ping timeout', 'transport error'] as const)(
-    '%s → lưu + gỡ entity, xoá presence (M3, SD-1)',
+  it('client namespace disconnect → lưu + gỡ ngay (leave client_disconnect), không LINKDEAD', () => {
+    t.listeners.get('disconnect')?.('client namespace disconnect', undefined);
+    expect(t.world.leave).toHaveBeenCalledExactlyOnceWith(t.entity, 'client_disconnect');
+    expect(t.world.detachLink).not.toHaveBeenCalled();
+    expect(t.registry.get('sock-1')).toBeUndefined();
+    expect(t.registry.detachedCharactersOfSid('sid')).toEqual([]);
+  });
+
+  it.each([
+    'transport close',
+    'ping timeout',
+    'transport error',
+    'parse error',
+    'server namespace disconnect',
+  ] as const)(
+    '%s (không bị kick) → LINKDEAD: detachLink với hạn now + RECONNECT_GRACE_MS, nhớ sid, log session.linkdead',
     (reason) => {
+      const log = vi.spyOn(Logger.prototype, 'log');
       t.listeners.get('disconnect')?.(reason, undefined);
-      expect(t.world.leave).toHaveBeenCalledExactlyOnceWith(t.entity, 'client_disconnect');
-      expect(t.presence.removeIfOwner).toHaveBeenCalledWith('acc', 'sock-1', 'chr');
+      expect(t.world.detachLink).toHaveBeenCalledExactlyOnceWith(t.entity, t.session, 2_500 + 10_000);
+      expect(t.world.leave).not.toHaveBeenCalled();
       expect(t.registry.get('sock-1')).toBeUndefined();
+      expect(t.registry.detachedCharactersOfSid('sid')).toEqual(['chr']);
+      expect(log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          msg: 'session.linkdead',
+          reason,
+          graceMs: 10_000,
+          socketId: 'sock-1',
+          accountId: 'acc',
+          characterId: 'chr',
+          eid: 7,
+          mapId: 'dawn_village',
+          instanceId: 'dawn_village:1',
+        }),
+      );
     },
   );
 
-  it('bị kick → nguyên nhân kicked', () => {
+  it('entity bị gỡ (world.onLeave) → quên sid đã nhớ', () => {
+    t.listeners.get('disconnect')?.('transport close', undefined);
+    expect(t.registry.detachedCharactersOfSid('sid')).toEqual(['chr']);
+    for (const fn of t.leaveListeners) fn(t.entity, 'grace_expired');
+    expect(t.registry.detachedCharactersOfSid('sid')).toEqual([]);
+  });
+
+  it('bị kick + transport close → leave kicked, không LINKDEAD', () => {
+    t.session.kickReason = 'IDLE_TIMEOUT';
+    t.listeners.get('disconnect')?.('transport close', undefined);
+    expect(t.world.leave).toHaveBeenCalledExactlyOnceWith(t.entity, 'kicked');
+    expect(t.world.detachLink).not.toHaveBeenCalled();
+  });
+
+  it('bị kick → nguyên nhân kicked dù lý do là server namespace disconnect', () => {
     t.session.kickReason = 'IDLE_TIMEOUT';
     t.listeners.get('disconnect')?.('server namespace disconnect', undefined);
     expect(t.world.leave).toHaveBeenCalledWith(t.entity, 'kicked');
-  });
-
-  it('phiên bị thay thế, không còn giữ entity, hoặc đang tắt server → không đụng entity', () => {
-    t.session.superseded = true;
-    t.lifecycle.onDisconnect(t.session, 'server namespace disconnect', undefined);
-    const u = setup();
-    u.lifecycle.onConnected(u.socket);
-    u.entity.link = null;
-    u.lifecycle.onDisconnect(u.session, 'transport close', undefined);
-    const v = setup();
-    v.lifecycle.onConnected(v.socket);
-    v.registry.shuttingDown = true;
-    v.lifecycle.onDisconnect(v.session, 'server shutting down', undefined);
-    for (const x of [t, u, v]) expect(x.world.leave).not.toHaveBeenCalled();
   });
 
   it('message quá cỡ qua websocket → log protocol_violation PAYLOAD_TOO_LARGE, không cộng vi phạm (A-213)', () => {
@@ -164,19 +208,19 @@ describe('SessionLifecycle.onDisconnect', () => {
       expect.objectContaining({ msg: 'protocol_violation', code: 'PAYLOAD_TOO_LARGE' }),
     );
     expect(t.session.violations.counts(0)).toEqual({});
-    expect(t.world.leave).toHaveBeenCalled();
+    expect(t.world.detachLink).toHaveBeenCalled(); // transport error → LINKDEAD như mất mạng thường (A-285)
+    expect(t.world.leave).not.toHaveBeenCalled();
   });
 });
 
 describe('SessionLifecycle.dropIfOrphan (A-196)', () => {
-  it('phiên đã gắn mà chưa có connection → gỡ entity, xoá presence, đóng transport, log session.orphaned', () => {
+  it('phiên đã gắn mà chưa có connection → gỡ entity, đóng transport, log session.orphaned', () => {
     const warn = vi.spyOn(Logger.prototype, 'warn');
     const t = setup();
     (t.socket as { connected: boolean }).connected = false;
     t.lifecycle.dropIfOrphan(t.session);
     expect(t.registry.get('sock-1')).toBeUndefined();
     expect(t.world.leave).toHaveBeenCalledWith(t.entity, 'client_disconnect');
-    expect(t.presence.removeIfOwner).toHaveBeenCalledWith('acc', 'sock-1', 'chr');
     expect(t.socket.conn.close).toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(expect.objectContaining({ msg: 'session.orphaned' }));
   });
@@ -191,21 +235,18 @@ describe('SessionLifecycle.dropIfOrphan (A-196)', () => {
     expect(t.world.leave).not.toHaveBeenCalled();
     expect(u.world.leave).not.toHaveBeenCalled();
   });
+
+  it('đang tắt server → bỏ qua (bước flush lưu entity)', () => {
+    const t = setup();
+    t.gate.close(0);
+    t.lifecycle.dropIfOrphan(t.session);
+    expect(t.world.leave).not.toHaveBeenCalled();
+    expect(t.registry.get('sock-1')).toBe(t.session);
+    expect(t.socket.conn.close).not.toHaveBeenCalled();
+  });
 });
 
-describe('disconnect-policy và payload-too-large', () => {
-  it('M3: mọi lý do → leave', () => {
-    for (const r of [
-      'transport close',
-      'transport error',
-      'ping timeout',
-      'parse error',
-      'client namespace disconnect',
-    ] as const) {
-      expect(disconnectAction(r)).toBe('leave');
-    }
-  });
-
+describe('payload-too-large', () => {
   it('chỉ nhận diện lỗi websocket 1009 trong lý do transport error', () => {
     const status = Symbol('status-code');
     const wsErr = Object.assign(new RangeError('x'), { [status]: 1009 });

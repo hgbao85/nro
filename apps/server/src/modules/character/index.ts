@@ -10,6 +10,7 @@ export {
   type OfflineVitals,
   type OfflineVitalsInput,
   type PlayLoad,
+  runtimeSnapshotLogFields,
   toDbFacing,
   toWireFacing,
 } from './character-runtime';

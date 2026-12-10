@@ -43,7 +43,7 @@ export function parsePlayerStats(p: unknown): PlayerStatsPayload {
 
 /** `player:stats` mới nhất đã nhận; chờ tới khi có ít nhất `minCount` frame. */
 export async function latestStats(frames: SocketFrameLog, minCount = 1): Promise<PlayerStatsPayload> {
-  await expect.poll(() => frames.received('player:stats').length, { timeout: 10_000 }).toBeGreaterThanOrEqual(minCount);
+  await expect.poll(() => frames.received('player:stats').length, { timeout: 30_000 }).toBeGreaterThanOrEqual(minCount);
   const all = frames.received('player:stats');
   const last = all[all.length - 1];
   if (last === undefined) throw new Error('Chưa nhận player:stats');

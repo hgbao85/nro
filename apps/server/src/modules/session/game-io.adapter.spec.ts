@@ -1,5 +1,5 @@
 // PROTOCOL.md mục 1.4: adapter dựng `Server` từ bản socket.io của @dw/server, dùng chung HTTP server (cổng 0);
-// namespace mặc định `/` bị từ chối, `connectTimeout` ngắn (A-273).
+// namespace mặc định `/` bị từ chối, `connectTimeout` ngắn (A-273); cổng tắt server → engine.io 403 (A-296).
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { type ConnectErrorData, SOCKET_PATH } from '@dw/shared';
@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppConfig } from '../../infra/config/app-config';
 import { GameIoAdapter } from './game-io.adapter';
 import { SOCKET_CONNECT_TIMEOUT_MS } from './session.constants';
+import { ShutdownGate } from './shutdown-gate';
 
 const config = {
   SOCKET_MAX_PAYLOAD_BYTES: 1024,
@@ -64,6 +65,31 @@ describe('GameIoAdapter', () => {
     } finally {
       root.close();
       other.close();
+      await new Promise<void>((resolve) => void io.close(() => resolve()));
+    }
+  });
+
+  it('cổng tắt server đóng → handshake engine.io mới bị từ chối (connect_error không có data); tra gate lỗi → coi như mở', async () => {
+    const gate = new ShutdownGate();
+    const http = Object.assign(createServer(), { get: () => gate });
+    const adapter = new GameIoAdapter(http as unknown as INestApplicationContext, config);
+    const io = adapter.createIOServer(0);
+    io.of('/other');
+    await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${(http.address() as AddressInfo).port}`;
+    const opts = { path: SOCKET_PATH, transports: ['websocket'], reconnection: false, forceNew: true };
+    const outcome = (url: string): Promise<string> => {
+      const c = connectClient(url, opts);
+      return new Promise<string>((resolve) => {
+        c.on('connect', () => resolve('connect'));
+        c.on('connect_error', (err: Error & { data?: unknown }) => resolve(`error:${JSON.stringify(err.data)}`));
+      }).finally(() => c.close());
+    };
+    try {
+      await expect(outcome(`${base}/other`)).resolves.toBe('connect');
+      gate.close(0);
+      await expect(outcome(`${base}/other`)).resolves.toBe('error:undefined');
+    } finally {
       await new Promise<void>((resolve) => void io.close(() => resolve()));
     }
   });

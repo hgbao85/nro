@@ -1,7 +1,21 @@
-// Kho thực thể khác (C5.3): spawn/thay/despawn/update, eid vắng trong snapshot giữ nguyên, vòng 20 mẫu, clear.
+// Kho thực thể khác (C5.3, C3.2): spawn/thay/despawn/update, eid vắng trong snapshot giữ nguyên, vòng 20 mẫu, clear,
+// tick snapshot mới nhất, mẫu ngầm khi có lại sau quãng vắng (A-305), thứ tự gọi listener, tái sử dụng mẫu.
 import type { EntitySpawn } from '@dw/shared';
 import { describe, expect, it } from 'vitest';
-import { REMOTE_SAMPLE_CAPACITY, RemoteEntityStore } from './remote-entity-store';
+import { REMOTE_SAMPLE_CAPACITY, RemoteEntityStore, type RemoteEntityListener } from './remote-entity-store';
+
+function recorder(): { log: string[]; listener: RemoteEntityListener } {
+  const log: string[] = [];
+  return {
+    log,
+    listener: {
+      onSpawned: (e) => log.push(`spawn:${e.eid}:${e.name}`),
+      onDespawned: (eid) => log.push(`despawn:${eid}`),
+      onUpdated: (e) => log.push(`update:${e.eid}:${e.name}:${e.level}`),
+      onCleared: () => log.push('clear'),
+    },
+  };
+}
 
 const spawnOf = (eid: number, over: Partial<EntitySpawn> = {}): EntitySpawn => ({
   eid,
@@ -87,5 +101,78 @@ describe('RemoteEntityStore', () => {
     expect(store.size).toBe(0);
     store.spawn({ tick: 100, entities: [spawnOf(3)] });
     expect(store.get(3)?.samples).toEqual([{ tick: 100, x: 103, y: 500, anim: 0, flags: 2 }]);
+  });
+
+  it('latestSnapshotTick: tăng theo snapshot mới hơn, không lùi, về 0 sau clear', () => {
+    const store = new RemoteEntityStore();
+    expect(store.latestSnapshotTick).toBe(0);
+    store.applySnapshot(7, []);
+    store.applySnapshot(5, []);
+    expect(store.latestSnapshotTick).toBe(7);
+    store.applySnapshot(8, []);
+    expect(store.latestSnapshotTick).toBe(8);
+    store.clear();
+    expect(store.latestSnapshotTick).toBe(0);
+  });
+
+  it('mẫu ngầm (A-305): có lại sau quãng vắng → chèn bản sao mẫu cuối tại tick snapshot liền trước', () => {
+    const store = new RemoteEntityStore();
+    store.spawn({ tick: 10, entities: [spawnOf(1, { x: 100 }), spawnOf(2, { x: 500 })] });
+    store.applySnapshot(10, [[1, 100, 500, 0, 2]]);
+    for (let t = 11; t <= 14; t++) store.applySnapshot(t, [[2, 500 + t, 500, 2, 2]]); // eid 1 vắng (đứng yên)
+    store.applySnapshot(15, [[1, 111, 500, 2, 2]]); // eid 1 bắt đầu chạy ở tick 15
+    expect(store.get(1)?.samples.map((s) => [s.tick, s.x])).toEqual([
+      [10, 100],
+      [14, 100],
+      [15, 111],
+    ]);
+    // Có mặt liên tục: không chèn gì.
+    expect(store.get(2)?.samples.map((s) => s.tick)).toEqual([10, 11, 12, 13, 14]);
+  });
+
+  it('mẫu ngầm: không chèn khi snapshot liền trước có entity, khi vừa clear (tick trước = 0), hay khi chỉ là spawn', () => {
+    const store = new RemoteEntityStore();
+    store.spawn({ tick: 3, entities: [spawnOf(1)] });
+    store.applySnapshot(4, [[1, 120, 500, 2, 2]]); // tick trước = 0 → không chèn
+    expect(store.get(1)?.samples.map((s) => s.tick)).toEqual([3, 4]);
+    store.applySnapshot(5, [[1, 130, 500, 2, 2]]); // mẫu cuối (4) = tick trước → không chèn
+    expect(store.get(1)?.samples.map((s) => s.tick)).toEqual([3, 4, 5]);
+    store.spawn({ tick: 9, entities: [spawnOf(2)] }); // spawn mới ở tick 9 > tick trước 5
+    store.applySnapshot(10, [[2, 300, 500, 2, 2]]); // mẫu cuối (9) không cũ hơn tick trước (5)
+    expect(store.get(2)?.samples.map((s) => s.tick)).toEqual([9, 10]);
+  });
+
+  it('listener: spawn mới, thay cùng eid (despawn trước rồi spawn), update có trường, despawn, clear', () => {
+    const { log, listener } = recorder();
+    const store = new RemoteEntityStore(listener);
+    store.spawn({ tick: 1, entities: [spawnOf(1), spawnOf(2)] });
+    store.spawn({ tick: 2, entities: [spawnOf(1, { name: 'Moi' })] });
+    store.update({ eid: 2, level: 9 });
+    store.update({ eid: 2 }); // không có trường đổi → không báo
+    store.update({ eid: 42, level: 3 }); // eid lạ → không báo
+    store.despawn([2, 77]);
+    store.clear();
+    expect(log).toEqual([
+      'spawn:1:P1',
+      'spawn:2:P2',
+      'despawn:1',
+      'spawn:1:Moi',
+      'update:2:P2:9',
+      'despawn:2',
+      'clear',
+    ]);
+  });
+
+  it('mẫu lấy lại từ pool sau despawn: không cấp phát object mẫu mới', () => {
+    const store = new RemoteEntityStore();
+    store.spawn({ tick: 1, entities: [spawnOf(1)] });
+    for (let t = 2; t <= 6; t++) store.applySnapshot(t, [[1, t, 0, 0, 0]]);
+    const used = new Set(store.get(1)?.samples);
+    store.despawn([1]);
+    store.spawn({ tick: 7, entities: [spawnOf(2)] });
+    for (let t = 8; t <= 11; t++) store.applySnapshot(t, [[2, t, 0, 0, 0]]);
+    const again = store.get(2)?.samples ?? [];
+    expect(again).toHaveLength(5);
+    for (const s of again) expect(used.has(s)).toBe(true);
   });
 });

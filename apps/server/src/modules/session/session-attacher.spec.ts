@@ -1,4 +1,4 @@
-// S6.1, A-196, A-197, A-212, A-272: bước 10 của handshake. Đoạn đồng bộ kiểm transport, sid/tài khoản/nhân vật vừa bị
+// S6.1, A-196, A-197, A-212, A-272, A-287, A-290, A-296: bước 10 của handshake. Đoạn đồng bộ kiểm transport, sid/tài khoản/nhân vật vừa bị
 // thu hồi/khoá/xoá, kế hoạch và sức chứa trước mọi thay đổi; kế hoạch đổi → lập lại đúng một lần; presence chỉ ghi khi
 // gắn thành công; hẹn giờ phiên mồ côi.
 import type { AccessTokenClaims, HandshakeErrorCode } from '@dw/shared';
@@ -20,6 +20,7 @@ import type { SessionPlanStep } from './session-plan-step';
 import type { SessionPlan } from './session-planner';
 import { SessionRegistry } from './session-registry';
 import { ORPHAN_ATTACH_TIMEOUT_MS } from './session.constants';
+import { ShutdownGate } from './shutdown-gate';
 import { SocketSession } from './socket-session';
 
 Logger.overrideLogger(false);
@@ -90,6 +91,7 @@ function setup() {
   const tombstones = { rejection: vi.fn((): HandshakeErrorCode | null => null) };
   const presence = { write: vi.fn(() => Promise.resolve()) };
   const lifecycle = { kick: vi.fn(), dropIfOrphan: vi.fn() };
+  const gate = new ShutdownGate();
   const attacher = new SessionAttacher(
     planStep as unknown as SessionPlanStep,
     persistence as unknown as PersistenceService,
@@ -102,6 +104,7 @@ function setup() {
     presence as unknown as PresenceService,
     lifecycle as unknown as SessionLifecycle,
     {} as SessionDiscipline,
+    gate,
     clock,
     config,
   );
@@ -152,6 +155,8 @@ function setup() {
     socket,
     created,
     online,
+    entities,
+    gate,
   };
 }
 
@@ -251,6 +256,39 @@ describe('SessionAttacher', () => {
     expect(t.characters.touchLastLogin).not.toHaveBeenCalled();
     expect(session.resumed).toBe(true);
     expect(entity.link).toBe(session);
+  });
+
+  it('đang tắt server → INTERNAL trước mọi thay đổi (A-296)', async () => {
+    const t = setup();
+    const { prev, entity } = t.online('chr');
+    t.gate.close(0);
+    await expect(codeOf(t.attach({ kind: 'resume', entity, previous: prev }))).resolves.toBe('INTERNAL');
+    await expect(codeOf(t.attach(FRESH))).resolves.toBe('INTERNAL');
+    expect(prev.superseded).toBe(false);
+    expect(t.lifecycle.kick).not.toHaveBeenCalled();
+    expect(t.world.attachLink).not.toHaveBeenCalled();
+    expect(t.world.reserveInstance).not.toHaveBeenCalled();
+    expect(t.world.enterFresh).not.toHaveBeenCalled();
+    expect(t.presence.write).not.toHaveBeenCalled();
+    expect(t.registry.get('new-sock')).toBeUndefined();
+  });
+
+  it('resume entity không socket (LINKDEAD): không kick ai, quên sid đã nhớ, presence ghi socket mới (A-287, A-290)', async () => {
+    const t = setup();
+    const entity = fakeEntity('chr');
+    t.entities.push(entity);
+    t.registry.rememberDetached({ characterId: 'chr', sid: 'old-sid', accountId: 'acc' } as SocketSession);
+    const session = await t.attach({ kind: 'resume', entity, previous: undefined });
+    expect(t.lifecycle.kick).not.toHaveBeenCalled();
+    expect(t.world.leave).not.toHaveBeenCalled();
+    expect(t.world.attachLink).toHaveBeenCalledWith(entity, session, 'resume', []);
+    expect(t.registry.detachedCharactersOfSid('old-sid')).toEqual([]);
+    expect(t.presence.write).toHaveBeenCalledWith(
+      'acc',
+      { socketId: 'new-sock', characterId: 'chr', mapId: 'dawn_village', since: session.connectedAt },
+      [],
+    );
+    expect(session.resumed).toBe(true);
   });
 
   it('kế hoạch đổi một lần (socket cũ vừa rời) → lập lại một lần rồi gắn', async () => {

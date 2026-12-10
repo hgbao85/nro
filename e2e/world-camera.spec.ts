@@ -1,10 +1,13 @@
 // E2E camera + parallax (P1-40; NT1-18; QA WLD-06, 07, HUD-05): ở 1366×768, 1920×1080, 740×360 và khi đổi cỡ
 // 1366×768 → 740×360, khung nhìn camera luôn nằm trong map (đứng sát mép trái bằng cách giữ A), zoom đúng công thức
 // MASTER_SPEC 5.3 với sàn phủ kín của A-219, lớp parallax xa phủ kín khung nhìn, lớp gần không hở đáy. HUD ở
-// 1280×720 chiếm ≤ 15 % diện tích (đo lại ở M4 khi có khung chat thu gọn, SD-4). Ảnh chụp được đính kèm.
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+// 1280×720 (hợp của `hud-top-left`, `hud-top-right` và khung chat thu gọn kèm số tin mới, đo khi không còn dòng xem
+// nhanh; C8.5, A-309) chiếm ≤ 15 % diện tích. Ảnh chụp được đính kèm. Chạy trên cả ba trình duyệt.
+import type { Page, TestInfo } from '@playwright/test';
+import { expect, test } from './support/fixtures';
 import { enterWorld, readDebug, selfOf, waitForDebug, type DwDebugSnapshot } from './support/game';
 import { attachJson } from './support/machine-load';
+import { WAIT } from './support/sla';
 import { TID } from './support/test-ids';
 
 const EPS = 0.01;
@@ -12,7 +15,6 @@ const HUD_AREA_MAX = 0.15;
 const DPR_MAX = 2; // game/game-constants.ts
 const VIEW_BASE_H = 640; // game/systems/camera-system.ts (MASTER_SPEC 5.3)
 
-test.skip(({ browserName }) => browserName !== 'chromium', 'Spec nặng chỉ chạy trên Chromium (T4)');
 test.use({ viewport: { width: 1366, height: 768 } });
 
 interface HostSize {
@@ -46,7 +48,7 @@ async function checkView(page: Page, testInfo: TestInfo, label: string): Promise
       return d.camera.mapW > 0 && Math.abs(d.camera.zoom - z) < 1e-6 && Math.abs(d.camera.viewW - viewW) < EPS;
     },
     `camera theo cỡ ${label} (${size.w}×${size.h})`,
-    10_000,
+    WAIT.stateMs,
   );
   const { camera, parallax } = frame;
   const zoom = expectedZoom(size, camera.mapW, camera.mapH);
@@ -88,32 +90,54 @@ interface NamedBox {
   height: number;
 }
 
-async function hudAreaRatio(page: Page): Promise<{ ratio: number; boxes: NamedBox[] }> {
-  const boxes: NamedBox[] = [];
+/** Diện tích hợp của các hình chữ nhật (nén toạ độ; số hình nhỏ nên duyệt ô là đủ). */
+function unionArea(boxes: readonly NamedBox[]): number {
+  const xs = [...new Set(boxes.flatMap((b) => [b.x, b.x + b.width]))].sort((p, q) => p - q);
+  const ys = [...new Set(boxes.flatMap((b) => [b.y, b.y + b.height]))].sort((p, q) => p - q);
   let area = 0;
-  for (const id of [TID.hudTopLeft, TID.hudTopRight]) {
+  for (let i = 1; i < xs.length; i += 1) {
+    for (let j = 1; j < ys.length; j += 1) {
+      const x0 = xs[i - 1] ?? 0;
+      const x1 = xs[i] ?? 0;
+      const y0 = ys[j - 1] ?? 0;
+      const y1 = ys[j] ?? 0;
+      const covered = boxes.some((b) => b.x <= x0 && x1 <= b.x + b.width && b.y <= y0 && y1 <= b.y + b.height);
+      if (covered) area += (x1 - x0) * (y1 - y0);
+    }
+  }
+  return area;
+}
+
+/** HUD (NT1-18) = hợp của hai dải trên và khung chat thu gọn, đo khi không còn dòng xem nhanh (C8.5). */
+async function hudAreaRatio(page: Page): Promise<{ ratio: number; boxes: NamedBox[] }> {
+  await expect(page.getByTestId(TID.chat)).toHaveAttribute('data-expanded', 'false');
+  // Dòng kênh bản đồ của spec khác cùng khu tự hết hạn xem nhanh sau CHAT_PEEK_MS (8 s).
+  await expect(page.getByTestId(TID.chatPeekLine)).toHaveCount(0, { timeout: WAIT.travelMs });
+  const boxes: NamedBox[] = [];
+  for (const id of [TID.hudTopLeft, TID.hudTopRight, TID.chat]) {
     const box = await page.getByTestId(id).boundingBox();
     expect(box, `${id} phải hiển thị`).not.toBeNull();
     if (box === null) continue;
     boxes.push({ id, ...box });
-    area += box.width * box.height;
   }
   const viewport = page.viewportSize();
   const total = (viewport?.width ?? 1) * (viewport?.height ?? 1);
-  return { ratio: area / total, boxes };
+  return { ratio: unionArea(boxes) / total, boxes };
 }
 
 test('camera trong map và parallax phủ kín ở 1366×768, 1920×1080, 740×360, sau khi đổi cỡ; HUD ≤ 15 % ở 1280×720', async ({
   page,
   request,
 }, testInfo) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   await enterWorld(page, request, { namePrefix: 'Cam' }); // spawn mặc định dawn_village (400, 512)
 
   // Giữ A tới khi chạm mép trái (kẹp ở x = PLAYER_HITBOX_W / 2); máy bận thì đi chậm hơn nên chờ theo vị trí.
   await page.keyboard.down('KeyA');
   try {
-    await expect.poll(async () => selfOf(await readDebug(page)).predicted.x, { timeout: 20_000 }).toBeLessThan(11);
+    await expect
+      .poll(async () => selfOf(await readDebug(page)).predicted.x, { timeout: WAIT.travelMs })
+      .toBeLessThan(11);
   } finally {
     await page.keyboard.up('KeyA');
   }
@@ -134,7 +158,7 @@ test('camera trong map và parallax phủ kín ở 1366×768, 1920×1080, 740×3
   await attachJson(testInfo, 'hud-area-1280x720', {
     ...hud,
     limit: HUD_AREA_MAX,
-    note: 'Đo lại ở M4 khi có chat (SD-4)',
+    note: 'Hợp của hud-top-left, hud-top-right và chat thu gọn (C8.5)',
   });
   expect(hud.ratio).toBeLessThanOrEqual(HUD_AREA_MAX);
 });

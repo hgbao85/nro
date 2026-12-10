@@ -1,16 +1,14 @@
-// Kênh nhạc nền (D-45, A-218): mỗi map một bài lặp vòng theo thuộc tính `music`. Đổi bài ở bước 4 của
-// ARCHITECTURE.md mục 6.5 (map mới dựng xong): bài cũ giảm âm về 0 trong MUSIC_SWITCH_RAMP_MS rồi dừng, bài mới bắt
-// đầu ngay sau đó. Buffer bài cũ chỉ được giải phóng ở bước 5 (`MapAssets.flushReleases()` gọi `release`).
-// Mẫu PCM của bài mới được sinh ở một tác vụ sau (không chặn bước dựng map).
+// Kênh nhạc nền (D-45, A-218, A-257): mỗi map một bài lặp vòng theo thuộc tính `music`. Mẫu PCM của bài được yêu cầu
+// được sinh theo lát (synth-slices.ts) ngay khi đã có AudioContext (tạo sẵn và tạm dừng, A-217), kể cả trước thao tác
+// đầu tiên; nguồn chỉ được phát sau khi mở khoá (`enable`). Đổi bài ở bước 4 của ARCHITECTURE.md mục 6.5 (map mới dựng
+// xong): bài cũ giảm âm về 0 trong MUSIC_SWITCH_RAMP_MS rồi dừng, bài mới bắt đầu khi mẫu đã sinh xong nhưng không
+// sớm hơn lúc bài cũ dừng (không phát chồng). Buffer bài cũ chỉ được giải phóng ở bước 5 (`MapAssets.flushReleases()`
+// gọi `release`).
 import type { BgmKey, GeneratedAudio } from '../assets/procedural/audio';
 import { MUSIC_SWITCH_RAMP_MS } from '../game-constants';
 
-export type Defer = (fn: () => void) => () => void;
-
-const defaultDefer: Defer = (fn) => {
-  const id = setTimeout(fn, 0);
-  return () => clearTimeout(id);
-};
+/** Sinh mẫu của một bài; gọi `done` ở một tác vụ sau, không bao giờ trong hàm gọi. Trả hàm huỷ. */
+export type PrepareMusic = (key: BgmKey, done: (audio: GeneratedAudio) => void) => () => void;
 
 interface Playing {
   readonly key: BgmKey;
@@ -18,17 +16,24 @@ interface Playing {
   readonly fade: GainNode;
 }
 
+interface Pending {
+  readonly key: BgmKey;
+  cancel: () => void;
+}
+
 export class MusicChannel {
   private ctx: AudioContext | null = null;
   private output: AudioNode | null = null;
+  private enabled = false;
   private desiredKey: BgmKey | null = null;
   private current: Playing | null = null;
+  /** Lúc bài vừa bị giảm âm dừng hẳn (giây của AudioContext); bài sau không bắt đầu sớm hơn. */
+  private fadeEndsAt = 0;
   private readonly buffers = new Map<BgmKey, AudioBuffer>();
-  private cancelPending: (() => void) | null = null;
+  private pending: Pending | null = null;
 
   constructor(
-    private readonly generate: (key: BgmKey) => GeneratedAudio,
-    private readonly defer: Defer = defaultDefer,
+    private readonly prepare: PrepareMusic,
     private readonly rampMs: number = MUSIC_SWITCH_RAMP_MS,
   ) {}
 
@@ -42,6 +47,11 @@ export class MusicChannel {
     return this.current?.key ?? null;
   }
 
+  /** Bài đang được sinh mẫu; null khi không sinh gì. */
+  get preparing(): BgmKey | null {
+    return this.pending?.key ?? null;
+  }
+
   get bufferCount(): number {
     return this.buffers.size;
   }
@@ -50,18 +60,24 @@ export class MusicChannel {
     return this.buffers.has(key);
   }
 
-  /** Gắn vào AudioContext đã mở khoá; phát bài đã được yêu cầu trước đó. */
-  attach(ctx: AudioContext, output: AudioNode): void {
+  /** Gắn AudioContext (còn tạm dừng): từ đây bài được yêu cầu bắt đầu sinh mẫu, nhưng chưa phát. */
+  bind(ctx: AudioContext, output: AudioNode): void {
     this.ctx = ctx;
     this.output = output;
-    if (this.desiredKey !== null) this.schedule();
+    this.update();
+  }
+
+  /** Sau thao tác đầu tiên: được phát; bài đã sinh xong mẫu thì bắt đầu ngay, chưa xong thì bắt đầu khi xong. */
+  enable(): void {
+    this.enabled = true;
+    this.update();
   }
 
   /** Phát bài theo map; cùng bài đang phát (hoặc đang chờ phát) thì không phát lại. */
   play(key: BgmKey): void {
     if (key === this.desiredKey) return;
     this.desiredKey = key;
-    if (this.ctx !== null) this.schedule();
+    this.update();
   }
 
   /** Giải phóng buffer của bài không còn dùng (map cũ sau fade-in); bài đang được yêu cầu thì giữ. */
@@ -71,56 +87,65 @@ export class MusicChannel {
   }
 
   destroy(): void {
-    this.cancelPending?.();
-    this.cancelPending = null;
+    this.cancelPending();
     if (this.current !== null) this.stopNow(this.current);
     this.current = null;
     this.buffers.clear();
     this.ctx = null;
     this.output = null;
+    this.enabled = false;
   }
 
-  private schedule(): void {
-    this.cancelPending?.();
-    this.cancelPending = this.defer(() => {
-      this.cancelPending = null;
-      this.switchToDesired();
-    });
-  }
-
-  private switchToDesired(): void {
+  private update(): void {
     const ctx = this.ctx;
     const output = this.output;
     const key = this.desiredKey;
-    if (ctx === null || output === null || key === null || this.current?.key === key) return;
-    let startAt = ctx.currentTime;
-    if (this.current !== null) {
-      startAt += this.rampMs / 1000;
-      this.fadeOutAndStop(ctx, this.current, startAt);
+    if (ctx === null || output === null || key === null) return;
+    const buffer = this.buffers.get(key);
+    if (buffer === undefined) {
+      if (this.pending?.key !== key) this.startPreparing(ctx, key);
+    } else if (this.pending !== null) {
+      this.cancelPending(); // bài khác đang sinh dở không còn được yêu cầu
+    }
+    if (!this.enabled) return;
+    if (this.current !== null && this.current.key !== key) {
+      this.fadeOutAndStop(ctx, this.current);
       this.current = null;
     }
+    if (buffer !== undefined && this.current === null) this.start(ctx, output, key, buffer);
+  }
+
+  private startPreparing(ctx: AudioContext, key: BgmKey): void {
+    this.cancelPending();
+    const pending: Pending = { key, cancel: () => undefined };
+    this.pending = pending;
+    pending.cancel = this.prepare(key, (audio) => {
+      if (this.pending !== pending) return;
+      this.pending = null;
+      this.buffers.set(key, toAudioBuffer(ctx, audio));
+      this.update();
+    });
+  }
+
+  private cancelPending(): void {
+    const pending = this.pending;
+    this.pending = null;
+    pending?.cancel();
+  }
+
+  private start(ctx: AudioContext, output: AudioNode, key: BgmKey, buffer: AudioBuffer): void {
     const fade = ctx.createGain();
     fade.connect(output);
     const source = ctx.createBufferSource();
-    source.buffer = this.bufferFor(ctx, key);
+    source.buffer = buffer;
     source.loop = true;
     source.connect(fade);
-    source.start(startAt);
+    source.start(Math.max(ctx.currentTime, this.fadeEndsAt));
     this.current = { key, source, fade };
   }
 
-  private bufferFor(ctx: AudioContext, key: BgmKey): AudioBuffer {
-    let buffer = this.buffers.get(key);
-    if (buffer === undefined) {
-      const audio = this.generate(key);
-      buffer = ctx.createBuffer(1, audio.samples.length, audio.sampleRate);
-      buffer.getChannelData(0).set(audio.samples);
-      this.buffers.set(key, buffer);
-    }
-    return buffer;
-  }
-
-  private fadeOutAndStop(ctx: AudioContext, p: Playing, endAt: number): void {
+  private fadeOutAndStop(ctx: AudioContext, p: Playing): void {
+    const endAt = ctx.currentTime + this.rampMs / 1000;
     const gain = p.fade.gain;
     gain.cancelScheduledValues(ctx.currentTime);
     gain.setValueAtTime(gain.value, ctx.currentTime);
@@ -130,6 +155,7 @@ export class MusicChannel {
       p.fade.disconnect();
     };
     p.source.stop(endAt);
+    this.fadeEndsAt = endAt;
   }
 
   private stopNow(p: Playing): void {
@@ -141,4 +167,10 @@ export class MusicChannel {
     p.source.disconnect();
     p.fade.disconnect();
   }
+}
+
+export function toAudioBuffer(ctx: AudioContext, audio: GeneratedAudio): AudioBuffer {
+  const buffer = ctx.createBuffer(1, audio.samples.length, audio.sampleRate);
+  buffer.getChannelData(0).set(audio.samples);
+  return buffer;
 }
