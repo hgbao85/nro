@@ -48,6 +48,30 @@ export function planToPortal(S, { map, grid }, spawnName = 'default', portalInde
   return { inputs, final: st, portal, spawn, timeout: true };
 }
 
+/**
+ * Chuỗi buttons đưa nhân vật từ trạng thái `st` (hoặc spawn `spawnName`) tới gần `targetX` (±6 px), nhảy khi bị chặn.
+ * Trả cả trạng thái cuối để nối tiếp kế hoạch sau (vật lý tất định nên server đi đúng như vậy).
+ */
+export function planToX(S, { map, grid }, targetX, { st = null, spawnName = 'default', maxSteps = 3000 } = {}) {
+  if (!st) { const sp = map.spawns.find((s) => s.name === spawnName); st = S.createPlayerState(sp.x, sp.y, 'right', grid); }
+  const inputs = [];
+  const sim = (s, seq) => { for (const b of seq) { s = S.stepPlayer(s, b, grid, S.TICK_SEC); if (S.isBelowMap(s, grid)) return null; } return s; };
+  for (let i = 0; i < maxSteps; i++) {
+    if (Math.abs(st.x - targetX) <= 6 && st.vx === 0) return { inputs, final: st };
+    if (Math.abs(st.x - targetX) <= 6) { inputs.push(0); st = S.stepPlayer(st, 0, grid, S.TICK_SEC); continue; }
+    const toRight = targetX > st.x; const sign = toRight ? 1 : -1;
+    const near = Math.abs(targetX - st.x) < 12;
+    const dir = (toRight ? S.Buttons.RIGHT : S.Buttons.LEFT) | (near ? S.Buttons.WALK : 0);
+    const ahead = sim(st, Array(12).fill(dir));
+    let choice = dir;
+    if (!near && (!ahead || (ahead.x - st.x) * sign < 40)) choice = st.jumpHeld ? dir : dir | S.Buttons.JUMP;
+    inputs.push(choice);
+    st = S.stepPlayer(st, choice, grid, S.TICK_SEC);
+    if (S.isBelowMap(st, grid)) return { inputs, final: st, fell: true };
+  }
+  return { inputs, final: st, timeout: true };
+}
+
 /** Tìm chuỗi buttons từ spawn đi về một hướng cho tới khi rơi khỏi đáy map (isBelowMap), nhảy khi bị chặn. */
 export function planToFall(S, { map, grid }, spawnName = 'default', toRight = true, maxSteps = 3000) {
   const spawn = map.spawns.find((s) => s.name === spawnName);
