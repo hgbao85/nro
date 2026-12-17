@@ -1,5 +1,6 @@
 // Game loop 20 Hz (ARCHITECTURE.md mục 8.1–8.3, D-05). `runTick` chạy đồng bộ các phase theo thứ tự cố định:
-//   1 lifecycle → 2 simulation → 3 transfer → 4 outbound → 5 autosave → 6 housekeeping → 7 metrics.
+//   1 lifecycle → 2 simulation → 3 transfer → 4 outbound → 5 autosave → 6 housekeeping → 7 metrics
+//   (ngay trước 2 có bước `input-depth` lấy mẫu hàng đợi input cho metrics dev, P1-35).
 // Lỗi của một phase được log `tick.error` và không làm dừng loop; việc hoãn (`defer`: kick, gỡ entity) luôn chạy sau
 // khi `inTick = false`. `tickFloat` (A-195) = tick + (now − mốc lý thuyết của tick) / TICK_MS, tuyến tính theo đồng hồ.
 import { TICK_MS } from '@dw/shared';
@@ -51,6 +52,8 @@ export class GameLoopService implements OnApplicationBootstrap, OnApplicationShu
     this.slotAt = clock.now();
     this.phases = [
       ['lifecycle', lifecyclePhase],
+      // Metrics dev (P1-35): độ sâu hàng đợi input ngay trước mô phỏng; ngoài development không làm gì.
+      ['input-depth', { run: () => this.metrics.sampleInputQueues(this.directory.all()) }],
       ['simulation', simulationPhase],
       ['transfer', transferPhase],
       ['outbound', outboundPhase],

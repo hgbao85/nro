@@ -126,7 +126,7 @@ describe('Khoá tạm theo tài khoản (NT1-08)', () => {
     expect((await login(t.app, user.username)).status).toBe(200);
   });
 
-  it('khoá theo tài khoản dù đổi IP (127.0.0.1 và ::1)', async () => {
+  it('khoá theo tài khoản dù đổi IP (127.0.0.1 và ::1)', async ({ annotate }) => {
     const { user } = await registered(t.app, newUser('ip'));
     const server = await t.app.listen(0);
     const { port } = server.address() as AddressInfo;
@@ -137,7 +137,8 @@ describe('Khoá tạm theo tài khoản (NT1-08)', () => {
     try {
       await via('[::1]').get('/health');
     } catch {
-      v6 = false; // máy không có IPv6 loopback: vẫn kiểm khoá qua 127.0.0.1
+      v6 = false; // máy không có IPv6 loopback: vẫn kiểm khoá qua 127.0.0.1, nhưng ghi rõ vế đổi IP chưa được kiểm
+      await annotate('Không có IPv6 loopback (::1): vế "đổi IP" của NT1-08 chưa được kiểm trên máy này', 'warning');
     }
     const hosts = v6 ? ['127.0.0.1', '[::1]'] : ['127.0.0.1'];
     for (let i = 0; i < 5; i += 1)
@@ -185,14 +186,30 @@ describe('Khoá tạm theo tài khoản (NT1-08)', () => {
     expect(genOf(refreshTokenOf(res))).toBe(1);
   });
 
-  it('ngưỡng đổi được qua env: LOGIN_MAX_FAILS=2, LOGIN_LOCK_MIN=1', async () => {
-    const strict = await createTestApp({ ...RELAXED_AUTH_ENV, LOGIN_MAX_FAILS: '2', LOGIN_LOCK_MIN: '1' });
+  it('ngưỡng đổi được qua env: LOGIN_MAX_FAILS=2, LOGIN_FAIL_WINDOW_MIN=1, LOGIN_LOCK_MIN=1', async () => {
+    const strict = await createTestApp({
+      ...RELAXED_AUTH_ENV,
+      LOGIN_MAX_FAILS: '2',
+      LOGIN_FAIL_WINDOW_MIN: '1',
+      LOGIN_LOCK_MIN: '1',
+    });
     try {
-      const { user } = await registered(strict.app, newUser('env'));
-      await failTimes(user.username, 2, strict);
+      const { user, accountId } = await registered(strict.app, newUser('env'));
+      const keys = accountKeys(accountId);
+      await failTimes(user.username, 1, strict);
+      const windowMs = await redis.pttl(keys.fail); // cửa sổ 1 phút thay cho 15 phút mặc định
+      expect(windowMs).toBeGreaterThan(0);
+      expect(windowMs).toBeLessThanOrEqual(60_000);
+      await redis.pexpire(keys.fail, 20); // giả lập hết cửa sổ 1 phút
+      await sleep(60);
+      await failTimes(user.username, 1, strict);
+      expect(await redis.get(keys.fail)).toBe('1'); // cửa sổ mới đếm lại từ 1: chưa khoá
+      expect(await redis.exists(keys.lock)).toBe(0);
+      await failTimes(user.username, 1, strict);
       const res = await login(strict.app, user.username);
       expect([res.status, errorCodeOf(res)]).toEqual([429, 'TOO_MANY_ATTEMPTS']);
       expect(Number(res.headers['retry-after'])).toBeLessThanOrEqual(60);
+      expect(await redis.pttl(keys.lock)).toBeLessThanOrEqual(60_000);
     } finally {
       await strict.close();
     }

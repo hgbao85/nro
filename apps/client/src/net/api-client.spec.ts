@@ -1,11 +1,11 @@
 // P1-36: refresh một lần cho nhiều 401 đồng thời, gọi lại request gốc đúng 1 lần, mọi nhánh refresh lỗi
-// (PROTOCOL.md mục 2.4, QA-P0-55) và tab đổi tài khoản (D-27, NT1-48).
+// (PROTOCOL.md mục 2.4, QA-P0-55) và tab đổi tài khoản (D-27, NT1-48: qua 401 của REST và qua refresh chủ động hẹn giờ).
 import { AUTH_REFRESH_LOCK_NAME } from '@dw/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screenStore } from '../state/screen-store';
 import { sessionStore } from '../state/session-store';
 import { ApiClient } from './api-client';
-import { AuthClient } from './auth-client';
+import { AuthClient, BACKGROUND_RETRY_MAX_MS } from './auth-client';
 import { ApiRequestError } from './http';
 import { handleRefreshFailure } from './refresh-failure';
 import {
@@ -240,5 +240,21 @@ describe('AuthClient — refresh chủ động trước khi hết hạn', () => 
     await vi.advanceTimersByTimeAsync(5_000); // BACKGROUND_RETRY_BASE_MS
     expect(t.count('/api/auth/refresh')).toBe(2);
     expect(sessionStore.getState().accessToken).toBe(FRESH);
+  });
+
+  it('refresh chủ động (hẹn giờ) trả tài khoản khác → bỏ token, về Login kèm ACCOUNT_CHANGED, không gọi logout (NT1-48)', async () => {
+    vi.useFakeTimers();
+    const t = setup(serverWith(refreshOk(ACCOUNT_B)), () => Date.now());
+    t.auth.acceptAuthResponse({ accessToken: fakeAccessToken('short', 10), account: ACCOUNT_A });
+
+    await vi.advanceTimersByTimeAsync(7_000); // hẹn ở 75% thời gian sống còn lại; không có request REST nào
+    expect(t.count('/api/auth/refresh')).toBe(1);
+    expect(sessionStore.getState()).toMatchObject({ accessToken: null, account: null, tabAccountId: null });
+    expect(screenStore.getState()).toMatchObject({ screen: 'login', notice: 'ACCOUNT_CHANGED' });
+    expect(t.count('/api/auth/logout')).toBe(0);
+    expect(t.requests.filter((r) => r.headers.authorization === `Bearer ${FRESH}`)).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(BACKGROUND_RETRY_MAX_MS * 2);
+    expect(t.count('/api/auth/refresh')).toBe(1); // không hẹn refresh nào nữa
+    expect(t.requests).toHaveLength(1);
   });
 });

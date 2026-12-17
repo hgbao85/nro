@@ -9,13 +9,29 @@ export interface RecordedRequest {
   headers: Readonly<Record<string, string>>;
   body: unknown;
   credentials: RequestCredentials | undefined;
+  /** Tín hiệu huỷ của request; null khi không có (refresh, QA-P1-14). */
+  signal: AbortSignal | null;
 }
 
 export type FakeRoute = (req: RecordedRequest) => Response | Promise<Response>;
 
+/** Như `fetch` thật: tín hiệu huỷ bật (trước hoặc trong lúc chờ phản hồi) → từ chối bằng DOMException 'AbortError'. */
+function abortable(signal: AbortSignal | null, response: Promise<Response>): Promise<Response> {
+  if (signal === null) return response;
+  return new Promise<Response>((resolve, reject) => {
+    const onAbort = (): void => reject(new DOMException('The operation was aborted.', 'AbortError'));
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+    response.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
+
 export function createFakeFetch(route: FakeRoute): { fetchFn: FetchFn; requests: RecordedRequest[] } {
   const requests: RecordedRequest[] = [];
-  const fetchFn: FetchFn = async (input, init) => {
+  const fetchFn: FetchFn = (input, init) => {
     const headers = new Headers(init.headers);
     const req: RecordedRequest = {
       path: input,
@@ -23,9 +39,10 @@ export function createFakeFetch(route: FakeRoute): { fetchFn: FetchFn; requests:
       headers: Object.fromEntries(headers.entries()),
       body: typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
       credentials: init.credentials,
+      signal: init.signal ?? null,
     };
     requests.push(req);
-    return route(req);
+    return abortable(req.signal, (async () => route(req))());
   };
   return { fetchFn, requests };
 }
@@ -55,12 +72,15 @@ export const ACCOUNT_B: AccountDto = { id: 'acc-b', username: 'player_b', email:
 export interface Deferred<T> {
   promise: Promise<T>;
   resolve: (value: T) => void;
+  reject: (reason: unknown) => void;
 }
 
 export function deferred<T>(): Deferred<T> {
   let resolve: (value: T) => void = () => undefined;
-  const promise = new Promise<T>((r) => {
-    resolve = r;
+  let reject: (reason: unknown) => void = () => undefined;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }

@@ -1,6 +1,7 @@
 // P1-24, P1-32: công cụ dev `POST /api/dev/characters/:id/stats` (D-16, D-19; ARCHITECTURE.md mục 12; A-205, A-206)
 // trên app thật (DB `dragonworld_test`, Redis /1, socket `/game` qua listen(0)). Mốc thời gian lấy `Date.now()` của
-// cùng tiến trình (client log `at`) nên không phụ thuộc đồng hồ máy khác.
+// cùng tiến trình (client log `at`) nên không phụ thuộc đồng hồ máy khác. Ca tắt cờ kiểm thêm 404 của
+// `GET /api/dev/metrics` (P1-35, NT1-39); phần bật cờ ở dev-metrics.int-spec.ts.
 import {
   type ApiError,
   deriveStats,
@@ -80,6 +81,13 @@ describe('route chỉ tồn tại khi NODE_ENV=development và DEV_TOOLS=true (D
       const res = await setStats(other, p, '5b0c6f9e-2d7a-4c1e-9f3b-8a2d4e6f1c3b', { hp: 1 });
       expect(res.status).toBe(404);
       expect(code(res)).toBe('NOT_FOUND');
+      // GET /api/dev/metrics (P1-35, D-19, NT1-39): cùng module nên cũng không tồn tại, kể cả khi có Bearer.
+      for (const auth of [undefined, p.bearer]) {
+        const get = request(other.app.getHttpServer()).get('/api/dev/metrics?clients=1');
+        const metrics = await (auth === undefined ? get : get.set('Authorization', auth));
+        expect(metrics.status).toBe(404);
+        expect(code(metrics)).toBe('NOT_FOUND');
+      }
     } finally {
       await other.close();
     }

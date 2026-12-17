@@ -113,7 +113,7 @@ describe('SimulationPhase — 2a di chuyển', () => {
     expect(e.dirty).toBe(false);
   });
 
-  it('INPUT_OVER_BUDGET được hoãn qua ctx.defer, không báo trong tick', () => {
+  it('INPUT_OVER_BUDGET được hoãn qua ctx.defer, không báo trong tick, mang mốc giờ của tick', () => {
     const { phase, inst } = world();
     const e = spawnAt(inst('dawn_village:1'), 400, 512);
     const link = e.link as ReturnType<typeof fakeLink>;
@@ -127,7 +127,7 @@ describe('SimulationPhase — 2a di chuyển', () => {
     expect(link.reportViolation).not.toHaveBeenCalled();
     expect(deferred).toHaveLength(1);
     deferred.forEach((fn) => fn());
-    expect(link.reportViolation).toHaveBeenCalledWith('INPUT_OVER_BUDGET', 'move:input');
+    expect(link.reportViolation).toHaveBeenCalledWith('INPUT_OVER_BUDGET', 'move:input', now);
   });
 });
 

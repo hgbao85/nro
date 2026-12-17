@@ -2,7 +2,9 @@
 // - sập (`child.kill('SIGKILL')` ≈ `taskkill /F`): DB lệch RAM tối đa một chu kỳ autosave (10 s × 220 px/s), khởi động
 //   lại không có LOGGED_IN_ELSEWHERE giả, nối lại là đăng nhập mới tại dòng DB;
 // - tắt êm (SIGINT qua IPC ≈ Ctrl+C): báo tắt server → bản chép kênh system → kicked SERVER_SHUTDOWN, thoát mã 0
-//   < 15 s, đủ log `shutdown.*`, DB khớp vị trí cuối (≤ 1 tile), khởi động lại vào đúng chỗ và thấy nhau.
+//   < 15 s, đủ log `shutdown.*`, DB khớp vị trí cuối (≤ 1 tile), khởi động lại vào đúng chỗ và thấy nhau;
+// - tắt êm khi PostgreSQL chết (D-52; server con đi qua TcpProxy, `proxy.stop()` cắt DB mà không dừng container dùng
+//   chung): vẫn báo + kicked SERVER_SHUTDOWN, log error từng nhân vật chưa lưu, thoát mã 1 < 15 s, DB giữ bản cũ.
 // Cần bản build mới (`assertServerBuildFresh` báo đúng lệnh build). `DW_REPEAT` lặp mỗi ca (T6.3).
 import {
   Buttons,
@@ -20,6 +22,7 @@ import { type PlayableCharacterOptions, playerWithCharacter } from './support/ga
 import type { TestPlayer } from './support/player-fixtures';
 import { resetTestData } from './support/reset-test-data';
 import { assertServerBuildFresh, type ServerProcess, startServerProcess } from './support/server-process';
+import { TcpProxy } from './support/tcp-proxy';
 import { testConfig } from './support/test-app';
 import { resolveTestTargets } from './support/test-targets';
 
@@ -50,8 +53,8 @@ const lastSelf = (c: GameClient): [number, number] => {
 const indexOf = (c: GameClient, event: string, pred: (p: unknown) => boolean): number =>
   c.log.findIndex((e) => e.event === event && pred(e.payload));
 
-async function start(): Promise<ServerProcess> {
-  const s = await startServerProcess();
+async function start(env: Readonly<Record<string, string>> = {}): Promise<ServerProcess> {
+  const s = await startServerProcess(env);
   servers.push(s);
   return s;
 }
@@ -145,6 +148,8 @@ describe('NT1-31 tiến trình thật', () => {
         for (const m of ['shutdown.begin', 'shutdown.flushed', 'shutdown.complete']) expect(msgs).toContain(m);
         expect(msgs).not.toContain('shutdown.timeout');
         expect(s.logs.find((l) => l.msg === 'shutdown.flushed')).toMatchObject({ unsaved: 0 });
+        expect(s.logs.find((l) => l.msg === 'shutdown.complete')).toMatchObject({ unsaved: 0, exitCode: 0 });
+        expect(msgs).not.toContain('persistence.unsaved_on_shutdown');
         const [ax] = lastSelf(ja.c);
         const [bx, by] = lastSelf(jb.c);
         const rowA = await row(a.characterId);
@@ -163,6 +168,51 @@ describe('NT1-31 tiến trình thật', () => {
         await ra.c.waitFor('entity:spawn', sees(rb.welcome.you.eid));
         closeClients();
         await s2.dispose();
+      }
+    },
+    120_000 * REPEAT,
+  );
+
+  it(
+    `3. D-52: tắt êm khi PostgreSQL chết → vẫn kicked, log error nhân vật chưa lưu, thoát mã 1 < 15 s (×${REPEAT})`,
+    async () => {
+      const pg = new URL(resolveTestTargets().databaseUrl);
+      for (let round = 0; round < REPEAT; round += 1) {
+        const a = await seed(NEAR_DAWN(600));
+        const proxy = new TcpProxy(pg.hostname, Number(pg.port || '5432'));
+        try {
+          const viaProxy = new URL(pg.toString());
+          viaProxy.hostname = '127.0.0.1';
+          viaProxy.port = String(await proxy.start());
+          const s = await start({ DATABASE_URL_TEST: viaProxy.toString() });
+          const ja = await enter(s, a);
+          await ja.c.sendInputs(Buttons.RIGHT, 20, 50); // 1 s < một chu kỳ autosave: chưa có bản nào được lưu
+          await sleep(150);
+          const before = await row(a.characterId);
+          await proxy.stop(); // PostgreSQL "chết" với server con
+          const signalledAt = Date.now();
+          s.signal('SIGINT');
+          const exit = await s.exited;
+          expect(exit.code).toBe(1);
+          expect(exit.at - signalledAt).toBeLessThan(15_000);
+          expect(
+            indexOf(ja.c, 'kicked', (p) => (p as KickedPayload).reason === 'SERVER_SHUTDOWN'),
+          ).toBeGreaterThanOrEqual(0);
+          const msgs = s.logs.map((l) => l.msg);
+          expect(msgs).toContain('shutdown.complete');
+          expect(msgs).not.toContain('shutdown.timeout');
+          const lost = s.logs.filter((l) => l.msg === 'persistence.unsaved_on_shutdown');
+          expect(lost).toHaveLength(1);
+          expect(lost[0]).toMatchObject({ level: 50, characterId: a.characterId, mapId: 'dawn_village' });
+          expect(typeof lost[0]?.x).toBe('number');
+          expect(typeof lost[0]?.y).toBe('number');
+          expect(s.logs.find((l) => l.msg === 'shutdown.flushed')).toMatchObject({ unsaved: 1 });
+          expect(s.logs.find((l) => l.msg === 'shutdown.complete')).toMatchObject({ unsaved: 1, exitCode: 1 });
+          expect(await row(a.characterId)).toEqual(before);
+          closeClients();
+        } finally {
+          await proxy.stop();
+        }
       }
     },
     120_000 * REPEAT,

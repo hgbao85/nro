@@ -5,6 +5,7 @@
 // `useGameSession` (import động). Mọi `<button>` trong màn phát tiếng bấm `sfx_ui_click`, trừ phần tử có
 // `data-sfx="off"` (A-225).
 import { useEffect, useRef, type MouseEvent } from 'react';
+import { endChatTyping } from '../features/chat/chat-focus';
 import { ChatPanel } from '../features/chat/chat-panel';
 import { CharacterInfoWindow } from '../features/hud/character-info-window';
 import { Hud } from '../features/hud/hud';
@@ -65,7 +66,8 @@ export function GameScreen() {
     >
       <div ref={hostRef} className="dw-game-host" data-testid="game-host" />
       <Hud touchMode={touchMode} />
-      {touchMode && <TouchControls />}
+      {/* Chạm joystick hoặc nút nhảy khi đang gõ chat: kết thúc gõ rồi điều khiển ngay (QA-P1-15). */}
+      {touchMode && <TouchControls onControlStart={endChatTyping} />}
       <ChatPanel sender={session} touchMode={touchMode} />
       <SystemNoticeToasts />
       <ReconnectOverlay onRetry={session === null ? null : () => session.retryNow()} aboveLoading={!worldShown} />

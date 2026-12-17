@@ -2,12 +2,14 @@
 // - máy trạng thái `ConnectionState` (mục 13.1) và MỘT bộ hẹn nối lại (A-216, Socket.IO đặt `reconnection: false`);
 // - cổng gameplay D-29: `move:input` chỉ đi sau ack `{ ok: true }` của `map:ready` cho `map:enter` mới nhất (A-231);
 // - phản ứng theo `connect_error` (connect-error-policy.ts) và `kicked` (kick-policy.ts); `kicked`/`error` không tới game;
-// - CONNECT watchdog 12 s, xoá `sendBuffer` khi mất kết nối (AR-08), `pagehide`/`pageshow` (D-26);
+// - CONNECT watchdog 12 s tính từ lúc gửi gói CONNECT (connect-attempt.ts), xoá `sendBuffer` khi mất kết nối (AR-08),
+//   `pagehide`/`pageshow` (D-26);
 // - `chat:send` qua cùng cổng D-29, chờ ack có hạn, không tự gửi lại (chat-ack.ts).
 // Không import socket.io-client: socket thật do `createSocket` (socket-factory.ts) tạo, test dùng bản giả.
 import {
   C2S_PAYLOAD_SCHEMAS,
   ConnectErrorDataSchema,
+  type HandshakeAuth,
   type MapReadyPayload,
   type ServerToClientEvents,
   type SessionWelcomePayload,
@@ -58,10 +60,7 @@ export class GameSocket implements GameSocketPort {
     this.attempt = new ConnectAttempt({
       io: this.io,
       timers: deps.timers,
-      buildAuth: () => buildHandshakeAuth(deps.characterId, deps.clientVersion, deps.auth, this.failures.forceRefresh),
-      onAuthReady: () => {
-        this.failures.forceRefresh = false;
-      },
+      buildAuth: () => this.buildAuth(),
       onAuthFailed: (err) => {
         if (deps.onRefreshFailure(err) === 'transient') this.scheduleBackoff();
         else this.setState('closed');
@@ -144,7 +143,7 @@ export class GameSocket implements GameSocketPort {
     this.io.emit('time:ping', payload);
   }
 
-  /** idle | reconnecting | failed | closed → connecting; bật CONNECT watchdog. */
+  /** idle | reconnecting | failed | closed → connecting (watchdog bật khi gửi gói CONNECT). */
   connect(): void {
     if (!LIVE_STATES.has(this.state)) this.startAttempt();
   }
@@ -180,6 +179,17 @@ export class GameSocket implements GameSocketPort {
     this.failures.reset();
     this.scheduler.reset();
     this.startAttempt();
+  }
+
+  /**
+   * Auth của gói CONNECT. Refresh ép (sau `AUTH_*`) xong thì tắt cờ, kể cả khi lần thử đã bị bỏ trong lúc chờ (engine
+   * đóng khi refresh chậm, QA-P1-14): lần thử sau dùng token vừa nhận, không xoay token thêm lần nữa.
+   */
+  private async buildAuth(): Promise<HandshakeAuth> {
+    const forced = this.failures.forceRefresh;
+    const auth = await buildHandshakeAuth(this.deps.characterId, this.deps.clientVersion, this.deps.auth, forced);
+    if (forced) this.failures.forceRefresh = false;
+    return auth;
   }
 
   private startAttempt(): void {

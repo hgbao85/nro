@@ -24,6 +24,7 @@ import {
   RELAXED_AUTH_ENV,
   sidOf,
 } from './support/auth-http';
+import { accessTokenParts } from './support/access-token-claims';
 import { failNextMultiExec } from './support/redis-faults';
 import { resetTestData } from './support/reset-test-data';
 import { createTestApp, type TestApp } from './support/test-app';
@@ -81,6 +82,8 @@ describe('POST /api/auth/refresh — xoay vòng (NT1-10)', () => {
       });
       current = refreshTokenOf(res);
       expect(genOf(current)).toBe(gen);
+      const { claims } = accessTokenParts((res.body as { accessToken: string }).accessToken);
+      expect([claims.sid, claims.exp - claims.iat]).toEqual([sidOf(token), 900]); // access token mới 15 phút
       expect(sidOf(current)).toBe(sidOf(token));
       const row = await sessionOf(sidOf(token));
       expect(row.currentGen).toBe(gen);
@@ -201,10 +204,17 @@ describe('POST /api/auth/refresh — xoay vòng (NT1-10)', () => {
 });
 
 describe('MAINTENANCE_MODE=true + restart (NT1-12 phần REST auth, D-14, D-31, D-43)', () => {
-  it('register, login, refresh của PLAYER → 503 MAINTENANCE (refresh không xoay); ADMIN vẫn vào; tắt bảo trì → token cũ 200', async () => {
+  it('register, login, refresh của PLAYER, MODERATOR, GM → 503 MAINTENANCE (refresh không xoay); ADMIN vẫn vào; tắt bảo trì → token cũ 200', async () => {
     const player = await loggedIn(true);
     const admin = await loggedIn(true);
     await prisma.account.update({ where: { id: admin.accountId }, data: { role: 'ADMIN' } });
+    const staff = await Promise.all(
+      (['MODERATOR', 'GM'] as const).map(async (role) => {
+        const s = await loggedIn(true);
+        await prisma.account.update({ where: { id: s.accountId }, data: { role } });
+        return s;
+      }),
+    );
     const maint = await createTestApp({ ...RELAXED_AUTH_ENV, MAINTENANCE_MODE: 'true' });
     try {
       const reg = await http(maint.app)
@@ -225,6 +235,13 @@ describe('MAINTENANCE_MODE=true + restart (NT1-12 phần REST auth, D-14, D-31, 
       expect(rp.headers['set-cookie']).toBeUndefined();
       expect((await sessionOf(sidOf(player.token))).currentGen).toBe(0);
       expect((await refresh(maint.app, admin.token)).status).toBe(200);
+      for (const s of staff) {
+        const ls = await login(maint.app, s.user.username);
+        expect([ls.status, errorCodeOf(ls)]).toEqual([503, 'MAINTENANCE']);
+        const rs = await refresh(maint.app, s.token);
+        expect([rs.status, errorCodeOf(rs), rs.headers['set-cookie']]).toEqual([503, 'MAINTENANCE', undefined]);
+        expect((await sessionOf(sidOf(s.token))).currentGen).toBe(0);
+      }
     } finally {
       await maint.close();
     }

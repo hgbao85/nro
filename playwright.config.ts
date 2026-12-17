@@ -5,8 +5,9 @@
 // (bản clone khác, ROADMAP R1-09) đổi cổng được; DB test và Redis của lượt đó phải là đích riêng (ARCHITECTURE.md
 // mục 15.3): resetTestData() của lượt này xoá sạch DB test và Redis /1 mà lượt kia đang dùng.
 // Chạy trên trình duyệt có sẵn của máy thay cho Chromium của Playwright: DW_E2E_CHANNEL=msedge (hoặc chrome).
-// Gate và đo hiệu năng (QA-P1-12): file này là gate `pnpm test:e2e` (NT1-05) gồm ba project chromium, firefox, webkit,
-// chỉ kiểm hành vi; test tag `@perf` không chạy ở đây (`grepInvert`). Test tag `@sla` chạy ở gate với giới hạn chống
+// Gate và đo hiệu năng (QA-P1-12): file này là cấu hình gốc của gate hành vi gồm ba project chromium, firefox, webkit,
+// chỉ kiểm hành vi; test tag `@perf` không chạy ở đây (`grepInvert`). `pnpm test:playwright` dùng thẳng file này; gate
+// `pnpm test:e2e` (NT1-05) dùng playwright.gate.config.ts = file này + WebKit chạy sau Chromium và Firefox (A-383). Test tag `@sla` chạy ở gate với giới hạn chống
 // treo và ở `pnpm test:perf` (playwright.perf.config.ts, project `perf`) với đúng ngưỡng SLA (e2e/support/sla.ts).
 // Hạn chờ và hạn test tính cho máy bận 100 % CPU (Chromium/WebKit headless dựng hình bằng phần mềm, fps 9–18).
 import { createRequire } from 'node:module';
@@ -149,7 +150,15 @@ export default defineConfig({
     // WebKit của Playwright trên Windows dựng hình bằng phần mềm; DPR 2 của `Desktop Safari` nhân bốn số điểm ảnh phải vẽ
     // và làm trang thiếu frame khi máy bận (thao tác chờ "đứng yên qua hai frame" quá hạn). Gate dùng DPR 1 như hai
     // project kia; nhánh DPR > 1 chạy ở system-notice-layout (Pixel 7) và unit `viewport.spec.ts` (A-350).
-    { name: 'webkit', grepInvert: PERF_ONLY, use: { ...devices['Desktop Safari'], deviceScaleFactor: 1 } },
+    // Một worker (A-383): WebKit khởi động tiến trình con cùng lúc với một trình duyệt khác thì trên máy dev có lúc tiến
+    // trình trang chết ngay khi tạo (newPage ném "Target page, context or browser has been closed" trước thân test).
+    // Gate (`pnpm test:e2e`) dùng playwright.gate.config.ts: WebKit chạy sau Chromium và Firefox.
+    {
+      name: 'webkit',
+      grepInvert: PERF_ONLY,
+      workers: 1,
+      use: { ...devices['Desktop Safari'], deviceScaleFactor: 1 },
+    },
   ],
   webServer: [
     {

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// Điều khiển cảm ứng (P1-48, A-226, A-227): testid, nhãn, data-sfx, joystick động theo điểm chạm, nút nhảy, chế độ
-// cảm ứng theo settings + (pointer: coarse), chặn thao tác của trình duyệt khi màn Game đang gắn.
+// Điều khiển cảm ứng (P1-48, A-226, A-227): testid, nhãn, data-sfx, joystick động theo điểm chạm, nút nhảy, chạm khi
+// đang gõ chat (QA-P1-15, NT1-35), chế độ cảm ứng theo settings + (pointer: coarse), chặn thao tác của trình duyệt khi
+// màn Game đang gắn.
 import { Buttons } from '@dw/shared';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { useRef } from 'react';
@@ -97,6 +98,44 @@ describe('TouchControls', () => {
     fireEvent.pointerDown(jump, { pointerId: 4 });
     fireEvent.pointerUp(jump, { pointerId: 4 });
     expect(input.sample()).toBe(Buttons.RIGHT | Buttons.JUMP);
+  });
+
+  it('đang khoá vì gõ chat, onControlStart mở khoá TRƯỚC khi ghi bit → chính lần chạm đó điều khiển (QA-P1-15)', () => {
+    const input = new InputState();
+    const unlock = vi.fn(() => input.suppress('chat', false)); // như endChatTyping(): blur → typing = false → gỡ khoá
+    render(<TouchControls input={input} onControlStart={unlock} />);
+    const zone = screen.getByTestId('joystick');
+    const jump = screen.getByTestId('btn-jump');
+
+    input.suppress('chat', true);
+    fireEvent.pointerDown(zone, { pointerId: 1, clientX: 100, clientY: 100 });
+    expect(unlock).toHaveBeenCalledTimes(1);
+    fireEvent.pointerMove(zone, { pointerId: 1, clientX: 100 + 0.8 * JOYSTICK_RADIUS_PX, clientY: 100 });
+    expect(held(input)).toBe(Buttons.RIGHT);
+    fireEvent.pointerDown(zone, { pointerId: 5, clientX: 200, clientY: 100 }); // ngón thứ hai trong vùng: bỏ qua
+    expect(unlock).toHaveBeenCalledTimes(1);
+    fireEvent.pointerUp(zone, { pointerId: 1 });
+
+    // Chạm nhanh nút nhảy lúc đang khoá: khoá gỡ trước khi bit JUMP được ghi nên chốt "đã nhấn" giữ được (A-230).
+    input.suppress('chat', true);
+    fireEvent.pointerDown(jump, { pointerId: 2 });
+    fireEvent.pointerUp(jump, { pointerId: 2 });
+    expect(unlock).toHaveBeenCalledTimes(2);
+    expect(input.sample()).toBe(Buttons.JUMP);
+  });
+
+  it('không mở khoá thì lần chạm không mang bit nào: đang gõ chat mọi input là 0 (NT1-35)', () => {
+    const input = new InputState();
+    const onControlStart = vi.fn();
+    render(<TouchControls input={input} onControlStart={onControlStart} />);
+    input.suppress('chat', true);
+    const zone = screen.getByTestId('joystick');
+    fireEvent.pointerDown(zone, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(zone, { pointerId: 1, clientX: 100 + 0.8 * JOYSTICK_RADIUS_PX, clientY: 100 });
+    fireEvent.pointerDown(screen.getByTestId('btn-jump'), { pointerId: 2 });
+    expect(onControlStart).toHaveBeenCalledTimes(2);
+    expect(input.sample()).toBe(0);
+    expect(held(input)).toBe(0);
   });
 
   it('gỡ ra thì nhả bit cảm ứng', () => {

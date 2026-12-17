@@ -136,7 +136,7 @@ export class WorldService {
       saveOffsetTick: fnv1a32(row.id) % this.saveSlots,
     });
     if (level !== row.level) {
-      this.logger.warn({ msg: 'character.level_fixed', characterId: row.id, stored: row.level, level });
+      this.logger.warn({ msg: 'character.level_fixed', characterId: row.id, stored: row.level, computed: level });
       e.dirty = true;
     }
     if (position.reset !== null) e.dirty = true;

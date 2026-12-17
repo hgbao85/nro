@@ -49,7 +49,7 @@ describe('character-runtime', () => {
     expect(keys).not.toContain('version');
   });
 
-  it('runtimeSnapshotLogFields: đủ cột RAM sở hữu, toạ độ tên x/y, bigint thành chuỗi thập phân', () => {
+  it('runtimeSnapshotLogFields: đủ cột RAM sở hữu, toạ độ tên x/y, cấp tên charLevel, bigint thành chuỗi', () => {
     const snap: CharacterRuntimeSnapshot = {
       characterId: '00000000-0000-4000-8000-000000000001',
       mapId: 'windy_meadow',
@@ -77,7 +77,7 @@ describe('character-runtime', () => {
       facing: 'LEFT',
       hp: 90,
       ki: 40,
-      level: 3,
+      charLevel: 3,
       exp: '9007199254740993',
       power: '12',
       potential: '0',
@@ -88,6 +88,7 @@ describe('character-runtime', () => {
       playTimeSec: 75,
     });
     expect(Object.values(fields).every((v) => typeof v === 'string' || typeof v === 'number')).toBe(true);
+    expect(fields).not.toHaveProperty('level'); // khoá `level` là mức log của pino
     expect(() => JSON.stringify(fields)).not.toThrow();
     expect(fields).not.toHaveProperty('posX');
     expect(fields).not.toHaveProperty('gold');

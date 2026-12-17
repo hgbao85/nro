@@ -6,7 +6,7 @@
 | Ngày | 2026-11-27 |
 | Trạng thái | Đã áp dụng điều chỉnh của trưởng dự án |
 | Giai đoạn hiện tại | GĐ0 (tài liệu) đã hoàn tất và sửa theo báo cáo QA GĐ0; trưởng dự án đã cho bắt đầu GĐ1 ngay sau commit sửa lỗi |
-| Căn cứ | Yêu cầu GĐ0 của trưởng dự án (bản gốc không lưu trong repo; file này giữ đủ Phần 1–24) + điều chỉnh của trưởng dự án + [DECISIONS.md](DECISIONS.md) (D-01..D-48) |
+| Căn cứ | Yêu cầu GĐ0 của trưởng dự án (bản gốc không lưu trong repo; file này giữ đủ Phần 1–24) + điều chỉnh của trưởng dự án + [DECISIONS.md](DECISIONS.md) (D-01..D-52) |
 | Quy tắc bản quyền | [LEGAL.md](LEGAL.md) (D-22) |
 
 ## Cách đọc tài liệu
@@ -15,14 +15,14 @@ File này là **đặc tả chính thức** của Dragon World: giữ đủ mọ
 
 Ký hiệu dùng trong file:
 - **GĐx**: giai đoạn x trong [ROADMAP.md](ROADMAP.md) (GĐ0 tài liệu → GĐ9 tối ưu và vận hành).
-- **(D-xx)**: quyết định đã chốt trong [DECISIONS.md](DECISIONS.md). **(D-26..D-47)**: quyết định bổ sung đã được trưởng dự án duyệt, ghi ở mục 7 của DECISIONS.md.
+- **(D-xx)**: quyết định đã chốt trong [DECISIONS.md](DECISIONS.md). **(D-26..D-52)**: quyết định bổ sung đã được trưởng dự án duyệt, ghi ở mục 7 của DECISIONS.md.
 - **Nháp**: giá trị thiết kế sơ bộ, chốt lại ở giai đoạn ghi kèm; khi chốt phải cập nhật file này.
 
 Thứ tự ưu tiên khi các tài liệu mâu thuẫn: (1) [DECISIONS.md](DECISIONS.md); (2) [LEGAL.md](LEGAL.md) cho mọi vấn đề bản quyền; (3) file này (phạm vi) và các tài liệu chuyên đề (chi tiết). Mâu thuẫn giữa nhóm (3) phải báo trưởng dự án, không tự chọn một bên.
 
 | Tài liệu | Nội dung | Ai đọc trước khi làm |
 |---|---|---|
-| [DECISIONS.md](DECISIONS.md) | Toàn văn D-01..D-48 | Mọi người |
+| [DECISIONS.md](DECISIONS.md) | Toàn văn D-01..D-52 | Mọi người |
 | [LEGAL.md](LEGAL.md) | Quy tắc bản quyền, danh sách từ cấm (file duy nhất được ghi các từ đó) | Mọi người, nhất là họa sĩ và người viết nội dung |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Sơ đồ tổng thể, module FE/BE, game loop, room/AOI, Postgres/Redis, scale, reconnect, biến môi trường | Dev |
 | [PROTOCOL.md](PROTOCOL.md) | Toàn bộ event Socket.IO và REST, payload TypeScript, rate limit, snapshot, đồng bộ tick | Dev client/server, QA |
@@ -608,7 +608,7 @@ Phần tử HUD bổ sung ở GĐ1: tên + cấp nhân vật; tên map + khu (in
 |---|---|---|
 | Thông tin nhân vật | GĐ1 (chỉ đọc); GĐ2 phân phối tiềm năng | Phần 6.3 |
 | Bản đồ | GĐ1 | Bản đồ thế giới, vị trí hiện tại |
-| Cài đặt | GĐ1 | Hai thanh âm lượng riêng (D-45): nhạc (`settings-music-volume`) và hiệu ứng (`settings-sfx-volume`); hiện tên, chế độ điều khiển (auto/PC/mobile), về chọn nhân vật ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-310, chờ trưởng dự án ở Q-19), đăng xuất |
+| Cài đặt | GĐ1 | Hai thanh âm lượng riêng (D-45): nhạc (`settings-music-volume`) và hiệu ứng (`settings-sfx-volume`); hiện tên, chế độ điều khiển (auto/PC/mobile), về chọn nhân vật ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-310, [DECISIONS.md](DECISIONS.md) D-50), đăng xuất |
 | Túi đồ | GĐ3 | Lưới vật phẩm, ô trang bị |
 | Nhiệm vụ, Cửa hàng | GĐ4 | Phần 13 |
 | Kỹ năng | GĐ5 | Kỹ năng đã học, cấp, hồi chiêu |
@@ -646,7 +646,7 @@ Hỗ trợ chuột: từ GĐ1 mọi nút, cửa sổ và ô chat dùng được 
 | Joystick ảo bên trái | Joystick động, đế (`joystick-base`) và núm (`joystick-knob`) xuất hiện tại điểm chạm trong nửa trái màn hình, dưới dải HUD trên; chỉ dùng độ lệch ngang so với bán kính 56 CSS px: dưới 15 % đứng yên, 15–50 % đi bộ (`WALK`), từ 50 % chạy; kéo ra ngoài vùng vẫn điều khiển tới khi nhả ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-227) | GĐ1 | `joystick` |
 | Nút nhảy | Góc dưới phải, 72×72, cách mép 16 px cộng vùng an toàn; giữ là giữ `JUMP`; chạm nhanh vẫn nhảy (A-230); không phát tiếng bấm nút | GĐ1 | `btn-jump` |
 | Nút mở giao diện | Nút menu 48×48 ngay trên nút nhảy, mở `touch-menu` chứa đúng `hud-btn-character`, `hud-btn-world-map`, `hud-btn-settings` (cùng id với bản desktop, một hàng) | GĐ1 | `btn-menu` |
-| Nút chat | Nút tròn 48×48 bên trái `btn-jump`, cùng đáy, không nằm trong nửa joystick; chạm mở khung chat và focus ô nhập để bàn phím ảo hiện; xem nhanh và khung mở rộng neo dưới góc trên trái HUD, xem nhanh không bắt chạm ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-309) | GĐ1 | `chat-toggle` |
+| Nút chat | Nút tròn 48×48 bên trái `btn-jump`, cùng đáy, không nằm trong nửa joystick; chạm mở khung chat và focus ô nhập để bàn phím ảo hiện; xem nhanh và khung mở rộng neo dưới góc trên trái HUD, xem nhanh không bắt chạm; gửi xong giữ ô nhập và bàn phím ảo để gửi tiếp; chạm joystick hoặc `btn-jump` lúc đang gõ thì kết thúc gõ (bỏ focus ô nhập, hạ bàn phím ảo) và chính lần chạm đó điều khiển nhân vật; khung chat vẫn mở, giữ chữ đang soạn (QA-P1-15) ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-309) | GĐ1 | `chat-toggle` |
 | Nút đánh, các nút kỹ năng | Bên phải, quanh nút nhảy | GĐ2 (nút đánh + 1 nút kỹ năng khởi đầu) / GĐ5 (đủ nút kỹ năng) | — |
 | Màn hình ngang | Màn hình dọc → lớp phủ "Xoay ngang thiết bị" và tạm dừng điều khiển | GĐ1 | `rotate-device-overlay` |
 | Nhiều kích thước màn hình | Zoom theo chiều cao viewport; hỗ trợ safe-area (tai thỏ); nút toàn màn hình, chỉ hiện ở chế độ cảm ứng và khi `document.fullscreenEnabled` là `true` (Safari trên iPhone không hỗ trợ; không có nút giả, D-07, A-92) | GĐ1 | `btn-fullscreen` |

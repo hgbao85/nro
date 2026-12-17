@@ -5,8 +5,10 @@
 //   tag `@sla`, QA-P1-12); nameplate "tên · Cấp n" (`vi.game.nameplate`), đang hiện; đúng một điểm mini-map.
 // - NT1-24: A đứng, chạy, đi bộ, quay đầu, đứng, nhảy; mỗi pha giữ phím tới khi B (bộ lấy mẫu trong trang B, mỗi frame)
 //   thấy đúng anim IDLE/RUN/WALK/RUN/IDLE/JUMP|FALL và cờ FACING_LEFT, theo đúng thứ tự; không dựa vào đồng hồ.
-// - NT1-25: A qua cổng `windy_meadow` → `dawn_village`; B nhận `entity:despawn` của A (≤ 1 s sau `map:enter` của A ở
-//   perf, đo bằng mốc của hai trang).
+// - NT1-25: A qua cổng `windy_meadow` → `dawn_village`; B nhận `entity:despawn` của A ≤ 1 s (ở perf) tính từ tick server
+//   lúc A chạm cổng (TEST_PLAN mục 5.6.1, support/portal-despawn.ts): tick lấy từ `world:snapshot` của A
+//   (support/portal-touch.ts), đổi sang performance.now() của trang B bằng ước lượng tick server của trang B
+//   (support/tick-clock.ts); số theo mốc cũ (`map:enter` ở trang A) và số tick từ lúc chạm tới lúc gỡ chỉ để tham khảo.
 // - NT1-48 (D-27, A-314): một context, tab 1 = A trong game (ws-control), tab 2 đăng nhập B (cookie `dw_rt` bị ghi đè);
 //   tab 1 bị cắt transport, lần nối lại nhận `AUTH_EXPIRED` giả → refresh trả tài khoản B → về Đăng nhập với
 //   `vi.notice.ACCOUNT_CHANGED`; tab 1 không gọi `/api/auth/logout`, không gửi CONNECT nào sau phản hồi refresh, không
@@ -20,7 +22,6 @@ import { registerViaApi } from './support/api';
 import { disconnectPlacementClient } from './support/db';
 import { expect, test } from './support/fixtures';
 import {
-  despawnEids,
   enterWorld,
   entityByName,
   installPageSocketOrder,
@@ -37,9 +38,11 @@ import { BUSY_RETRIES, noteBusyRetry } from './support/busy';
 import { attachJson, startLoadProbe } from './support/machine-load';
 import { pageWindow } from './support/page-watch';
 import { sharedGame } from './support/shared';
+import { measurePortalDespawn, recordPortalReference } from './support/portal-despawn';
 import { expectTiming, LIMITS, SLA_TAG, WAIT } from './support/sla';
 import { entityTimeline, startSampler, stopSampler, waitSampled } from './support/smooth-sampler';
 import { TID } from './support/test-ids';
+import { startTickClock, stopTickClock } from './support/tick-clock';
 import {
   enterPair,
   lastReadyAckOf,
@@ -55,6 +58,7 @@ import { installWsControl } from './support/ws-control';
 
 const { AnimId } = sharedGame;
 const DOT_MATCH_PX = 2;
+const PORTAL_MAP = 'windy_meadow';
 
 test.afterAll(disconnectPlacementClient);
 
@@ -154,7 +158,7 @@ test(
 );
 
 test(
-  'NT1-25: A qua cổng → B nhận despawn của A (≤ 1 s sau map:enter của A ở perf)',
+  'NT1-25: A qua cổng → B nhận despawn của A (≤ 1 s từ tick server A chạm cổng, ở perf)',
   { tag: SLA_TAG },
   async ({ page, browser, request, baseURL }, testInfo) => {
     test.setTimeout(300_000);
@@ -164,12 +168,13 @@ test(
     const framesA = recordSocketFrames(page);
     const framesB = recordSocketFrames(pageB);
     const { a } = await enterPair(page, pageB, request, {
-      a: { place: { mapId: 'windy_meadow', x: 150, y: 640, facing: 'LEFT' }, namePrefix: 'PtA' },
-      b: { place: { mapId: 'windy_meadow', x: 450, y: 640 }, namePrefix: 'PtB' },
+      a: { place: { mapId: PORTAL_MAP, x: 150, y: 640, facing: 'LEFT' }, namePrefix: 'PtA' },
+      b: { place: { mapId: PORTAL_MAP, x: 450, y: 640 }, namePrefix: 'PtB' },
     });
     const { eid } = await waitSpawnOf(framesB, labelOf(a));
     const fromA = framesA.frames.length;
     const fromB = framesB.frames.length;
+    await startTickClock(pageB);
     const probe = startLoadProbe();
     await page.keyboard.down('KeyA');
     const enter = await framesA
@@ -178,22 +183,31 @@ test(
         timeoutMs: WAIT.travelMs,
       })
       .finally(() => page.keyboard.up('KeyA'));
-    await waitDespawnOf(framesB, eid, { fromIndex: fromB, timeoutMs: WAIT.stateMs });
-    const load = probe.stop();
-    expect(payloadOf(enter)).toMatchObject({ mapId: 'dawn_village', reason: 'portal' });
-    const enterInA = (await readPageSocketOrder(page, 'wall')).find(
-      (f) => f.dir === 'received' && f.event === 'map:enter' && payloadOf(f).reason === 'portal',
-    );
-    const despawnInB = (await readPageSocketOrder(pageB, 'wall')).find(
-      (f) => f.dir === 'received' && f.event === 'entity:despawn' && despawnEids(f).includes(eid),
-    );
-    expect(enterInA, 'trang A ghi được map:enter').toBeDefined();
-    expect(despawnInB, 'trang B ghi được despawn của A').toBeDefined();
-    const despawnMs = (despawnInB?.at ?? Number.NaN) - (enterInA?.at ?? Number.NaN);
-    await attachJson(testInfo, 'portal-despawn', { despawnMs, enter: payloadOf(enter), load });
-    await expectTiming(testInfo, 'NT1-25 qua cổng → người ở map cũ thấy biến mất', LIMITS.despawn, despawnMs, {
-      load,
+    const despawn = await waitDespawnOf(framesB, eid, { fromIndex: fromB, timeoutMs: WAIT.stateMs });
+    // Snapshot của B ngay sau despawn mang tick server lúc gửi despawn (cùng outbound của tick, PROTOCOL.md mục 2.7).
+    await framesB.waitForReceived('world:snapshot', () => true, {
+      fromIndex: despawn.index + 1,
+      timeoutMs: WAIT.stateMs,
     });
+    const load = probe.stop();
+    const clockB = await stopTickClock(pageB);
+    expect(payloadOf(enter)).toMatchObject({ mapId: 'dawn_village', reason: 'portal' });
+    // Mốc đầu: tick server lúc A chạm cổng, đổi sang performance.now() của trang B; mốc cuối: lúc trang B nhận
+    // despawn, cùng đồng hồ đó (support/portal-despawn.ts). Cách đo cũ chỉ còn là số tham khảo.
+    const m = await measurePortalDespawn({
+      ...{ pageA: page, pageB, framesA: framesA.frames, framesB: framesB.frames, fromA, enter, despawn, eid },
+      ...{ clockB, mapId: PORTAL_MAP, targetMap: 'dawn_village' },
+    });
+    await attachJson(testInfo, 'portal-despawn', { ...m, enter: payloadOf(enter), load });
+    expect(m.touchInB, 'trang B có mẫu đồng hồ tick server').not.toBeNull();
+    expect(m.despawnInB, 'trang B ghi được despawn của A').not.toBeNull();
+    expect(m.despawnTick, 'B nhận snapshot sau despawn').not.toBeNull();
+    expect(m.lagTicks ?? Number.NaN, 'server không gỡ A trước tick A chạm cổng').toBeGreaterThanOrEqual(0);
+    await expectTiming(testInfo, 'NT1-25 qua cổng → người ở map cũ thấy biến mất', LIMITS.despawn, m.despawnMs, {
+      load,
+      note: `từ tick ${m.touch.tick} A chạm cổng (${m.touch.source}); server gỡ ở tick ${m.despawnTick ?? '—'}`,
+    });
+    await recordPortalReference(testInfo, m, load);
     await expect
       .poll(async () => entityByName(await readDebug(pageB), labelOf(a)), { timeout: WAIT.stateMs })
       .toBeUndefined();
@@ -208,8 +222,10 @@ test('NT1-48: tab 2 đăng nhập B → tab 1 nối lại, refresh ra tài kho�
   baseURL,
 }, testInfo) => {
   test.setTimeout(480_000);
-  // Lượt mà server bị bỏ đói CPU trả refresh chậm hơn hạn 15 s của client (client gọi refresh lại, D-43 coi là dùng lại
-  // token và thu hồi phiên) chưa đủ điều kiện kết luận: làm lại với context mới (support/busy.ts, A-349).
+  // Lượt có hơn một lần gọi refresh (trước M5 là khi server bị bỏ đói CPU trả refresh chậm hơn hạn 15 s của client;
+  // từ M5 refresh không còn hạn phía client, A-355, nên chỉ còn khi trình duyệt báo lỗi mạng giữa chừng) thì D-43 coi
+  // lần gọi lại là dùng lại token và thu hồi phiên: chưa đủ điều kiện kết luận, làm lại với context mới
+  // (support/busy.ts, A-349).
   for (let attempt = 1; ; attempt += 1) {
     const ctx = attempt === 1 ? context : await openSameOrigin(browser, baseURL);
     const tab1 = attempt === 1 ? page : await ctx.newPage();

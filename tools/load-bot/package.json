@@ -1,0 +1,24 @@
+{
+  "name": "@dw/load-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bot tải GĐ1 (P1-53): bot seed chạy, nhảy, chat có seed; đo tick, byte mỗi client và FPS của trình duyệt quan sát (NT1-37, NT1-38)",
+  "main": "src/main.ts",
+  "scripts": {
+    "start": "node --import tsx src/main.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "vitest run --config vitest.config.mts"
+  },
+  "dependencies": {
+    "@dw/shared": "workspace:*",
+    "playwright": "1.65.1",
+    "socket.io-client": "^4.8.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.8.3",
+    "vitest": "^3.2.7"
+  }
+}

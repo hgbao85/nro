@@ -1,18 +1,20 @@
 // Một lần thử kết nối socket game: hàm `auth` của gói CONNECT (token lấy mới mỗi lần, PROTOCOL.md mục 2.4) và
-// CONNECT watchdog (A-216): quá CONNECT_WATCHDOG_MS mà chưa có `session:welcome` hay `connect_error` thì ngắt và báo
-// như `INTERNAL`. Mỗi `start()`/`invalidate()` tăng thế hệ: kết quả auth hay watchdog của lần thử cũ bị bỏ.
+// CONNECT watchdog (A-216): quá CONNECT_WATCHDOG_MS kể từ lúc gửi gói CONNECT mà chưa có `session:welcome` hay
+// `connect_error` thì ngắt và báo như `INTERNAL`. Watchdog chỉ bật khi đã có token và sắp gửi CONNECT: thời gian chờ
+// refresh (có thể rất lâu khi server quá tải, không bị client huỷ, QA-P1-14) không tính, nên refresh chậm không bao giờ
+// thành `INTERNAL` hay khung "máy chủ gặp sự cố". Lúc chờ token, engine đóng (server hết `connectTimeout`, mất mạng)
+// thì GameSocket hẹn backoff như mất transport; lần thử sau dùng chung lần refresh đang chạy (single-flight).
+// Mỗi `start()`/`invalidate()` tăng thế hệ: kết quả auth hay watchdog của lần thử cũ bị bỏ.
 import type { HandshakeAuth } from '@dw/shared';
 import type { GameIoSocket, Timers } from './game-socket-types';
 
-/** > HANDSHAKE_DEADLINE_MS 8 s của server + thời gian mạng. */
+/** > HANDSHAKE_DEADLINE_MS 8 s của server + thời gian mạng; tính từ lúc gửi gói CONNECT. */
 export const CONNECT_WATCHDOG_MS = 12_000;
 
 export interface ConnectAttemptDeps {
   readonly io: Pick<GameIoSocket, 'connect' | 'disconnect'>;
   readonly timers: Timers;
   readonly buildAuth: () => Promise<HandshakeAuth>;
-  /** Auth đã sẵn sàng, sắp gửi CONNECT. */
-  readonly onAuthReady: () => void;
   /** Refresh lỗi: socket đã ngắt, KHÔNG gửi CONNECT với token rỗng. */
   readonly onAuthFailed: (err: unknown) => void;
   /**
@@ -30,27 +32,19 @@ export class ConnectAttempt {
 
   constructor(private readonly deps: ConnectAttemptDeps) {}
 
-  /** Bắt đầu lần thử mới: bật watchdog rồi `io.connect()` (Socket.IO gọi `provide` khi gửi CONNECT). */
+  /** Bắt đầu lần thử mới: `io.connect()` (Socket.IO gọi `provide` khi engine đã mở, trước khi gửi CONNECT). */
   start(): void {
     this.invalidate();
-    const gen = this.gen;
-    this.watchdog = this.deps.timers.setTimeout(() => {
-      this.watchdog = null;
-      if (gen !== this.gen) return;
-      this.gen += 1;
-      this.deps.io.disconnect();
-      this.deps.onTimeout();
-    }, CONNECT_WATCHDOG_MS);
     this.deps.io.connect();
   }
 
-  /** Hàm `auth` của Socket.IO. */
+  /** Hàm `auth` của Socket.IO: chờ token (không hạn), có token thì bật watchdog rồi gửi CONNECT. */
   provide(cb: (auth: HandshakeAuth) => void): void {
     const gen = this.gen;
     this.deps.buildAuth().then(
       (auth) => {
         if (gen !== this.gen) return;
-        this.deps.onAuthReady();
+        this.armWatchdog(gen);
         cb(auth);
       },
       (err: unknown) => {
@@ -75,5 +69,16 @@ export class ConnectAttempt {
   invalidate(): void {
     this.gen += 1;
     this.settle();
+  }
+
+  private armWatchdog(gen: number): void {
+    this.settle();
+    this.watchdog = this.deps.timers.setTimeout(() => {
+      this.watchdog = null;
+      if (gen !== this.gen) return;
+      this.gen += 1;
+      this.deps.io.disconnect();
+      this.deps.onTimeout();
+    }, CONNECT_WATCHDOG_MS);
   }
 }

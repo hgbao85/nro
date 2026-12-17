@@ -174,10 +174,12 @@ describe.each<[Transport]>([['websocket'], ['polling']])('handshake qua %s', (tr
     await expectRejected(
       open(main, handshakeAuth(player, characterId, { protocolVersion: 2 }), transport),
       'PROTOCOL_MISMATCH',
+      player.accountId,
     );
     await expectRejected(
       open(main, handshakeAuth(player, characterId, { clientVersion: '0.0.9' }), transport),
       'PROTOCOL_MISMATCH',
+      player.accountId,
     );
     await expectRejected(open(main, undefined, transport), 'PROTOCOL_MISMATCH');
   });
@@ -195,8 +197,16 @@ describe.each<[Transport]>([['websocket'], ['polling']])('handshake qua %s', (tr
       'CHARACTER_NOT_FOUND',
       a.player.accountId,
     );
-    await expectRejected(open(main, handshakeAuth(a.player, b.characterId), transport), 'CHARACTER_NOT_FOUND');
-    await expectRejected(open(main, handshakeAuth(b.player, b.characterId), transport), 'CHARACTER_NOT_FOUND');
+    await expectRejected(
+      open(main, handshakeAuth(a.player, b.characterId), transport),
+      'CHARACTER_NOT_FOUND',
+      a.player.accountId,
+    );
+    await expectRejected(
+      open(main, handshakeAuth(b.player, b.characterId), transport),
+      'CHARACTER_NOT_FOUND',
+      b.player.accountId,
+    );
   });
 
   it('tài khoản BANNED: JWT hợp lệ → ACCOUNT_BANNED; JWT sai → AUTH_INVALID', async () => {
@@ -242,14 +252,16 @@ describe.each<[Transport]>([['websocket'], ['polling']])('handshake qua %s', (tr
       await app?.close();
     });
 
-    it('PLAYER → MAINTENANCE; ADMIN → session:welcome (D-14)', async () => {
-      const p = await seed(app);
-      await expectRejected(
-        open(app, handshakeAuth(p.player, p.characterId), transport),
-        'MAINTENANCE',
-        p.player.accountId,
-        app,
-      );
+    it('PLAYER, MODERATOR, GM → MAINTENANCE; ADMIN → session:welcome (D-14)', async () => {
+      for (const role of ['PLAYER', 'MODERATOR', 'GM'] as const) {
+        const p = await seed(app, { role });
+        await expectRejected(
+          open(app, handshakeAuth(p.player, p.characterId), transport),
+          'MAINTENANCE',
+          p.player.accountId,
+          app,
+        );
+      }
       const admin = await seed(app, { role: 'ADMIN' });
       await open(app, handshakeAuth(admin.player, admin.characterId), transport).next('session:welcome');
     });

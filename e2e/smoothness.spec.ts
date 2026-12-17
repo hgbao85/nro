@@ -12,6 +12,9 @@
 // nằm trong cửa sổ.
 // B vẽ A trễ ~100 ms (nội suy), nên trước khi dừng ghi mẫu và đọc `after`, chờ A đứng yên rồi chờ B vẽ A đứng yên
 // (support/smooth-settle.ts): mọi frame B vẽ cú dừng cuối của A đều được tính.
+// Số đo bổ sung chỉ để báo cáo (`smoothness.extras`, TEST_PLAN mục 5.6.1: frame cạn dữ liệu, lệch lúc nhảy/rơi, mẫu độ
+// trễ âm, frame bị loại so với sự kiện gián đoạn thật đếm trong log frame của Playwright) được ghi vào bảng số đo và
+// perf-summary.json (support/smooth-extras.ts), không phải cổng.
 // Lượt chỉ hợp lệ khi (support/smooth-validity.ts): A và B ở nguyên khu, không nối lại, bộ đo của cả hai không khởi
 // động lại, B không di chuyển, A đi theo phím ở mọi thao tác có hướng mà trang A vẫn vẽ frame và không mở ô chat hay
 // cửa sổ (support/walk-progress.ts), B thấy A suốt lượt đi. Không hợp lệ thì test đỏ trước các cổng mượt, với thông báo
@@ -19,11 +22,12 @@
 // thì bảo chạy lại; có vấn đề có thể do game (nối lại, B mất A, A không đi mà không thấy thao tác ngoài) thì cần điều
 // tra trước khi chạy lại.
 import { expect, test } from './support/fixtures';
-import { labelOf, waitForDebug } from './support/game';
+import { labelOf, recordSocketFrames, waitForDebug } from './support/game';
 import { attachJson, recordWebglRenderer, startLoadProbe } from './support/machine-load';
 import { randomWalk, readPageProbe } from './support/random-walk';
 import { PERF_TAG, recordPerf } from './support/sla';
 import { freezeSampler, samplerSteps, startSampler, stopSampler } from './support/smooth-sampler';
+import { realDiscontinuities, recordSmoothExtras } from './support/smooth-extras';
 import { waitDrawnAtRest } from './support/smooth-settle';
 import { checkRunValidity, invalidRunMessage } from './support/smooth-validity';
 import { gatePasses, nt123Gates, readSmooth, splitViolations, windowDelta } from './support/smoothness';
@@ -42,6 +46,8 @@ test(
     const pageB = await (await openSecondOrigin(browser, baseURL)).newPage();
     // Đọc trước khi vào game: tạo context WebGL tạm trong lúc đo có thể làm rớt frame.
     const renderer = { a: await recordWebglRenderer(page, testInfo), b: await recordWebglRenderer(pageB, testInfo) };
+    const framesA = recordSocketFrames(page);
+    const framesB = recordSocketFrames(pageB);
     const pair = await enterPair(page, pageB, request, {
       a: { place: { mapId: MAP_ID, x: 480, y: 512 }, namePrefix: 'SmA' },
       b: { place: { mapId: MAP_ID, x: 640, y: 512 }, namePrefix: 'SmB' },
@@ -52,12 +58,14 @@ test(
     await startSampler(page);
     await startSampler(pageB);
     const probe = startLoadProbe();
+    const from = { a: framesA.frames.length, b: framesB.frames.length };
     const before = { a: await readSmooth(page), b: await readSmooth(pageB) };
     const walk = await randomWalk(page, 120_000, { xMin: 180, xMax: 780 });
     const settle = await waitDrawnAtRest(page, pageB, eidA);
     await freezeSampler(page);
     await freezeSampler(pageB);
     const after = { a: await readSmooth(page), b: await readSmooth(pageB) };
+    const to = { a: framesA.frames.length, b: framesB.frames.length };
     const probeB = await readPageProbe(pageB);
     const load = probe.stop();
     const recordsB = await stopSampler(pageB);
@@ -84,6 +92,18 @@ test(
       load,
       note: `A đứng yên sau ${settle.aWaitMs} ms; B: ${settle.bPolls} lần đọc; ${settle.drawnAtRest ? 'đã' : 'CHƯA'} vẽ`,
     });
+    const real = {
+      a: realDiscontinuities(framesA.frames, from.a, to.a),
+      b: realDiscontinuities(framesB.frames, from.b, to.b),
+    };
+    await recordSmoothExtras(
+      testInfo,
+      [
+        { label: 'A', before: before.a, after: after.a, real: real.a },
+        { label: 'B', before: before.b, after: after.b, real: real.b },
+      ],
+      load,
+    );
     if (!validity.valid) throw new Error(invalidRunMessage(validity));
     expect
       .soft(settle.drawnAtRest, `B chưa vẽ A đứng yên sau ${settle.bWaitMs} ms: cửa sổ đo có thể thiếu frame cuối`)
@@ -112,6 +132,7 @@ test(
       ['NT1-23 (c) B FPS thấp nhất (cửa sổ 1 s)', sb.fps.min, 'fps'],
       ['NT1-23 (d) A lệch của mình lớn nhất', sa.driftPx.self.max, 'px'],
       ['NT1-23 (d) B lệch người khác lớn nhất', sb.driftPx.others.max, 'px'],
+      ['NT1-23 (d) B lệch người khác p95', sb.driftPx.others.p95, 'px'],
     ] as const;
     for (const [name, value, unit] of distributions) {
       await recordPerf(testInfo, { name, value, unit, load, note: 'phân phối, chẩn đoán (cổng là số `over`)' });

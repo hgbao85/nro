@@ -39,6 +39,7 @@ export interface HttpResponse {
   retryAfterSec: number | null;
 }
 
+/** Hạn mặc định của một request REST. `POST /api/auth/refresh` không có hạn phía client (auth-client.ts, QA-P1-14). */
 export const REQUEST_TIMEOUT_MS = 15_000;
 
 const API_ERROR_CODES: ReadonlySet<string> = new Set(Object.values(ApiErrorCode));
@@ -74,24 +75,32 @@ async function readJson(res: Response): Promise<unknown> {
   }
 }
 
-/** Gửi một request; lỗi mạng hoặc quá thời gian → ném `ApiRequestError('NETWORK')`. Không ném theo mã HTTP. */
+/**
+ * Gửi một request; lỗi mạng hoặc quá `timeoutMs` → ném `ApiRequestError('NETWORK')`. Không ném theo mã HTTP.
+ * `timeoutMs = null`: không gắn tín hiệu huỷ, request chỉ kết thúc khi có phản hồi hoặc trình duyệt báo lỗi mạng.
+ */
 export async function sendRequest(
   fetchFn: FetchFn,
   req: HttpRequest,
-  timeoutMs = REQUEST_TIMEOUT_MS,
+  timeoutMs: number | null = REQUEST_TIMEOUT_MS,
 ): Promise<HttpResponse> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (req.body !== undefined) headers['Content-Type'] = 'application/json';
   if (req.token) headers.Authorization = `Bearer ${req.token}`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let signal: AbortSignal | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  if (timeoutMs !== null) {
+    const controller = new AbortController();
+    signal = controller.signal;
+    timer = setTimeout(() => controller.abort(), timeoutMs);
+  }
   try {
     const res = await fetchFn(req.path, {
       method: req.method,
       headers,
       credentials: 'include',
       cache: 'no-store',
-      signal: controller.signal,
+      ...(signal !== null ? { signal } : {}),
       ...(req.body !== undefined ? { body: JSON.stringify(req.body) } : {}),
     });
     const body = await readJson(res);
@@ -99,7 +108,7 @@ export async function sendRequest(
   } catch {
     throw new ApiRequestError('NETWORK', 0);
   } finally {
-    clearTimeout(timer);
+    if (timer !== null) clearTimeout(timer);
   }
 }
 

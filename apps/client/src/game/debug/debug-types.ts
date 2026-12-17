@@ -129,6 +129,41 @@ export interface DwDebugViolation {
   now: number;
 }
 
+/** Lệch lớn nhất ngoài trạng thái ổn định của A-304 (nhảy, rơi, một phía chưa chạm đất); null khi chưa có mẫu. */
+export interface DwDebugAirDrift {
+  /** Số mẫu đã đo (frame × đối tượng). */
+  count: number;
+  maxPx: number | null;
+  /** |Δy| của mẫu lệch lớn nhất. */
+  dyPx: number | null;
+  /** Anim lúc lệch lớn nhất (mình: suy từ trạng thái dự đoán; người khác: anim đang vẽ). */
+  anim: number | null;
+  subject: number | 'self' | null;
+  /** `now` của frame lệch lớn nhất. */
+  at: number | null;
+}
+
+/** Số đo bổ sung CHỈ ĐỂ BÁO CÁO (TEST_PLAN mục 5.6.1), không phải cổng D-01. */
+export interface DwDebugSmoothExtras {
+  /**
+   * Frame đang đo có `renderTick` vượt tick snapshot mới nhất (bộ đệm cạn: ngoại suy hoặc đứng); quãng dài nhất tính
+   * từ frame cạn đầu tiên tới frame có dữ liệu lại; `longestAt` = `now` lúc quãng đó bắt đầu.
+   */
+  starved: { frames: number; stretches: number; longestMs: number; longestAt: number | null };
+  driftAirPx: { self: DwDebugAirDrift; others: DwDebugAirDrift };
+  /**
+   * Mẫu `interpDelayMs` âm: mọi mẫu (`count`), mẫu lúc đang đo (`measuring`), giá trị nhỏ nhất, ms từ lần đặt lại
+   * gần nhất (session:welcome, map:enter) tới mẫu nhỏ nhất, `now` của mẫu đó.
+   */
+  negativeDelay: {
+    count: number;
+    measuring: number;
+    minMs: number | null;
+    minSinceResetMs: number | null;
+    minAt: number | null;
+  };
+}
+
 export interface DwDebugSmoothness {
   /** Lần đặt lại gần nhất (session:welcome, map:enter). */
   sinceMs: number;
@@ -137,7 +172,7 @@ export interface DwDebugSmoothness {
   frames: number;
   /** Đo lúc áp dụng snapshot (A-303); over = ngoài [70, 130]. */
   interpDelayMs: DwDebugDistribution;
-  /** Công thức PROTOCOL mục 7.4 đọc mỗi frame — chỉ tham khảo (Q-18). */
+  /** Công thức PROTOCOL mục 7.4 đọc mỗi frame — chỉ tham khảo, không phải cổng (D-49). */
   interpDelayFrameMs: DwDebugDistribution;
   /** Mọi cặp frame liên tiếp; over = > 32. */
   stepPx: { self: DwDebugDistribution; others: DwDebugDistribution };
@@ -149,6 +184,8 @@ export interface DwDebugSmoothness {
   modes: { interp: number; hold: number; extrap: number; snap: number };
   /** 50 vi phạm đầu tiên. */
   violations: readonly DwDebugViolation[];
+  /** Chỉ báo cáo, không phải cổng. */
+  extras: DwDebugSmoothExtras;
 }
 
 export interface DwDebugSnapshot {

@@ -1,12 +1,14 @@
 // Reporter của `pnpm test:perf` (QA-P1-12, ROADMAP mục 6 "Số đo hiệu năng"): gom mọi attachment `perf:*` của các
 // test (support/sla.ts), lấy mẫu CPU cả máy mỗi 2 s trong suốt lượt chạy, rồi in một bảng số đo ra stdout và ghi
-// `test-results/perf-summary.json`. Chỉ in và ghi, không đổi kết quả test (ngưỡng do chính test kiểm).
+// `test-results/perf-summary.json`. Attachment `perf-data:*` (dữ liệu chỉ để báo cáo, ví dụ `smoothness.extras` của
+// NT1-23) được chép nguyên vào mục `data` của bản tóm tắt. Chỉ in và ghi, không đổi kết quả test (ngưỡng do chính test
+// kiểm).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { FullResult, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 import { WEBGL_RENDERER_ANNOTATION } from './machine-load';
-import { PERF_ATTACHMENT_PREFIX, type PerfMetric } from './sla';
+import { PERF_ATTACHMENT_PREFIX, PERF_DATA_PREFIX, type PerfMetric } from './sla';
 
 const SAMPLE_EVERY_MS = 2_000;
 const SUMMARY_FILE = path.join('test-results', 'perf-summary.json');
@@ -61,6 +63,8 @@ function pad(text: string, width: number): string {
 
 class PerfReporter implements Reporter {
   private readonly rows: Row[] = [];
+  /** Dữ liệu chỉ để báo cáo (`perf-data:*`). */
+  private readonly data: { test: string; name: string; data: unknown }[] = [];
   private readonly tests: { test: string; status: string; durationMs: number }[] = [];
   private readonly samples: number[] = [];
   /** Trình dựng hình WebGL các test ghi lại (A-353), không trùng lặp. */
@@ -93,6 +97,15 @@ class PerfReporter implements Reporter {
       if (a.type === WEBGL_RENDERER_ANNOTATION && a.description !== undefined) this.renderers.add(a.description);
     }
     for (const a of result.attachments) {
+      if (a.name.startsWith(PERF_DATA_PREFIX) && a.body !== undefined) {
+        const name = a.name.slice(PERF_DATA_PREFIX.length);
+        try {
+          this.data.push({ test: title, name, data: JSON.parse(a.body.toString('utf8')) as unknown });
+        } catch {
+          // attachment hỏng: bỏ qua
+        }
+        continue;
+      }
       if (!a.name.startsWith(PERF_ATTACHMENT_PREFIX) || a.body === undefined) continue;
       try {
         const metric: unknown = JSON.parse(a.body.toString('utf8'));
@@ -128,6 +141,7 @@ class PerfReporter implements Reporter {
       webglRenderers: [...this.renderers],
       tests: this.tests,
       metrics: this.rows.map((r) => ({ test: r.test, testStatus: r.status, ...r.metric })),
+      data: this.data,
     };
     mkdirSync(path.dirname(SUMMARY_FILE), { recursive: true });
     writeFileSync(SUMMARY_FILE, `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
@@ -158,7 +172,10 @@ class PerfReporter implements Reporter {
     }
     lines.push('');
     for (const t of this.tests) lines.push(`${pad(t.status, 9)} ${(t.durationMs / 1000).toFixed(1)} s  ${t.test}`);
-    lines.push(`Đã ghi ${SUMMARY_FILE} (${this.rows.length} số đo, ${this.tests.length} test).`);
+    lines.push(
+      `Đã ghi ${SUMMARY_FILE} (${this.rows.length} số đo, ${this.data.length} khối dữ liệu báo cáo, ` +
+        `${this.tests.length} test).`,
+    );
     process.stdout.write(`${lines.join('\n')}\n`);
   }
 }

@@ -1,11 +1,19 @@
 // Quản lý access token của tab (PROTOCOL.md mục 2.4, 10.5; ARCHITECTURE.md mục 7.a; A-48, D-12, D-27, D-43):
 // - token chỉ nằm trong RAM (session-store), cookie `dw_rt` HttpOnly do trình duyệt tự gửi;
 // - refresh single-flight trong tab + Web Lock `dw-auth-refresh` giữa các tab (server không có khoảng ân hạn);
+// - refresh KHÔNG có hạn phía client (QA-P1-14): huỷ ở client không dừng server xoay token, còn gửi lại cookie cũ thì
+//   D-43 coi là dùng lại và thu hồi cả phiên. Request đang chạy (và Web Lock) giữ tới khi có phản hồi hoặc trình duyệt
+//   báo lỗi mạng; mọi người gọi (REST, Boot, hẹn giờ, socket) dùng chung nó, nên cookie không bao giờ bị gửi hai lần.
+//   Vì không có hạn, phản hồi có thể tới sau khi phiên của tab đã đổi (đăng xuất, đăng nhập lại): kết quả đó là "cũ"
+//   (`stale`), không xoá hay ghi đè phiên hiện tại, không đổi màn. Đăng nhập, đăng ký, đăng xuất chờ refresh đang chạy
+//   và Web Lock tối đa 15 s (`runExclusive`); quá hạn báo NETWORK, không gửi;
 // - refresh chủ động trước khi token hết hạn 60 s; refresh trả tài khoản khác `tabAccountId` → bỏ token (D-27).
 import { ACCESS_TOKEN_TTL_SEC, AUTH_REFRESH_LOCK_NAME, type AuthResponse } from '@dw/shared';
 import type { SessionStore } from '../state/session-store';
 import {
+  ApiRequestError,
   isSuccess,
+  REQUEST_TIMEOUT_MS,
   sendRequest,
   toApiRequestError,
   type ClientErrorCode,
@@ -26,7 +34,7 @@ export const BACKGROUND_RETRY_MAX_MS = 60_000;
 /** `ACCOUNT_CHANGED`: refresh thành công nhưng của tài khoản khác tài khoản của tab (D-27), chỉ có ở client. */
 export type RefreshFailureCode = ClientErrorCode | 'ACCOUNT_CHANGED';
 
-/** Mã refresh làm mất phiên của tab: xoá token trong RAM ngay. */
+/** Mã refresh làm mất phiên của tab: xoá token trong RAM ngay (nếu phiên của tab chưa đổi trong lúc chờ). */
 export const SESSION_ENDING_REFRESH_CODES: ReadonlySet<RefreshFailureCode> = new Set<RefreshFailureCode>([
   'REFRESH_INVALID',
   'ACCOUNT_BANNED',
@@ -40,6 +48,8 @@ export class AuthRefreshError extends Error {
     readonly retryAfterSec: number | null,
     /** Tab đã có phiên trước lần refresh này (phân biệt "chưa đăng nhập" với "mất phiên"). */
     readonly hadSession: boolean,
+    /** Refresh của phiên cũ (phiên của tab đã đổi trong lúc chờ): người gọi bỏ qua, không đổi màn. */
+    readonly stale = false,
   ) {
     super(code);
     this.name = 'AuthRefreshError';
@@ -121,6 +131,39 @@ export class AuthClient {
     return run;
   }
 
+  /**
+   * Chạy `task` (POST đăng nhập, đăng ký, đăng xuất) sau lần refresh đang chạy trong tab và trong Web Lock refresh
+   * (QA-P1-14): cookie gửi đi là cookie mới nhất, không phản hồi refresh nào ghi cookie sau phản hồi của `task`. Chờ
+   * refresh và khoá tối đa `REQUEST_TIMEOUT_MS` (refresh không có hạn, có thể treo ở tab này hoặc tab khác): quá hạn
+   * thì `ApiRequestError` NETWORK và `task` không chạy (người dùng bấm lại). `task` đã chạy thì theo hạn riêng của nó.
+   * `task` không được gọi refresh (Web Lock không vào lại được).
+   */
+  async runExclusive<T>(task: () => Promise<T>): Promise<T> {
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), REQUEST_TIMEOUT_MS);
+    const expired = new Promise<void>((resolve) => {
+      deadline.signal.addEventListener('abort', () => resolve(), { once: true });
+    });
+    let started = false;
+    try {
+      while (this.inflight !== null && !deadline.signal.aborted) {
+        await Promise.race([this.inflight.catch(() => undefined), expired]);
+      }
+      if (deadline.signal.aborted) throw new ApiRequestError('NETWORK', 0);
+      const run = (): Promise<T> => {
+        started = true;
+        clearTimeout(timer);
+        return task();
+      };
+      return await this.runWithLock(AUTH_REFRESH_LOCK_NAME, run, { signal: deadline.signal });
+    } catch (err) {
+      if (!started) throw new ApiRequestError('NETWORK', 0); // hết hạn chờ (hoặc khoá lỗi): chưa gửi gì
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** Xoá token và phiên trong RAM (mất phiên, đăng xuất). Không gọi /api/auth/logout. */
   clearAccessToken(): void {
     this.forgetSession();
@@ -136,13 +179,18 @@ export class AuthClient {
   private async runRefresh(): Promise<string> {
     const startGeneration = this.generation;
     const hadSession = this.deps.sessionStore.getState().tabAccountId !== null;
-    const auth = await this.runWithLock(AUTH_REFRESH_LOCK_NAME, () => this.requestRefresh(hadSession));
-    if (this.generation !== startGeneration) {
-      // Phiên đã đổi trong lúc chờ (đăng xuất hoặc đăng nhập lại ở tab này): không ghi đè.
-      const current = this.deps.sessionStore.getState().accessToken;
-      if (current !== null) return current;
-      throw new AuthRefreshError('REFRESH_INVALID', 401, null, false);
+    let auth: AuthResponse | null;
+    try {
+      // Phiên đã đổi trong lúc chờ khoá (đăng xuất ở tab này): không gửi cookie nữa.
+      auth = await this.runWithLock(AUTH_REFRESH_LOCK_NAME, () =>
+        this.generation === startGeneration ? this.requestRefresh(hadSession) : Promise.resolve(null),
+      );
+    } catch (err) {
+      if (this.generation !== startGeneration) return this.staleResult(err);
+      if (err instanceof AuthRefreshError && SESSION_ENDING_REFRESH_CODES.has(err.code)) this.clearAccessToken();
+      throw err;
     }
+    if (auth === null || this.generation !== startGeneration) return this.staleResult(null);
     const { tabAccountId } = this.deps.sessionStore.getState();
     if (tabAccountId !== null && auth.account.id !== tabAccountId) {
       this.clearAccessToken(); // bỏ access token vừa nhận, không gọi logout: cookie thuộc tài khoản kia (D-27)
@@ -152,16 +200,25 @@ export class AuthClient {
     return auth.accessToken;
   }
 
+  /** Phiên đã đổi trong lúc chờ (đăng xuất hoặc đăng nhập lại ở tab này): không xoá, không ghi đè phiên hiện tại. */
+  private staleResult(err: unknown): string {
+    const current = this.deps.sessionStore.getState().accessToken;
+    if (current !== null) return current;
+    const e = err instanceof AuthRefreshError ? err : null;
+    throw new AuthRefreshError(e?.code ?? 'REFRESH_INVALID', e?.status ?? 401, e?.retryAfterSec ?? null, false, true);
+  }
+
   private async requestRefresh(hadSession: boolean): Promise<AuthResponse> {
     let res: HttpResponse;
     try {
-      res = await sendRequest(this.deps.fetchFn, { method: 'POST', path: REFRESH_PATH });
+      // `null`: không hẹn huỷ (đầu file). Lỗi mạng thật vẫn là NETWORK (tạm thời, thử lại có backoff); nếu server đã
+      // xoay mà phản hồi mất thì lần sau nhận 401 REFRESH_INVALID và về Đăng nhập (PROTOCOL.md mục 10.5).
+      res = await sendRequest(this.deps.fetchFn, { method: 'POST', path: REFRESH_PATH }, null);
     } catch {
       throw new AuthRefreshError('NETWORK', 0, null, hadSession);
     }
     if (!isSuccess(res)) {
       const error = toApiRequestError(res);
-      if (SESSION_ENDING_REFRESH_CODES.has(error.code)) this.clearAccessToken();
       throw new AuthRefreshError(error.code, error.status, error.retryAfterSec, hadSession);
     }
     const auth = readAuthResponse(res.body);
@@ -196,6 +253,7 @@ export class AuthClient {
     const generation = this.generation;
     this.refresh().catch((err: unknown) => {
       const error = err instanceof AuthRefreshError ? err : new AuthRefreshError('NETWORK', 0, null, true);
+      if (error.stale) return; // refresh của phiên cũ: phiên hiện tại tự hẹn giờ riêng
       const branch = this.deps.onBackgroundFailure?.(error) ?? 'transient';
       // Lỗi tạm thời (503 SERVICE_UNAVAILABLE, 429, 500, mạng): giữ phiên, thử lại có backoff, không đăng xuất.
       if (branch === 'transient' && generation === this.generation) {

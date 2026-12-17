@@ -7,5 +7,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["**/*.ts", "../playwright.config.ts", "../playwright.perf.config.ts"]
+  "include": ["**/*.ts", "../playwright.config.ts", "../playwright.gate.config.ts", "../playwright.perf.config.ts"]
 }

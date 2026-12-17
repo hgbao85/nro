@@ -7,7 +7,7 @@
 | `PROTOCOL_VERSION` | `1` |
 | Phạm vi | Toàn bộ giao thức Giai đoạn 1 (Socket.IO + REST) và danh mục event dự kiến GĐ2–GĐ8 |
 | Mã nguồn tương ứng | `packages/shared/src/protocol/` (`events.ts`, `payloads.ts`, `schemas.ts`, `codes.ts`, `chat-text.ts`; kiểu và schema REST mục 10 tách riêng ở `rest-payloads.ts`, `rest-schemas.ts`), `packages/shared/src/constants/` (`game.ts`, `net.ts`); server `apps/server/src/modules/{session,movement,world,chat,auth,character,server-status,health}/`; client `apps/client/src/net/` |
-| Quyết định áp dụng | [DECISIONS.md](DECISIONS.md): D-01, D-02, D-03, D-05, D-06, D-08…D-20, D-22, D-25, D-26…D-32, D-35, D-36, D-37, D-38, D-39, D-40, D-42, D-43, D-44 |
+| Quyết định áp dụng | [DECISIONS.md](DECISIONS.md): D-01, D-02, D-03, D-05, D-06, D-08…D-20, D-22, D-25, D-26…D-32, D-35, D-36, D-37, D-38, D-39, D-40, D-42, D-43, D-44, D-49 |
 | Tài liệu liên quan | [ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE.md](DATABASE.md) · [MASTER_SPEC.md](MASTER_SPEC.md) · [ROADMAP.md](ROADMAP.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [ASSETS.md](ASSETS.md) · [LEGAL.md](LEGAL.md) |
 
 Tài liệu này là **hợp đồng** giữa `@dw/client` và `@dw/server`: tên event, tên trường, hằng số, mã lỗi và thứ tự xử lý ở đây phải khớp từng ký tự với code GĐ1. Khi mâu thuẫn với [DECISIONS.md](DECISIONS.md) thì DECISIONS.md đúng. Quy tắc bản quyền (tên gọi, nội dung, asset) xem [LEGAL.md](LEGAL.md) (D-22); nguồn gốc asset tải theo map chỉ ghi ở [ASSETS.md](ASSETS.md) (D-25).
@@ -80,7 +80,7 @@ const socket = io(SOCKET_NAMESPACE, {
 });
 ```
 
-Backoff, phân nhánh khi refresh lỗi (§2.4) và CONNECT watchdog 12 s nằm trong `GameSocket` (`apps/client/src/net/game-socket.ts`, `net/reconnect-backoff.ts`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-216): độ trễ lần thử n (từ 0) = min(`RECONNECT_DELAY_MS` × 2^n × (1 + r × `RECONNECT_RANDOMIZATION_FACTOR`), `RECONNECT_DELAY_MAX_MS`), r ∈ [0, 1), chỉ lệch lên (1–1,5 s, 2–3 s, 4–6 s, 8–10 s, rồi 10 s), một bộ đếm đặt lại ở `session:welcome`; tối đa 8 lần trong 60 s đầu, 6 lần/phút khi ổn định (TC-P1-NET-08, D-28).
+Backoff, phân nhánh khi refresh lỗi (§2.4) và CONNECT watchdog 12 s (tính từ lúc gửi gói CONNECT, `net/connect-attempt.ts`, A-356) nằm trong `GameSocket` (`apps/client/src/net/game-socket.ts`, `net/reconnect-backoff.ts`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-216): độ trễ lần thử n (từ 0) = min(`RECONNECT_DELAY_MS` × 2^n × (1 + r × `RECONNECT_RANDOMIZATION_FACTOR`), `RECONNECT_DELAY_MAX_MS`), r ∈ [0, 1), chỉ lệch lên (1–1,5 s, 2–3 s, 4–6 s, 8–10 s, rồi 10 s), một bộ đếm đặt lại ở `session:welcome`; tối đa 8 lần trong 60 s đầu, 6 lần/phút khi ổn định (TC-P1-NET-08, D-28).
 
 Gắn vào NestJS 11: option của `@WebSocketGateway()` được đọc lúc khai báo decorator, trước khi có config zod, nên mọi option engine (`path`, `cors`, `allowRequest`, heartbeat, `maxHttpBufferSize`...) đi qua adapter. `app.factory.ts` (`configureApp`, dùng chung cho `main.ts` và integration test) gọi `app.useWebSocketAdapter(new GameIoAdapter(app, config))`; `GameIoAdapter extends IoAdapter` ghi đè `createIOServer(port, options)` và tự dựng `new Server(this.httpServer, { ...options, ...gameSocketOptions(config, () => this.isClosing()) })` từ chính bản `socket.io` mà `@dw/server` phụ thuộc (không gọi `super.createIOServer`, vì `@nestjs/platform-socket.io` có thể phân giải sang một bản socket.io khác), rồi gắn middleware từ chối mọi CONNECT tới namespace mặc định `/` (`connect_error` `PROTOCOL_MISMATCH`; Socket.IO luôn tạo `/`, mà `/` không có handshake hay giới hạn kết nối D-28 nên nếu nhận thì socket ngồi lì không giới hạn, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-273); cổng khác 0 (gateway không dùng chung HTTP server của app) → lỗi cấu hình lúc khởi động. `@WebSocketGateway({ namespace: SOCKET_NAMESPACE })` không chứa option engine nào. Với namespace, NestJS truyền `Namespace` `/game` (không phải `Server`) vào `afterInit(nsp)` và `@WebSocketServer()`; gateway gọi `nsp.use(handshakeGuard)` (§2.2) và gắn `nsp` vào `WorldTransport` ([ARCHITECTURE.md](ARCHITECTURE.md) AR-07).
 
@@ -156,7 +156,7 @@ Lỗi do middleware từ chối thì Socket.IO client **không tự kết nối 
 | `MAINTENANCE` | nội dung thông báo bảo trì đang hiệu lực (`getPublicStatus().maintenance.message`; không có thì câu mặc định, A-210) | màn bảo trì, gọi `GET /api/public/status` mỗi 30 s; hết bảo trì → về CharacterSelect |
 | `CHARACTER_NOT_FOUND` | "Nhân vật không tồn tại" | về CharacterSelect và tải lại danh sách |
 | `SERVER_FULL` | "Máy chủ đã đầy, vui lòng thử lại sau" | về CharacterSelect, nút "Thử lại" |
-| `INTERNAL` | "Máy chủ đang gặp sự cố" | thử lại với backoff `RECONNECT_DELAY_MS` → `RECONNECT_DELAY_MAX_MS` (§1.4, A-216); lần `INTERNAL` thứ 5 liên tiếp (tính cả mã lạ và quá 12 s không có `session:welcome`) → màn báo lỗi (A-249) |
+| `INTERNAL` | "Máy chủ đang gặp sự cố" | thử lại với backoff `RECONNECT_DELAY_MS` → `RECONNECT_DELAY_MAX_MS` (§1.4, A-216); lần `INTERNAL` thứ 5 liên tiếp (tính cả mã lạ và quá 12 s kể từ lúc gửi gói CONNECT mà chưa có `session:welcome`; thời gian hàm `auth` chờ refresh không tính, QA-P1-14, A-356) → màn báo lỗi (A-249) |
 
 ### 2.4 `auth` là hàm (reconnect luôn có token mới)
 
@@ -167,6 +167,8 @@ Socket.IO gọi hàm `auth` ở **mỗi** lần thử kết nối, kể cả t�
 - 503 `SERVICE_UNAVAILABLE`, 429 `RATE_LIMITED`, 500 `INTERNAL` hoặc lỗi mạng: **không** đăng xuất; giữ overlay `reconnecting` và thử `socket.connect()` lại với backoff của §1.4.
 
 Ở các nhánh 403, 503 và 429, refresh bị từ chối trước khi xoay nên cookie `dw_rt` vẫn giữ token cũ còn hiệu lực (D-43, §10.5). Với 500 hoặc lỗi mạng, nếu server đã xoay mà phản hồi bị mất thì lần refresh sau bị coi là dùng lại: server trả 401 `REFRESH_INVALID` và client đi nhánh 401 (hạn chế đã biết ở §10.5).
+
+`POST /api/auth/refresh` không có hạn phía client (QA-P1-14, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-355): client không bao giờ tự huỷ request refresh theo hẹn giờ, vì huỷ ở client không dừng server xoay token, còn gửi lại cookie cũ thì D-43 coi là dùng lại. Request đang chạy (và Web Lock `dw-auth-refresh`) được giữ tới khi có phản hồi hoặc trình duyệt báo lỗi mạng; mọi người gọi trong tab (REST, Boot, refresh chủ động, hàm `auth` của socket) dùng chung nó, nên trong lúc chờ cookie không bao giờ bị gửi lần thứ hai. Phản hồi refresh tới sau khi phiên của tab đã đổi (đăng xuất, hoặc mất phiên rồi đăng nhập lại) là kết quả cũ: không xoá hay ghi đè phiên hiện tại, không đổi màn. Đăng nhập, đăng ký và đăng xuất chờ refresh đang chạy trong tab rồi gửi request khi đang giữ Web Lock `dw-auth-refresh`; tổng thời gian chờ tối đa 15 s, quá hạn thì báo `NETWORK` mà không gửi request (bấm lại để thử), nên request đăng xuất mang cookie mới nhất, không chạy song song với refresh, và không phản hồi refresh nào ghi cookie sau phản hồi của ba request này ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-355). Các request REST khác, kể cả ba request trên sau khi đã gửi, vẫn có hạn 15 s. Trong lúc hàm `auth` chờ token, CONNECT watchdog 12 s chưa chạy (chỉ bật lúc gửi gói CONNECT); engine bị server đóng vì `connectTimeout` ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-273) thì client hẹn backoff như mất transport, lần thử sau dùng chung lần refresh đang chạy, không tính `INTERNAL` (A-356).
 
 ```ts
 // apps/client/src/net/game-socket.ts
@@ -350,7 +352,7 @@ Luật viết schema: object luôn `.strict()` (thừa khoá như `x`, `hp`, `__
 ### 3.5 Đếm vi phạm và ngưỡng kick (D-08)
 
 - Mỗi socket có `ViolationTracker` (vòng đệm thời điểm). Đủ `VIOLATION_KICK_COUNT` = 10 vi phạm trong `VIOLATION_WINDOW_MS` = 10 000 ms → `kicked { reason: 'PROTOCOL_VIOLATION' }`, ghi `audit_logs` (action `session.kick`, metadata `{ reason, counts }`), `socket.disconnect(true)`, lưu và gỡ entity ngay (không grace).
-- Chống phạt oan khi mạng dồn gói: vi phạm `RATE_LIMITED` và `INPUT_OVER_BUDGET` của **cùng một event** chỉ tính tối đa 1 lần mỗi 1000 ms (gói vẫn bị bỏ như thường, chỉ bộ đếm vi phạm được gộp). Trần này **riêng cho từng mã** (D-35 tách hai lớp; `INPUT_OVER_BUDGET` có mốc `lastBudgetViolationAt` riêng, §7.2): trong cùng 1000 ms một event có thể bị tính 1 vi phạm `RATE_LIMITED` và 1 vi phạm `INPUT_OVER_BUDGET`. Ví dụ flood 1000 `move:input`/giây ngay sau ack `map:ready` với ngưỡng mặc định: `RATE_LIMITED` tính ở giây ≈ 0, 1, 2, 3, 4, 5; `INPUT_OVER_BUDGET` bắt đầu khoảng giây 2–3 (ngân sách cạn sau vài tick, rồi chuỗi vượt ngân sách phải kéo dài quá `INPUT_OVER_BUDGET_GRACE_MS`) và tính mỗi giây sau đó; vi phạm thứ 10 và `kicked PROTOCOL_VIOLATION` tới vào **khoảng giây 5–6** (NT1-28). Bị kick khoảng giây 9 nghĩa là đang cài nhầm thành trần chung. Các mã khác tính từng lần.
+- Chống phạt oan khi mạng dồn gói: vi phạm `RATE_LIMITED` và `INPUT_OVER_BUDGET` của **cùng một event** chỉ tính tối đa 1 lần mỗi 1000 ms (gói vẫn bị bỏ như thường, chỉ bộ đếm vi phạm được gộp). Trần này **riêng cho từng mã** (D-35 tách hai lớp; `INPUT_OVER_BUDGET` có mốc `lastBudgetViolationAt` riêng, §7.2): trong cùng 1000 ms một event có thể bị tính 1 vi phạm `RATE_LIMITED` và 1 vi phạm `INPUT_OVER_BUDGET`. Ví dụ flood 1000 `move:input`/giây ngay sau ack `map:ready` với ngưỡng mặc định: `RATE_LIMITED` tính ở giây ≈ 0, 1, 2, 3, 4, 5; `INPUT_OVER_BUDGET` bắt đầu khoảng giây 2–3 (ngân sách cạn sau vài tick, rồi chuỗi vượt ngân sách phải kéo dài quá `INPUT_OVER_BUDGET_GRACE_MS`) và tính mỗi giây sau đó; vi phạm thứ 10 và `kicked PROTOCOL_VIOLATION` tới vào **khoảng giây 5–6** (NT1-28). Bị kick khoảng giây 9 nghĩa là đang cài nhầm thành trần chung. Với `INPUT_OVER_BUDGET`, mốc thời gian để gộp, để hãm event `error` của mã này (dòng dưới) và để tính số đếm trong audit khi kick là giờ của tick phát hiện vi phạm (cùng mốc với `lastBudgetViolationAt`, §7.2), không phải giờ callback hoãn chạy cuối tick: callback trễ một khoảng thay đổi theo tick, nên dùng giờ lúc chạy thì hai lần cách đúng 1000 ms theo tick có lúc bị gộp mất một lần và kick lùi sang khoảng giây 6,1. Vì vậy theo giờ thật, hai event `error` hay hai dòng log `protocol_violation` của mã này có thể cách nhau ít hơn 1000 ms, chênh tối đa bằng thời gian xử lý một tick. Các mã khác tính từng lần.
 - Mỗi vi phạm được tính ghi đúng một dòng log pino mức `warn`: `{ msg: 'protocol_violation', code, socketId, accountId, characterId, event, suppressed }` (D-08), thêm `path`, `zodCode` với `INVALID_PAYLOAD`; `suppressed` = số lần cùng cặp (event, mã) bị gộp (không tính, không ghi log) kể từ dòng trước, nên flood 1000 gói/s chỉ thành tối đa 1 dòng/giây cho mỗi cặp mà không mất số đếm ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-202). `PAYLOAD_TOO_LARGE` (§3.6) ghi đúng log này (`event` có thể thiếu vì message không đọc được) nhưng **không** cộng vào `ViolationTracker`.
 - Event `error` gửi về client tối đa 1 lần mỗi mã mỗi 1000 ms (`ERROR_EMIT_MIN_INTERVAL_MS`) để flood không bị khuếch đại thành flood ngược.
 - Bộ đếm thuộc socket: kết nối mới bắt đầu lại từ 0; kẻ cố tình kết nối lại liên tục bị chặn bởi giới hạn kết nối (D-28).
@@ -834,7 +836,7 @@ Kích thước một snapshot (KB = 1024 byte):
 | 50 người (đầy instance), 30% di chuyển | 15 + 1.75 keyframe | ≈ 418 | ≈ 8.2 KB/s |
 | 50 người, tất cả di chuyển liên tục (xấu nhất) | 50 | ≈ 1 083 | ≈ 21.2 KB/s |
 
-Phép tính 50 entity xấu nhất: `(83 + 50 × 20) × 20 = 21 660 B/s ≈ 21.2 KB/s`. Cộng thêm: `entity:spawn` khi vào map ≈ 190 B/entity (gồm `appearance.gender`, D-40; 50 entity ≈ 9.3 KB, một lần), `time:pong` ≈ 95 B mỗi 2 s, chat xấu nhất 50 người × 5 tin/10 s × ≈ 600 B ≈ 14.6 KB/s (thực tế thấp hơn nhiều). Chiều lên: `move:input` 33 B + 6 B header WebSocket có mask = 39 B × 20 = 780 B/s, `time:ping` ≈ 26 B/s → ≈ 0.8 KB/s, dưới ngân sách 3 KB/s lên do đội dev đặt ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-34). Nếu đo thực tế ở GĐ9 vượt ngân sách: gửi bitmask trường thay đổi thay vì cả tuple, hoặc tăng `SNAPSHOT_EVERY_N_TICKS` kèm tăng độ trễ nội suy (phải duyệt lại D-01). Byte đã gửi được đếm qua `socket.conn.on('packetCreate')` cho metrics dev (D-19).
+Phép tính 50 entity xấu nhất: `(83 + 50 × 20) × 20 = 21 660 B/s ≈ 21.2 KB/s`. Cộng thêm: `entity:spawn` khi vào map ≈ 190 B/entity (gồm `appearance.gender`, D-40; 50 entity ≈ 9.3 KB, một lần), `time:pong` ≈ 95 B mỗi 2 s, chat xấu nhất 50 người × 5 tin/10 s × ≈ 600 B ≈ 14.6 KB/s (thực tế thấp hơn nhiều). Chiều lên: `move:input` 33 B + 6 B header WebSocket có mask = 39 B × 20 = 780 B/s, `time:ping` ≈ 26 B/s → ≈ 0.8 KB/s, dưới ngân sách 3 KB/s lên do đội dev đặt ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-34). Nếu đo thực tế ở GĐ9 vượt ngân sách: gửi bitmask trường thay đổi thay vì cả tuple, hoặc tăng `SNAPSHOT_EVERY_N_TICKS` kèm tăng độ trễ nội suy (phải duyệt lại D-01). Định nghĩa byte dùng chung cho metrics dev, `tools/load-bot` và test (P1-35, `engineFrameBytes` trong `packages/shared/src/protocol/wire-bytes.ts`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-357): mỗi packet engine.io = payload khung WebSocket (1 ký tự loại packet engine.io + chuỗi UTF-8; packet không có data như ping/pong = 1 byte; nhị phân = `byteLength`) + header khung WebSocket (2 byte khi payload ≤ 125, 4 byte khi ≤ 65 535, còn lại 10 byte; chiều client → server cộng 4 byte mask). Không tính TCP/IP, TLS và bắt tay HTTP upgrade. Server đếm qua `socket.conn.on('packetCreate')` (S→C) và `socket.conn.on('packet')` (C→S) từ sự kiện `connection` của namespace `/game` (D-19); test integration `dev-metrics` đối chiếu công thức với byte TCP thật qua proxy đếm (khớp trong một khung heartbeat).
 
 ---
 
@@ -995,7 +997,7 @@ arrivalTick(t)   = serverTickNow(t) − (rtt_b / 2) / TICK_MS                  �
 renderTick(t)    = arrivalTick(t) − INTERP_DELAY_MS / TICK_MS                = arrivalTick(t) − 2
 ```
 
-- Độ trễ nội suy đo được = `(tick snapshot mới nhất đã nhận − renderTick) × 50 ms`; mục tiêu 100 ± 30 ms (D-01). Tiêu chí D-01 (a) được đánh giá tại thời điểm áp dụng mỗi `world:snapshot` mới (bỏ 2 s đầu sau `session:welcome`/`map:enter`): đọc ở mỗi frame thì công thức này răng cưa khoảng 50–100 ms theo nhịp snapshot, nên chuỗi theo frame chỉ để tham khảo ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-303, chờ trưởng dự án ở Q-18).
+- Độ trễ nội suy đo được = `(tick snapshot mới nhất đã nhận − renderTick) × 50 ms`; mục tiêu 100 ± 30 ms (D-01). Tiêu chí D-01 (a) được đánh giá tại thời điểm áp dụng mỗi `world:snapshot` mới (bỏ 2 s đầu sau `session:welcome`/`map:enter`): đọc ở mỗi frame thì công thức này răng cưa khoảng 50–100 ms theo nhịp snapshot, nên chuỗi theo frame chỉ để tham khảo ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-303, [DECISIONS.md](DECISIONS.md) D-49).
 - Kẹp an toàn: nếu `renderTick` vượt tick mới nhất đã nhận quá `RENDER_TICK_MAX_AHEAD` = 2 tick, hoặc tụt sau quá `RENDER_TICK_MAX_BEHIND` = 4 tick (sau khi mạng nghẽn hoặc server tụt nhịp), client lấy lại mốc từ mẫu pong mới nhất thay vì mẫu rtt nhỏ nhất.
 
 ### 7.5 Dòng thời gian nội suy (entity khác)
@@ -1318,7 +1320,7 @@ Thuật toán: đường nóng socket dùng bộ đếm **trong RAM theo socket/
 | `GET /api/public/status` | 60 / phút / IP (`RL_STATUS_PER_MIN_PER_IP`) | `rl:public_status_ip:{ip}` | 429 `RATE_LIMITED` |
 | `POST /api/characters` | 10 / giờ / tài khoản (`RL_CHAR_CREATE_PER_HOUR`) | `rl:char_create_acc:{accountId}` | 429 `RATE_LIMITED` |
 | `DELETE /api/characters/:id` | 10 / giờ / tài khoản (`RL_CHAR_DELETE_PER_HOUR`) | `rl:char_delete_acc:{accountId}` | 429 `RATE_LIMITED` |
-| Mọi route `/api/*` khác (lưới an toàn) | 300 / phút / IP (`RL_API_PER_MIN_PER_IP`) | `rl:api_ip:{ip}` | 429 `RATE_LIMITED` |
+| Mọi route `/api/*` khác (lưới an toàn; gồm `GET /api/dev/metrics` ở dev, `pnpm bots` đọc 1 lần/giây = 60/phút) | 300 / phút / IP (`RL_API_PER_MIN_PER_IP`) | `rl:api_ip:{ip}` | 429 `RATE_LIMITED` |
 | `GET /health` | không giới hạn (D-19) | — | — |
 
 Tài khoản bot `bot001`… dùng cho tải (D-20) đã được seed sẵn nên không vướng giới hạn đăng ký; 20 bot kết nối lại cùng lúc từ một IP vẫn dưới 60/phút (TC-P1-NET-07). Giới hạn đăng nhập 20 lần/10 phút/IP vẫn áp dụng cho bot (bot đăng nhập bằng mật khẩu), nên mỗi lần chạy tải đặt `RL_LOGIN_PER_10MIN_PER_IP=1000` ([ARCHITECTURE.md](ARCHITECTURE.md) mục 15.2).
@@ -1446,7 +1448,7 @@ export type RefreshResponse = AuthResponse;   // trả cả account để tab ph
 7. Compare-and-swap `currentGen` → `currentGen + 1` cùng hash của token mới; thua (một request khác mang đúng token này đã xoay trước) → xử lý như bước 4.
 8. 200 + `Set-Cookie dw_rt` mang `gen` mới; `Max-Age` theo §10.4 (thời gian còn lại của phiên).
 
-Không có khoảng ân hạn; client tuần tự hoá refresh giữa các tab bằng `navigator.locks` + promise single-flight trong mỗi tab nên không bao giờ gửi cùng một token hai lần. Hạn chế đã biết: nếu phản hồi refresh bị mất trên đường (server đã xoay nhưng trình duyệt chưa nhận cookie mới), lần refresh sau bị coi là dùng lại và người chơi phải đăng nhập lại. Lỗi hạ tầng: 503 `SERVICE_UNAVAILABLE` (§10.2).
+Không có khoảng ân hạn; client tuần tự hoá refresh giữa các tab bằng `navigator.locks` + promise single-flight trong mỗi tab nên không bao giờ gửi cùng một token hai lần. Client không bao giờ tự huỷ refresh theo hẹn giờ (QA-P1-14, §2.4): phản hồi tới muộn bao lâu cũng được nhận (tới sau khi phiên của tab đã đổi thì là kết quả cũ, không ghi đè phiên hiện tại; đăng nhập, đăng ký và đăng xuất chờ refresh đang chạy, tối đa 15 s, §2.4). Hạn chế đã biết: nếu phản hồi refresh bị mất trên đường (lỗi mạng thật sau khi server đã xoay, trình duyệt chưa nhận cookie mới), lần refresh sau bị coi là dùng lại; client nhận 401 `REFRESH_INVALID` và về Login với thông báo `SESSION_EXPIRED` ("Phiên đăng nhập đã kết thúc"), không bao giờ là "Máy chủ đang gặp sự cố" ([ASSUMPTIONS.md](ASSUMPTIONS.md) Q-22). Lỗi hạ tầng: 503 `SERVICE_UNAVAILABLE` (§10.2).
 
 **`POST /api/auth/logout`** — cookie `dw_rt` (Bearer nếu gửi kèm thì bị bỏ qua: phiên luôn lấy từ cookie sau khi kiểm MAC); `Origin` bắt buộc; không giới hạn riêng (lưới 300/phút/IP). Thu hồi phiên hiện tại (lấy `sid` từ cookie sau khi kiểm MAC; MAC sai thì không thu hồi gì, D-43), `auth:revoked:sid:{sid}` (TTL = `ACCESS_TOKEN_TTL_SEC` + 5 s = 905 s, cố định — luôn ≥ thời hạn còn lại của mọi access token đã cấp cho `sid`, kể cả token cấp ở lần refresh gần nhất và lệch đồng hồ 5 s; không tính từ token gửi kèm), kick socket còn mở của `sid` (D-30), xoá cookie → luôn `204` (idempotent, kể cả cookie đã hỏng).
 
@@ -1510,13 +1512,38 @@ export const DevSetStatsRequestSchema = z.object({
 // → 200 { stats: PlayerStatsPayload } sau khi đã lưu DB; nhân vật đang online: sửa entity trước, đặt dirty, đẩy player:stats ngay rồi lưu qua PersistenceService (single-flight); offline: ghi thẳng DB (ARCHITECTURE.md mục 12); lưu lỗi → 503 SERVICE_UNAVAILABLE
 //   (và entity:update nếu đổi cấp), ghi audit 'dev.stats.set'
 
-// GET /api/dev/metrics — không cần Bearer (chỉ tồn tại ở dev)
-export interface DevMetricsResponse {
-  sampledAt: string; tickHz: number; tickMs: { p50: number; p95: number; p99: number };
-  sockets: number; rooms: number; entitiesByRoom: Record<string, number>;   // key: 'map:dawn_village:1'
-  bytesSent: { total: number; perClientPerSec: number };
+// GET /api/dev/metrics?clients=0|1 — không cần Bearer (header Authorization nếu có thì bị bỏ qua); chỉ tồn tại khi
+// NODE_ENV=development và DEV_TOOLS=true (ngược lại 404 NOT_FOUND); Cache-Control: no-store; đi qua lưới an toàn api_ip
+// (mục 9); query sai hoặc thừa khoá → 400 VALIDATION_FAILED; GET không đổi trạng thái (không làm lệch cửa sổ của dòng
+// log `metrics`). P1-35; cửa sổ và bộ đếm: ASSUMPTIONS.md A-358..A-360.
+export const DevMetricsQuerySchema = z.object({ clients: z.enum(['0', '1']).optional() }).strict();
+export interface DevMetricsResponse {   // zod: DevMetricsResponseSchema (.strict())
+  sampledAt: string;                    // ISO
+  windowMs: number;                     // cửa sổ trượt ≈ 10 s: từ bản chụp cũ nhất của vòng đệm 11 bản (mỗi bản cách ≥ 1 s); vừa khởi động thì ngắn hơn
+  tickHz: number;                       // tick đã chạy trong cửa sổ ÷ giây, không tính tick bị bỏ (A-207), làm tròn 0.1
+  tickMs: { p50: number; p95: number; p99: number };   // nearest-rank trên 200 tick gần nhất
+  tickCounts: { ran: number; skipped: number; slow: number; overrun: number };   // trong cửa sổ; slow > 25 ms, overrun > 50 ms
+  sockets: number; rooms: number; entitiesByRoom: Record<string, number>;   // key: 'map:dawn_village:1'; chỉ khu có người
+  bytesSent: { total: number; perClientPerSec: number };   // S→C; total từ lúc khởi động; perClientPerSec = byte ÷ client-giây trong cửa sổ, làm tròn 0.1
+  bytesRecv: { total: number; perClientPerSec: number };   // C→S, cùng định nghĩa
+  inputQueueDepthP95: number;           // trong cửa sổ: độ sâu hàng đợi input (mục 7.2) ngay trước mô phỏng, entity ACTIVE đã gửi map:ready
+  inputQueueDropped: number;            // trong cửa sổ: input bị bỏ vì tràn hàng đợi (D-35)
+  snapshotsSkipped: number;             // trong cửa sổ: snapshot bị bỏ vì bộ đệm ghi > SNAPSHOT_BACKPRESSURE_PACKETS (mục 6.5)
+  process: { rssBytes: number; heapUsedBytes: number; cpuUserUs: number; cpuSystemUs: number };   // CPU cộng dồn từ lúc khởi động
+  totals: DevMetricsTotals;             // cộng dồn từ lúc khởi động; client trừ hai mẫu bằng diffDevMetricsTotals (@dw/shared)
+  clients?: Array<{ eid: number; connectedMs: number; bytesSent: number; bytesRecv: number; packetsSent: number; packetsRecv: number }>;   // chỉ khi ?clients=1; socket đang mở
+}
+export interface DevMetricsTotals {
+  monoMs: number;                       // đồng hồ đơn điệu của server, chỉ để trừ hai mẫu
+  ticksRan: number; ticksSkipped: number; ticksSlow: number; ticksOverrun: number;
+  bytesSent: number; bytesRecv: number; packetsSent: number; packetsRecv: number;
+  clientMs: number;                     // tổng thời gian kết nối (ms) của mọi socket đã đo: mẫu số của perClientPerSec
+  snapshotsSkipped: number; inputQueueDropped: number;
+  inputQueueDepthCounts: number[];      // INPUT_QUEUE_MAX + 1 phần tử: [i] = số lần hàng đợi sâu đúng i
 }
 ```
+
+Byte theo định nghĩa ở mục 6.7 (`engineFrameBytes`), đếm từ sự kiện `connection` của namespace `/game` (gói CONNECT hai chiều không tính); `clients[].eid` trùng `session:welcome.you.eid`. Số đo byte và độ sâu hàng đợi chỉ có ở `NODE_ENV=development` ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-359).
 
 ---
 

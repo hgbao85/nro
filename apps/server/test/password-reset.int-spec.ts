@@ -1,4 +1,5 @@
-// P1-21: quên / đặt lại mật khẩu qua Mailpit (NT1-11, D-13, D-30; QA AUTH-13..15).
+// P1-21: quên / đặt lại mật khẩu qua Mailpit (NT1-11, D-13, D-30; QA AUTH-13..15). Socket đang mở bị kick sau khi đặt
+// lại: gateway-session.int-spec.ts. Kèm kiểm log của cả luồng auth không chứa mật khẩu/token (NT1-07).
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DomainEvent } from '../src/common/events/domain-events';
@@ -17,12 +18,14 @@ import {
   newUser,
   refresh,
   refreshTokenOf,
+  registerBody,
   registered,
   RELAXED_AUTH_ENV,
   sidOf,
   type TestUser,
 } from './support/auth-http';
 import { countMessagesFor, messageIdsFor, resetLinkOf, waitForNewMessage } from './support/auth-mailpit';
+import { captureAppLogs } from './support/log-capture';
 import { failNextMultiExec } from './support/redis-faults';
 import { resetTestData } from './support/reset-test-data';
 import { createTestApp, type TestApp } from './support/test-app';
@@ -206,6 +209,50 @@ describe('POST /api/auth/forgot-password + /api/auth/reset-password (NT1-11)', (
     expect(errorCodeOf(await reset('A'.repeat(43), 'short'))).toBe('VALIDATION_FAILED');
     expect(errorCodeOf(await reset('A'.repeat(43), 'p'.repeat(129)))).toBe('VALIDATION_FAILED');
     expect(errorCodeOf(await forgot('not-an-email'))).toBe('VALIDATION_FAILED');
+  });
+});
+
+describe('Log không chứa mật khẩu rõ hay token (NT1-07; PROTOCOL.md mục 11.6)', () => {
+  it('đăng ký, đăng nhập đúng/sai, body sai, quên + đặt lại mật khẩu ở mức log trace: không dòng nào chứa mật khẩu/token', async () => {
+    const app = await createTestApp({ ...RELAXED_AUTH_ENV, LOG_LEVEL: 'trace' });
+    const capture = await captureAppLogs(app.app);
+    const secrets: string[] = [];
+    try {
+      const marks = ['Mk1-log-probe-7Q2x', 'Mk2-log-probe-8R3y', 'Mk3-log-probe-9S4z'] as const;
+      const [first, wrong, renewed] = marks;
+      const user = { ...newUser('logp'), password: first };
+      const reg = await http(app.app).post('/api/auth/register').send(registerBody(user));
+      expect(reg.status).toBe(201);
+      const tooLong = await http(app.app)
+        .post('/api/auth/register')
+        .send({ ...registerBody(newUser('logp')), password: first.repeat(9), role: 'ADMIN' });
+      expect(errorCodeOf(tooLong)).toBe('VALIDATION_FAILED');
+      expect(errorCodeOf(await login(app.app, user.username, wrong))).toBe('INVALID_CREDENTIALS');
+      const ok = await login(app.app, user.username, first, true);
+      expect(ok.status).toBe(200);
+      const before = await messageIdsFor(user.email);
+      expect((await http(app.app).post('/api/auth/forgot-password').send({ email: user.email })).status).toBe(200);
+      await app.app.get(PasswordResetService).flush();
+      const { token } = resetLinkOf((await waitForNewMessage(user.email, before)).text);
+      const bad = await http(app.app)
+        .post('/api/auth/reset-password')
+        .send({ token: 'A'.repeat(43), newPassword: renewed });
+      expect(errorCodeOf(bad)).toBe('RESET_TOKEN_INVALID');
+      const done = await http(app.app).post('/api/auth/reset-password').send({ token, newPassword: renewed });
+      expect(done.status).toBe(200);
+      const again = await login(app.app, user.username, renewed);
+      expect(again.status).toBe(200);
+      await app.app.get(AuditService).flush();
+      secrets.push(...marks, token, refreshTokenOf(reg), refreshTokenOf(ok), refreshTokenOf(again));
+      for (const res of [reg, ok, again]) secrets.push((res.body as { accessToken: string }).accessToken);
+    } finally {
+      capture.stop();
+      await app.close();
+    }
+    const text = capture.text();
+    expect(text).toContain('POST /api/auth/login 200'); // bộ bắt log thật sự nhận được log của các request trên
+    expect(text).toContain('POST /api/auth/reset-password 200');
+    for (const secret of secrets) expect(text.includes(secret), `log chứa ${secret.slice(0, 6)}…`).toBe(false);
   });
 });
 

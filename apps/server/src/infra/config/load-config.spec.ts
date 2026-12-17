@@ -197,6 +197,22 @@ describe('loadConfig — production (AR-20)', () => {
     for (const value of Object.values(patch)) expect(err.message).not.toContain(value);
   });
 
+  it.each(['JWT_ACCESS_SECRET', 'REFRESH_TOKEN_SECRET'] as const)(
+    'chỉ thiếu %s (biến còn lại hợp lệ) → ConfigError nêu đúng tên đó (NT1-02, D-43)',
+    (missing) => {
+      const env = Object.fromEntries(Object.entries(PROD_OK).filter(([key]) => key !== missing));
+      const err = configErrorOf(() => loadConfig(env));
+      expect(err.variables).toEqual([missing]);
+      for (const value of ['a'.repeat(40), 'b'.repeat(40)]) expect(err.message).not.toContain(value);
+      const lines: string[] = [];
+      const exit = (code: number): never => {
+        throw new Error(`exit ${code}`);
+      };
+      expect(() => loadConfigOrExit(env, { exit, writeError: (l) => lines.push(l) })).toThrow('exit 1');
+      expect(lines.join('\n')).toContain(missing);
+    },
+  );
+
   it('hai secret giống nhau → lỗi cả hai', () => {
     const same = 'c'.repeat(48);
     const err = configErrorOf(() => loadConfig({ ...PROD_OK, JWT_ACCESS_SECRET: same, REFRESH_TOKEN_SECRET: same }));

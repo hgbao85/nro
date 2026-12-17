@@ -76,7 +76,8 @@ export function toDbFacing(facingLeft: boolean): DbFacing {
 
 /**
  * Trường log của một bản chụp chưa lưu được (`persistence.unsaved_on_shutdown`, ARCHITECTURE.md mục 8.6 bước 3): đủ
- * cột RAM sở hữu để khôi phục tay; toạ độ đặt tên `x`, `y`; bigint thành chuỗi thập phân (JSON không có bigint).
+ * cột RAM sở hữu để khôi phục tay; toạ độ đặt tên `x`, `y`; cấp nhân vật đặt tên `charLevel` vì `level` là mức log
+ * của pino (trùng khoá thì dòng error bị đọc thành mức 1); bigint thành chuỗi thập phân (JSON không có bigint).
  */
 export function runtimeSnapshotLogFields(s: CharacterRuntimeSnapshot): Record<string, string | number> {
   return {
@@ -87,7 +88,7 @@ export function runtimeSnapshotLogFields(s: CharacterRuntimeSnapshot): Record<st
     facing: s.facing,
     hp: s.hp,
     ki: s.ki,
-    level: s.level,
+    charLevel: s.level,
     exp: s.exp.toString(),
     power: s.power.toString(),
     potential: s.potential.toString(),

@@ -213,9 +213,11 @@ describe('OutboundPhase — snapshot và người nhận', () => {
     phase.run(ctx(15));
     expect(events(me.log)).toEqual(['player:stats']);
     expect(me.e.view.lastSent.get(other.e.eid)?.x).toBe(500);
+    expect(phase.snapshotsSkipped).toBe(1); // metrics dev (P1-35)
     me.writeBuffer.length = 20;
     phase.run(ctx(16));
     expect(events(me.log)).toEqual(['player:stats', 'world:snapshot']);
+    expect(phase.snapshotsSkipped).toBe(1);
     const snap = me.log[1]?.payload as [number, number, unknown, unknown[]];
     expect(snap[0]).toBe(16);
     expect(snap[3]).toEqual([[other.e.eid, 520, 512, other.e.anim, other.e.flags]]);

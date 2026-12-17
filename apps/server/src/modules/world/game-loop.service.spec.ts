@@ -58,7 +58,11 @@ interface Harness {
   loop: GameLoopService;
   clock: { t: number; now(): number };
   directory: PlayerDirectory;
-  metrics: { recordTick: ReturnType<typeof vi.fn>; recordSkipped: ReturnType<typeof vi.fn> };
+  metrics: {
+    recordTick: ReturnType<typeof vi.fn>;
+    recordSkipped: ReturnType<typeof vi.fn>;
+    sampleInputQueues: ReturnType<typeof vi.fn>;
+  };
   order: string[];
 }
 
@@ -66,8 +70,12 @@ function harness(overrides: Partial<Record<PhaseKey, (ctx: TickContext) => void>
   const config = loadConfig({ NODE_ENV: 'test', SNAPSHOT_EVERY_N_TICKS: snapshotEvery });
   const clock = { t: 0, now: () => clock.t };
   const directory = new PlayerDirectory();
-  const metrics = { recordTick: vi.fn(), recordSkipped: vi.fn() };
   const order: string[] = [];
+  const metrics = {
+    recordTick: vi.fn(),
+    recordSkipped: vi.fn(),
+    sampleInputQueues: vi.fn(),
+  };
   const phase = (key: PhaseKey): TickPhase => ({
     run: (ctx) => {
       order.push(key);
@@ -110,6 +118,19 @@ describe('GameLoopService (ARCHITECTURE.md mục 8.2, S10.4)', () => {
     expect(h.order).toEqual([...PHASES]);
     expect(h.metrics.recordTick).toHaveBeenCalledWith(3, 1);
     expect(h.loop.tick).toBe(1);
+  });
+
+  it('metrics dev (P1-35): lấy mẫu hàng đợi input của danh bạ sau lifecycle, trước simulation', () => {
+    const calls: string[] = [];
+    const h = harness({ lifecycle: () => calls.push('lifecycle'), simulation: () => calls.push('simulation') });
+    h.metrics.sampleInputQueues.mockImplementation((entities: Iterable<PlayerEntity>) => {
+      calls.push(`input-depth:${[...entities].map((e) => e.eid).join(',')}`);
+    });
+    h.directory.add(entity(1, 'ACTIVE', true));
+    h.directory.add(entity(2, 'LOADING', false));
+    h.loop.runTick(1, 0, 0);
+    expect(calls).toEqual(['lifecycle', 'input-depth:1,2', 'simulation']);
+    expect(error).not.toHaveBeenCalled();
   });
 
   it('ctx: tick, nowMs, snapshotDue theo SNAPSHOT_EVERY_N_TICKS, transfers mới mỗi tick', () => {

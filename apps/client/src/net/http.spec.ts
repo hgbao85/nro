@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { ApiRequestError, sendRequest, toApiRequestError } from './http';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiRequestError, REQUEST_TIMEOUT_MS, sendRequest, toApiRequestError } from './http';
 import { readTokenLifetimeMs } from './jwt';
-import { createFakeFetch, fakeAccessToken, jsonResponse } from './testing/fake-fetch';
+import { createFakeFetch, deferred, fakeAccessToken, jsonResponse } from './testing/fake-fetch';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('toApiRequestError — phong bì lỗi (PROTOCOL.md mục 10.1, 10.2)', () => {
   it('đọc mã, tên trường của details.fields và Retry-After', () => {
@@ -53,6 +57,36 @@ describe('sendRequest', () => {
   it('204 → body null', async () => {
     const { fetchFn } = createFakeFetch(() => jsonResponse(204, null));
     expect((await sendRequest(fetchFn, { method: 'POST', path: '/api/auth/logout' })).body).toBeNull();
+  });
+
+  it('mặc định huỷ request sau REQUEST_TIMEOUT_MS → ApiRequestError NETWORK', async () => {
+    vi.useFakeTimers();
+    const late = deferred<Response>();
+    const { fetchFn, requests } = createFakeFetch(() => late.promise);
+    const pending = sendRequest(fetchFn, { method: 'GET', path: '/api/x' }).catch((e: unknown) => e);
+    expect(requests[0]?.signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
+    expect(requests[0]?.signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toMatchObject({ code: 'NETWORK', status: 0 });
+    expect(requests[0]?.signal?.aborted).toBe(true);
+    late.resolve(jsonResponse(200, { ok: true })); // phản hồi tới sau khi đã huỷ: bị bỏ
+  });
+
+  it('timeoutMs = null: không gắn tín hiệu huỷ; phản hồi tới sau 81 s vẫn được đọc (QA-P1-14)', async () => {
+    vi.useFakeTimers();
+    const late = deferred<Response>();
+    const { fetchFn, requests } = createFakeFetch(() => late.promise);
+    let settled = false;
+    const pending = sendRequest(fetchFn, { method: 'POST', path: '/api/auth/refresh' }, null).finally(() => {
+      settled = true;
+    });
+    expect(requests[0]?.signal).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(81_000);
+    expect(settled).toBe(false);
+    late.resolve(jsonResponse(200, { accessToken: 'tok' }));
+    expect(await pending).toMatchObject({ status: 200, body: { accessToken: 'tok' } });
   });
 });
 

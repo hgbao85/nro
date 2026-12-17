@@ -55,7 +55,11 @@ export class SimulationPhase implements TickPhase {
     if (e.lifecycle === 'ACTIVE' && e.readyReceived) {
       const r = this.inputs.processTick(e.input, e.phys, grid, ctx.nowMs);
       e.phys = r.phys;
-      if (r.violation !== null) ctx.defer(() => e.link?.reportViolation('INPUT_OVER_BUDGET', 'move:input'));
+      if (r.violation !== null) {
+        // Mốc là giờ tick (cùng mốc `lastBudgetViolationAt` của input-processor), không phải giờ callback chạy.
+        const at = ctx.nowMs;
+        ctx.defer(() => e.link?.reportViolation('INPUT_OVER_BUDGET', 'move:input', at));
+      }
     } else {
       e.phys = this.inputs.stepUnbudgeted(e.phys, grid);
     }

@@ -25,6 +25,8 @@ export class OutboundPhase implements TickPhase {
   private readonly diff: AoiDiff = { entered: [], left: [] };
   private readonly spawnedNow = new Set<number>();
   private readonly metaChanged: PlayerEntity[] = [];
+  /** Số snapshot đã bỏ vì bộ đệm ghi đầy (bước 7) từ lúc khởi động; MetricsService đọc (P1-35). */
+  snapshotsSkipped = 0;
 
   constructor(
     private readonly manager: MapInstanceManager,
@@ -116,8 +118,11 @@ export class OutboundPhase implements TickPhase {
     }
 
     // 7. Snapshot; bộ đệm ghi đầy thì bỏ riêng snapshot tick này, `lastSent` giữ nguyên (mục 6.5 ý 3).
-    if (ctx.snapshotDue && writeBufferLength(socket) <= SNAPSHOT_BACKPRESSURE_PACKETS) {
+    if (!ctx.snapshotDue) return;
+    if (writeBufferLength(socket) <= SNAPSHOT_BACKPRESSURE_PACKETS) {
       socket.emit('world:snapshot', buildSnapshot(view, e, inst, ctx.tick));
+    } else {
+      this.snapshotsSkipped += 1;
     }
   }
 }

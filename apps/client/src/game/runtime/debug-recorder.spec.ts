@@ -7,6 +7,7 @@ import { characterTextureKey, type CharacterTextureKey } from '../assets/texture
 import type { DwDebugSmoothness } from '../debug/debug-types';
 import { buildDebugFrame, type DebugFrameInput, type SceneFrameInfo } from './debug-recorder';
 import { RemotePresenter } from './remote-presenter';
+import { EMPTY_SMOOTH_EXTRAS } from './smoothness-extras';
 
 const G = EntityFlags.GROUNDED;
 const spawnOf = (eid: number, hairStyle: number, x: number): EntitySpawn => ({
@@ -45,6 +46,7 @@ const SMOOTH: DwDebugSmoothness = {
   excluded: { spawn: 0, teleport: 0, welcome: 1, mapEnter: 1 },
   modes: { interp: 0, hold: 0, extrap: 0, snap: 0 },
   violations: [],
+  extras: EMPTY_SMOOTH_EXTRAS,
 };
 
 function presenterWith3(): RemotePresenter {

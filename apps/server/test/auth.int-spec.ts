@@ -1,9 +1,13 @@
 // P1-18, P1-19: đăng ký NT1-07, đăng nhập + cookie NT1-09/NT1-10. Guard JWT/role: auth-guards.int-spec.ts.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+// "Từ chối trước khi hash" (NT1-07) đếm số lần gọi hashPassword/verifyPassword thật (vi.fn bọc hàm gốc, argon2id vẫn
+// chạy): mọi ca bị từ chối phải không gọi lần nào. Log không chứa mật khẩu: password-reset.int-spec.ts.
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TERMS_VERSION } from '../prisma/seed';
 import { PrismaService } from '../src/infra/prisma/prisma.service';
 import { AuditService } from '../src/modules/audit/audit.service';
+import { hashPassword, verifyPassword } from '../src/modules/auth/password-hasher';
 import { sha256Hex } from '../src/modules/auth/refresh-token';
+import { accessTokenParts } from './support/access-token-claims';
 import {
   errorCodeOf,
   http,
@@ -21,8 +25,15 @@ import {
 import { resetTestData } from './support/reset-test-data';
 import { createTestApp, type TestApp } from './support/test-app';
 
+vi.mock('../src/modules/auth/password-hasher', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/modules/auth/password-hasher')>();
+  return { ...actual, hashPassword: vi.fn(actual.hashPassword), verifyPassword: vi.fn(actual.verifyPassword) };
+});
+
 let t: TestApp;
 let prisma: PrismaService;
+const argonCalls = (): number =>
+  vi.mocked(hashPassword).mock.calls.length + vi.mocked(verifyPassword).mock.calls.length;
 
 beforeAll(async () => {
   await resetTestData();
@@ -42,10 +53,12 @@ const auditActions = async (accountId: string | null): Promise<string[]> => {
 describe('POST /api/auth/register (NT1-07)', () => {
   it('hợp lệ → 201 AuthResponse + cookie phiên gen 0; hash argon2id; lưu termsVersion/termsAcceptedAt; audit', async () => {
     const user = newUser('reg');
+    const hashesBefore = vi.mocked(hashPassword).mock.calls.length;
     const res = await http(t.app)
       .post('/api/auth/register')
       .send({ ...registerBody(user), email: `  ${user.email.toUpperCase()} ` });
     expect(res.status).toBe(201);
+    expect(vi.mocked(hashPassword).mock.calls.length - hashesBefore).toBe(1); // bộ đếm thấy đúng lần hash thật
     expect(Object.keys(res.body as object).sort()).toEqual(['accessToken', 'account']);
     const body = res.body as { accessToken: string; account: Record<string, unknown> };
     expect(body.account).toEqual({
@@ -86,6 +99,11 @@ describe('POST /api/auth/register (NT1-07)', () => {
     const me = await http(t.app).get('/api/auth/me').set('Authorization', `Bearer ${body.accessToken}`);
     expect(me.status).toBe(200);
     expect(me.body).toEqual({ account: body.account });
+    // Access token 15 phút (NT1-10): exp − iat = ACCESS_TOKEN_TTL_SEC mặc định 900.
+    const { alg, claims } = accessTokenParts(body.accessToken);
+    expect([alg, claims.sub, claims.sid, claims.role]).toEqual(['HS256', id, sidOf(token), 'PLAYER']);
+    expect(claims.exp - claims.iat).toBe(900);
+    expect(t.config.ACCESS_TOKEN_TTL_SEC).toBe(900);
   });
 
   it('sai luật → 400 VALIDATION_FAILED theo trường, bị chặn trước khi hash, không tạo tài khoản', async () => {
@@ -105,6 +123,7 @@ describe('POST /api/auth/register (NT1-07)', () => {
       ['termsVersion', { termsVersion: 'v'.repeat(33) }],
     ];
     const before = await prisma.account.count();
+    const argonBefore = argonCalls();
     for (const [field, patch] of cases) {
       const started = Date.now();
       const res = await http(t.app)
@@ -116,12 +135,14 @@ describe('POST /api/auth/register (NT1-07)', () => {
       expect(Object.keys(fields)).toContain(field);
       expect(Date.now() - started).toBeLessThan(1000);
     }
+    expect(argonCalls() - argonBefore).toBe(0);
     expect(await prisma.account.count()).toBe(before);
   });
 
   it('acceptTerms thiếu/false/"true" → 400 TERMS_NOT_ACCEPTED; termsVersion cũ → 409 TERMS_OUTDATED', async () => {
     const user = newUser('terms');
     const { acceptTerms: _drop, ...noTerms } = registerBody(user);
+    const argonBefore = argonCalls();
     for (const body of [noTerms, { ...noTerms, acceptTerms: false }, { ...noTerms, acceptTerms: 'true' }]) {
       const res = await http(t.app).post('/api/auth/register').send(body);
       expect(res.status).toBe(400);
@@ -130,11 +151,13 @@ describe('POST /api/auth/register (NT1-07)', () => {
     const outdated = await http(t.app).post('/api/auth/register').send(registerBody(user, '0.9'));
     expect(outdated.status).toBe(409);
     expect(errorCodeOf(outdated)).toBe('TERMS_OUTDATED');
+    expect(argonCalls() - argonBefore).toBe(0);
     expect(await prisma.account.count({ where: { email: user.email } })).toBe(0);
   });
 
-  it('trường thừa (role, isAdmin, gold, id) → 400, DB không có tài khoản', async () => {
+  it('trường thừa (role, isAdmin, gold, id) → 400 trước khi hash, DB không có tài khoản', async () => {
     const user = newUser('extra');
+    const argonBefore = argonCalls();
     for (const patch of [{ role: 'ADMIN' }, { isAdmin: true }, { gold: 999 }, { id: user.username }]) {
       const res = await http(t.app)
         .post('/api/auth/register')
@@ -142,16 +165,19 @@ describe('POST /api/auth/register (NT1-07)', () => {
       expect(res.status).toBe(400);
       expect(errorCodeOf(res)).toBe('VALIDATION_FAILED');
     }
+    expect(argonCalls() - argonBefore).toBe(0);
     expect(await prisma.account.count({ where: { email: user.email } })).toBe(0);
   });
 
-  it('trùng: email khác hoa thường → 409 EMAIL_TAKEN; username trùng → 409 USERNAME_TAKEN', async () => {
+  it('trùng (tuần tự): email khác hoa thường → 409 EMAIL_TAKEN; username trùng → 409 USERNAME_TAKEN; không hash', async () => {
     const { user } = await registered(t.app, newUser('dup'));
+    const argonBefore = argonCalls();
     const sameEmail = { ...newUser('dup'), email: user.email.toUpperCase() };
     const r1 = await register(t.app, sameEmail);
     expect([r1.status, errorCodeOf(r1)]).toEqual([409, 'EMAIL_TAKEN']);
     const r2 = await register(t.app, { ...newUser('dup'), username: user.username });
     expect([r2.status, errorCodeOf(r2)]).toEqual([409, 'USERNAME_TAKEN']);
+    expect(argonCalls() - argonBefore).toBe(0);
   });
 
   it('10 request song song cùng email → đúng 1 tài khoản (unique index); 10 request trùng tên đăng nhập → đúng 1', async () => {
@@ -188,6 +214,8 @@ describe('POST /api/auth/login (NT1-09, NT1-10 cookie)', () => {
       account: expect.objectContaining({ id: accountId }),
     });
     expect(refreshSetCookie(byName)).toMatch(/; Max-Age=2592000$/);
+    const { claims } = accessTokenParts((byName.body as { accessToken: string }).accessToken);
+    expect([claims.sub, claims.sid, claims.exp - claims.iat]).toEqual([accountId, sidOf(refreshTokenOf(byName)), 900]);
     const byEmail = await login(t.app, user.email.toUpperCase(), user.password, false);
     expect(byEmail.status).toBe(200);
     expect(refreshSetCookie(byEmail)).not.toMatch(/Max-Age|Expires/);
@@ -227,8 +255,10 @@ describe('POST /api/auth/login (NT1-09, NT1-10 cookie)', () => {
 
   it('mật khẩu > 128 → 400 trước khi hash; BANNED: đúng mật khẩu → 403, sai → 401; Origin lạ → 403', async () => {
     const { user, accountId } = await registered(t.app, newUser('ban'));
+    const argonBefore = argonCalls();
     const long = await login(t.app, user.username, 'p'.repeat(129));
     expect([long.status, errorCodeOf(long)]).toEqual([400, 'VALIDATION_FAILED']);
+    expect(argonCalls() - argonBefore).toBe(0);
     await prisma.account.update({ where: { id: accountId }, data: { status: 'BANNED' } });
     const banned = await login(t.app, user.username);
     expect([banned.status, errorCodeOf(banned)]).toEqual([403, 'ACCOUNT_BANNED']);

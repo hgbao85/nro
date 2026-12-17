@@ -1,13 +1,23 @@
-// E2E thao tác cảm ứng cần kéo và đa chạm (P1-48; NT1-36; QA MOB-02, 03, 04, 05; A-227, A-228, A-309), 740×360
-// `pointer: coarse`. Chỉ chạy trên Chromium (A-350): Playwright chỉ có `touchscreen.tap` một điểm cho Firefox/WebKit,
-// còn kéo joystick, giữ hai ngón và kéo hai ngón cần `Input.dispatchTouchEvent` của Chrome DevTools Protocol
-// (support/touch.ts). Bố cục cảm ứng, menu, chặn cử chỉ, chạm nút chat chạy trên cả ba trình duyệt ở
+// E2E thao tác cảm ứng cần kéo và đa chạm (P1-48; NT1-35, NT1-36; QA MOB-02, 03, 04, 05; QA-P1-15; A-227, A-228,
+// A-309), 740×360 `pointer: coarse`. Chỉ chạy trên Chromium (A-350): Playwright chỉ có `touchscreen.tap` một điểm
+// cho Firefox/WebKit, còn kéo joystick, giữ hai ngón và kéo hai ngón cần `Input.dispatchTouchEvent` của Chrome DevTools
+// Protocol (support/touch.ts). Bố cục cảm ứng, menu, chặn cử chỉ, chạm nút chat chạy trên cả ba trình duyệt ở
 // mobile-landscape.spec.ts. Vị trí server đọc từ snapshot sau khi server đã cho thấy thao tác xong (frame Playwright có
-// thể tới trễ khi máy bận, QA-P1-12); các khoảng giữ ngón là thời lượng thao tác, không phải chờ đồng bộ.
+// thể tới trễ khi máy bận, QA-P1-12); các khoảng giữ ngón là thời lượng thao tác, không phải chờ đồng bộ. Chat cảm ứng
+// (QA-P1-15): gửi xong ô chat giữ focus và mọi input là 0; chạm joystick kết thúc gõ và điều khiển ngay trong lần chạm.
 import type { Page } from '@playwright/test';
 import { boxOf, center, pointOutside, type Box } from './support/boxes';
 import { expect, test } from './support/fixtures';
-import { enterWorld, readDebug, recordSocketFrames, selfOf, waitStanding } from './support/game';
+import {
+  enterWorld,
+  installPageSocketOrder,
+  readDebug,
+  readPageSocketOrder,
+  recordSocketFrames,
+  selfOf,
+  waitStanding,
+  type SocketFrame,
+} from './support/game';
 import { attachJson } from './support/machine-load';
 import { MAX_STEP_DX_ERROR_PX, measureGroundSpeed, selfSamples, waitServerStopped } from './support/motion';
 import { observeSelfX } from './support/page-watch';
@@ -16,10 +26,12 @@ import { WAIT } from './support/sla';
 import { TID } from './support/test-ids';
 import { CdpTouch } from './support/touch';
 
-const { WALK_SPEED } = sharedGame;
+const { Buttons, WALK_SPEED } = sharedGame;
 const LANDSCAPE = { width: 740, height: 360 };
 const PORTRAIT = { width: 375, height: 812 };
 const JOYSTICK_RADIUS_PX = 56; // input/joystick.ts (A-227)
+const TYPING_FRAMES_MIN = 10; // số move:input tối thiểu gửi trong lúc gõ (0,5 s ở 20 Hz) để phép kiểm NT1-35 có nghĩa
+const MOVED_MIN_PX = 16; // nhân vật đã thật sự chạy (server) trong lần chạm
 
 test.skip(
   ({ browserName: engine }) => engine !== 'chromium',
@@ -28,6 +40,13 @@ test.skip(
 test.use({ hasTouch: true, isMobile: true, viewport: LANDSCAPE });
 
 const serverX = async (page: Page): Promise<number> => selfOf(await readDebug(page)).server.x;
+
+/** `move:input` trang gửi từ mốc `t` (đồng hồ trang, support/page-socket-log.ts): mốc và `buttons`. */
+function movesSince(frames: readonly SocketFrame[], t: number): { t: number; buttons: number }[] {
+  return frames
+    .filter((f) => f.dir === 'sent' && f.event === 'move:input' && f.at >= t)
+    .map((f) => ({ t: f.at, buttons: Array.isArray(f.args[0]) ? Number(f.args[0][1]) : Number.NaN }));
+}
 
 test('kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)', async ({
   page,
@@ -153,19 +172,41 @@ test('kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 
   }
 });
 
-test('kéo joystick khi đang gõ chat → mọi move:input gửi đi có buttons 0, nhân vật đứng yên (A-309, NT1-35)', async ({
+test('gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)', async ({
   page,
   request,
 }, testInfo) => {
   test.setTimeout(240_000);
-  const frames = recordSocketFrames(page);
+  await installPageSocketOrder(page);
   await enterWorld(page, request, { namePrefix: 'Mcd' });
-  await page.getByTestId(TID.chatToggle).tap();
-  await expect(page.getByTestId(TID.chat)).toHaveAttribute('data-expanded', 'true');
+  const chat = page.getByTestId(TID.chat);
   const input = page.getByTestId(TID.chatInput);
+  await page.getByTestId(TID.chatToggle).tap();
+  await expect(chat).toHaveAttribute('data-expanded', 'true');
+  await expect(input).toBeFocused();
+  const text = `cgu ${Date.now() % 100_000}`;
+  await input.fill(text);
+  await page.getByTestId(TID.chatSend).tap();
+  await expect(page.getByTestId(TID.chatLineText).filter({ hasText: text })).toHaveCount(1);
+  await expect(input).toBeFocused(); // A-309: gửi xong giữ bàn phím ảo để gửi tiếp
+  await expect(input).toHaveValue('');
+
+  // NT1-35: đang gõ thì mọi move:input có buttons 0, kể cả khi giữ phím di chuyển. Mốc mất focus ghi trong trang.
+  const typingFrom = await page.evaluate(() => {
+    const w = window as Window & { __e2eChatBlurAt?: number | null };
+    w.__e2eChatBlurAt = null;
+    const el = document.querySelector('[data-testid="chat-input"]');
+    el?.addEventListener('blur', () => (w.__e2eChatBlurAt ??= performance.now()), { once: true });
+    return performance.now();
+  });
+  await page.keyboard.down('ArrowRight');
+  await expect
+    .poll(async () => movesSince(await readPageSocketOrder(page), typingFrom).length, { timeout: WAIT.stateMs })
+    .toBeGreaterThanOrEqual(TYPING_FRAMES_MIN);
+  await page.keyboard.up('ArrowRight');
   await expect(input).toBeFocused();
 
-  // Đang gõ: kéo joystick (điểm chạm ngoài khung chat) → mọi move:input gửi trong lúc đó có buttons = 0.
+  // Chạm joystick (điểm ngoài khung chat): ô chat mất focus ngay lúc chạm, chính lần chạm đó kéo nhân vật chạy.
   const zone = await boxOf(page.getByTestId(TID.joystick), 'joystick');
   const avoid: Box[] = [];
   for (const id of [TID.chatLog, TID.chatInput, TID.chatSend, TID.chatCounter, TID.chatNotice, TID.chatToggle]) {
@@ -174,27 +215,36 @@ test('kéo joystick khi đang gõ chat → mọi move:input gửi đi có button
   }
   const p = { id: 7, ...pointOutside(zone, avoid) };
   const x0 = (await waitStanding(page)).server.x;
-  const from = frames.frames.length;
   const touch = await CdpTouch.open(page);
+  let heldUntil = Number.NaN;
+  let x1 = x0;
   try {
     await touch.start([p]);
+    await expect(input).not.toBeFocused();
     await touch.drag(p, { x: p.x + 0.8 * JOYSTICK_RADIUS_PX, y: p.y });
-    // Ngón giữ tới khi server đã nhận vài input của lúc kéo (đếm frame, không theo đồng hồ).
     await expect
-      .poll(() => frames.sent('move:input').filter((f) => f.index >= from).length, { timeout: WAIT.stateMs })
-      .toBeGreaterThanOrEqual(5);
+      .poll(async () => (x1 = await serverX(page)), { timeout: WAIT.stateMs })
+      .toBeGreaterThanOrEqual(x0 + MOVED_MIN_PX);
+    heldUntil = await page.evaluate(() => performance.now());
     await touch.end();
   } finally {
     await touch.detach();
   }
-  const inputs = frames.sent('move:input').filter((f) => f.index >= from);
-  const buttons = inputs.map((f) => (Array.isArray(f.args[0]) ? Number(f.args[0][1]) : Number.NaN));
-  await attachJson(testInfo, 'drag-while-typing', {
-    point: p,
-    avoid,
-    buttons,
-    focused: await input.evaluate((el) => el === document.activeElement),
-  });
-  expect(buttons.every((b) => b === 0)).toBe(true);
-  expect(Math.abs((await serverX(page)) - x0)).toBeLessThanOrEqual(0.5);
+  const blurAt = await page.evaluate(() => (window as Window & { __e2eChatBlurAt?: number | null }).__e2eChatBlurAt);
+  const moves = movesSince(await readPageSocketOrder(page), typingFrom);
+  const whileTyping = moves.filter((m) => blurAt === null || blurAt === undefined || m.t < blurAt);
+  const inTouch = moves.filter((m) => typeof blurAt === 'number' && m.t >= blurAt && m.t <= heldUntil);
+  await attachJson(testInfo, 'drag-after-send', { point: p, avoid, typingFrom, blurAt, heldUntil, x0, x1, moves });
+  expect(typeof blurAt, 'ô chat mất focus khi chạm joystick').toBe('number');
+  expect(whileTyping.length).toBeGreaterThanOrEqual(TYPING_FRAMES_MIN);
+  expect(
+    whileTyping.filter((m) => m.buttons !== 0),
+    'đang gõ: mọi move:input có buttons 0',
+  ).toEqual([]);
+  expect(
+    inTouch.some((m) => (m.buttons & Buttons.RIGHT) !== 0),
+    'cùng lần chạm: move:input mang bit RIGHT',
+  ).toBe(true);
+  expect(x1 - x0).toBeGreaterThanOrEqual(MOVED_MIN_PX);
+  await expect(chat).toHaveAttribute('data-expanded', 'true'); // khung chat vẫn mở, chỉ hết gõ
 });

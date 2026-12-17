@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // P1-37: validate bằng schema dùng chung trước khi gửi, chống bấm 2 lần, lỗi tiếng Việt theo mã, thông báo
-// bảo trì/sự kiện từ GET /api/public/status (HTML hiển thị dạng chữ, NT1-12).
+// bảo trì/sự kiện từ GET /api/public/status (HTML hiển thị dạng chữ, danh sách rỗng không vẽ khung rỗng, NT1-12).
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,8 +40,14 @@ const STATUS = {
   minClientVersion: '0.1.0',
 };
 
-function mountWith(route: FakeRoute) {
-  const fake = createFakeFetch((req) => (req.path === '/api/public/status' ? jsonResponse(200, STATUS) : route(req)));
+const EMPTY_STATUS = {
+  ...STATUS,
+  maintenance: { active: false, message: null, startsAt: null, endsAt: null },
+  announcements: [],
+};
+
+function mountWith(route: FakeRoute, status: object = STATUS) {
+  const fake = createFakeFetch((req) => (req.path === '/api/public/status' ? jsonResponse(200, status) : route(req)));
   vi.stubGlobal('fetch', fake.fetchFn);
   render(<LoginScreen />);
   return { ...fake, logins: () => fake.requests.filter((r) => r.path === '/api/auth/login') };
@@ -114,6 +120,31 @@ describe('LoginScreen', () => {
     const events = screen.getByTestId('login-events');
     expect(events.textContent).toContain('<b>Chào</b> mừng');
     expect(events.querySelector('b')).toBeNull();
+  });
+
+  it('danh sách thông báo rỗng, không bảo trì → không vẽ khung rỗng, cột thông báo trống (ẩn bằng :empty), form nguyên vẹn', async () => {
+    mountWith(() => apiErrorResponse(404, 'NOT_FOUND'), EMPTY_STATUS);
+    await waitFor(() => expect(statusStore.getState().status).not.toBeNull());
+    expect(screen.queryByTestId('system-notice')).toBeNull();
+    expect(screen.queryByTestId('login-events')).toBeNull();
+    expect(screen.queryAllByTestId('login-announcement')).toHaveLength(0);
+    const aside = screen.getByTestId('login-screen').querySelector('aside.dw-auth-aside');
+    expect(aside?.childNodes.length).toBe(0);
+    for (const id of ['login-username', 'login-password', 'login-remember', 'login-submit', 'login-to-register']) {
+      expect(screen.getByTestId(id)).toBeTruthy();
+    }
+  });
+
+  it('bảo trì đang bật, message null, không có thông báo → chỉ tiêu đề bảo trì, không danh sách rỗng', async () => {
+    mountWith(() => apiErrorResponse(404, 'NOT_FOUND'), {
+      ...EMPTY_STATUS,
+      maintenance: { ...EMPTY_STATUS.maintenance, active: true },
+    });
+    const notice = await screen.findByTestId('system-notice');
+    expect(notice.textContent).toBe(text.announcements.maintenanceActive);
+    expect(notice.querySelector('ul')).toBeNull();
+    expect(screen.queryByTestId('login-events')).toBeNull();
+    expect(screen.getByTestId('login-submit')).toBeTruthy();
   });
 
   it('thông báo đổi tài khoản ở tab khác (D-27)', () => {

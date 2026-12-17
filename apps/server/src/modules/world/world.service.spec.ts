@@ -156,7 +156,7 @@ describe('WorldService (S10.6, S13)', () => {
     expect(e.level).toBe(3);
     expect(e.dirty).toBe(true);
     expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ msg: 'character.level_fixed', characterId: e.characterId, stored: 1, level: 3 }),
+      expect.objectContaining({ msg: 'character.level_fixed', characterId: e.characterId, stored: 1, computed: 3 }),
     );
   });
 

@@ -7,7 +7,7 @@ import { vi } from '../../i18n/vi';
 import { authClient } from '../../net/clients';
 import { handleRefreshFailure } from '../../net/refresh-failure';
 import { useStatusStore } from '../../state/hooks';
-import { showScreen } from '../../state/screen-store';
+import { screenStore, showScreen } from '../../state/screen-store';
 import { statusStore } from '../../state/status-store';
 import { Button } from '../../ui/button';
 import { Panel } from '../../ui/panel';
@@ -28,7 +28,8 @@ export function MaintenanceScreen() {
       if (!ok || statusStore.getState().status?.maintenance.active !== false) return;
       try {
         await authClient.getAccessToken();
-        showScreen('character-select');
+        // Refresh có thể trả lời rất muộn (không có hạn, A-355): người chơi đã rời màn này thì không kéo về Chọn nhân vật.
+        if (screenStore.getState().screen === 'maintenance') showScreen('character-select');
       } catch (err) {
         handleRefreshFailure(err); // MAINTENANCE → ở lại; 401 → Login; lỗi tạm thời → chờ lượt sau
       }

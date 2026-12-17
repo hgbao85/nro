@@ -3,6 +3,7 @@
 // được; detach gỡ biến.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DwDebugDistribution, DwDebugSnapshot } from './debug-types';
+import { EMPTY_SMOOTH_EXTRAS } from '../runtime/smoothness-extras';
 import { installDwDebug } from './dw-debug';
 
 const KEY = '__DW_DEBUG__';
@@ -83,6 +84,7 @@ function frame(x: number): DwDebugSnapshot {
       excluded: { spawn: 0, teleport: 0, welcome: 1, mapEnter: 1 },
       modes: { interp: 1, hold: 0, extrap: 0, snap: 0 },
       violations: [{ metric: 'step', subject: 'self', value: 40, frame: 3, now: 1_234 }],
+      extras: EMPTY_SMOOTH_EXTRAS,
     },
   };
 }

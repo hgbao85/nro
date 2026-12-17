@@ -30,6 +30,7 @@ import { SessionLifecycle } from './session-lifecycle.service';
 import { SessionPlanStep } from './session-plan-step';
 import { SessionRegistry } from './session-registry';
 import { ShutdownGate } from './shutdown-gate';
+import { ShutdownOutcome } from './shutdown-outcome';
 
 @Module({
   imports: [AuthModule, WorldModule, MovementModule, CharacterModule, ServerStatusModule, ChatModule],
@@ -50,6 +51,7 @@ import { ShutdownGate } from './shutdown-gate';
     SessionEventsListener,
     GameShutdownService,
     ShutdownGate,
+    ShutdownOutcome,
     {
       provide: C2S_HANDLERS,
       useFactory: (

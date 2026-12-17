@@ -5,7 +5,9 @@
 // mới (REST đang chạy vẫn xong) → 2 dừng làm mới presence, dừng game loop (entity đứng yên) → 3 chụp + lưu mọi entity
 // (ACTIVE, LINKDEAD, LOADING) ≤ 10 s, bản chưa lưu được log error đủ cột RAM → 4 kick SERVER_SHUTDOWN từng phiên (audit
 // `session.kick`) rồi ngắt mọi socket còn lại → 5 xoá presence của tiến trình ≤ 1,5 s → 5b xả audit ≤ 1,5 s (trước khi
-// Prisma đóng) → `shutdown.complete`. Sau đó Nest đóng Socket.IO/HTTP rồi tới hook `onApplicationShutdown` của hạ tầng.
+// Prisma đóng) → `shutdown.complete { ms, unsaved, exitCode }`. Kết quả bước 3 ghi vào ShutdownOutcome: còn bản chưa
+// lưu (hoặc bước lưu hỏng giữa chừng) thì tiến trình thoát mã 1 thay vì 0 (D-52). Sau đó Nest đóng Socket.IO/HTTP rồi
+// tới hook `onApplicationShutdown` của hạ tầng.
 import { type BeforeApplicationShutdown, Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { describeError } from '../../common/utils/describe-error';
@@ -26,6 +28,7 @@ import { SessionDiscipline } from './session-discipline';
 import { SessionRegistry } from './session-registry';
 import { SHUTDOWN_FLUSH_TIMEOUT_MS, SHUTDOWN_STEP_TIMEOUT_MS } from './session.constants';
 import { ShutdownGate } from './shutdown-gate';
+import { ShutdownOutcome, shutdownExitCode } from './shutdown-outcome';
 import { SHUTDOWN_NOTICE } from './socket-messages';
 
 interface Closable {
@@ -53,6 +56,7 @@ export class GameShutdownService implements OnModuleDestroy, BeforeApplicationSh
     private readonly audit: AuditService,
     private readonly adapterHost: HttpAdapterHost,
     @Inject(GAME_CLOCK) private readonly clock: GameClock,
+    private readonly outcome: ShutdownOutcome,
   ) {}
 
   /** Hook sớm nhất của Nest: đóng cổng ngay (handshake mới, gói C→S, handler disconnect đều dừng). */
@@ -74,7 +78,12 @@ export class GameShutdownService implements OnModuleDestroy, BeforeApplicationSh
     this.step('kick', () => this.kickAll());
     await this.stepAsync('presence', () => withTimeout(this.presence.removeAllOwned(), SHUTDOWN_STEP_TIMEOUT_MS));
     await this.stepAsync('audit', () => this.flushAudit());
-    this.logger.log({ msg: 'shutdown.complete', ms: Math.round(this.clock.now() - t0) });
+    this.logger.log({
+      msg: 'shutdown.complete',
+      ms: Math.round(this.clock.now() - t0),
+      unsaved: this.outcome.unsaved,
+      exitCode: shutdownExitCode(0, this.outcome.lostData),
+    });
   }
 
   private begin(t0: number, signal: string | undefined): void {
@@ -97,9 +106,11 @@ export class GameShutdownService implements OnModuleDestroy, BeforeApplicationSh
 
   private async flush(): Promise<void> {
     const t = this.clock.now();
+    this.outcome.flushStarted();
     this.world.forEachEntity((e) => this.persistence.enqueue(this.world.snapshotFor(e)));
     const pending = this.persistence.pendingCount;
     const unsaved = await this.persistence.flushAll(SHUTDOWN_FLUSH_TIMEOUT_MS);
+    this.outcome.flushFinished(unsaved.length);
     for (const s of unsaved) {
       this.logger.error({ msg: 'persistence.unsaved_on_shutdown', ...runtimeSnapshotLogFields(s) });
     }

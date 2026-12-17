@@ -16,12 +16,22 @@ import {
 import { createTokenBucket, type TokenBucketState } from '../movement';
 import type { GameSocket, PlayerEntity, PlayerLink } from '../world';
 import { ErrorThrottle } from './error-throttle';
+import type { RejectLogDetail } from './session-discipline';
 import { ViolationTracker, type ViolationTrackerOptions } from './violation-tracker';
 
 /** Phần xử lý kick/từ chối mà phiên chuyển tiếp tới (SessionDiscipline). */
 export interface SessionControl {
   kick(session: SocketSession, reason: KickReason): void;
-  reject(session: SocketSession, code: ErrorCode, event: string, ack?: AckCallback, retryAfterMs?: number): void;
+  /** `atMs`: mốc ms đơn điệu (GAME_CLOCK) của vi phạm; mặc định là giờ lúc gọi (xem `PlayerLink.reportViolation`). */
+  reject(
+    session: SocketSession,
+    code: ErrorCode,
+    event: string,
+    ack?: AckCallback,
+    retryAfterMs?: number,
+    detail?: RejectLogDetail,
+    atMs?: number,
+  ): void;
 }
 
 export interface SocketSessionInit {
@@ -79,8 +89,8 @@ export class SocketSession implements PlayerLink {
     this.pingBucket = createTokenBucket(TIME_PING_BURST, init.nowMs);
   }
 
-  reportViolation(code: ViolationCode, event: C2SEventName): void {
-    this.control.reject(this, code, event);
+  reportViolation(code: ViolationCode, event: C2SEventName, atMs?: number): void {
+    this.control.reject(this, code, event, undefined, undefined, undefined, atMs);
   }
 
   kick(reason: KickReason): void {

@@ -1,20 +1,30 @@
 // P1-30 cổng dịch chuyển và chuyển khu (D-38, D-39, PROTOCOL.md mục 5.4, 5.8–5.10, 8.2; ARCHITECTURE.md mục 8.2, 10.1):
-// qua cổng (map:enter portal, DB ghi map + spawn mới, người cũ thấy despawn, người mới thấy spawn sau map:ready),
+// qua cổng (map:enter portal, DB ghi map + spawn mới, người cũ thấy despawn ≤ 1 s theo tick server và giờ nhận, người mới
+// thấy spawn sau map:ready, hai map không nhận snapshot/spawn/chat của nhau — NT1-25, QA MP-05, MP-06),
 // input lúc LOADING bị bỏ lặng lẽ (D-29), chưa đủ cấp / map đích đầy → đẩy lùi + cảnh báo ≤ 1 lần/giây,
 // respawn giữ nguyên khu (A-214), cooldown sau map:enter.
 import {
   Buttons,
+  type ChatMessagePayload,
   type EntityDespawnPayload,
   type EntitySpawnPayload,
   EntitySpawnPublicSchema,
   type MapEnterPayload,
   type SystemNoticePayload,
+  TICK_MS,
   type WorldSnapshot,
 } from '@dw/shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaService } from '../src/infra/prisma/prisma.service';
 import { MapInstanceManager } from '../src/modules/world/map-instance-manager';
-import { connectGame, emitWithAck, errorCodeOfAck, type GameClient, handshakeAuth } from './support/game-client';
+import {
+  connectGame,
+  emitWithAck,
+  errorCodeOfAck,
+  type GameClient,
+  handshakeAuth,
+  tuplesOf,
+} from './support/game-client';
 import { createPlayableCharacter, type PlayableCharacterOptions } from './support/game-fixtures';
 import { withPortalMinLevel } from './support/map-fixtures';
 import { createTestPlayer } from './support/player-fixtures';
@@ -33,12 +43,20 @@ const clients: GameClient[] = [];
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const isReason = (reason: MapEnterPayload['reason']) => (p: unknown) => (p as MapEnterPayload).reason === reason;
 const spawnsEid = (eid: number) => (p: unknown) => (p as EntitySpawnPayload).entities.some((e) => e.eid === eid);
+const despawnsEid = (eid: number) => (p: unknown) => (p as EntityDespawnPayload).eids.includes(eid);
+const isChat = (text: string) => (p: unknown) => (p as ChatMessagePayload).text === text;
 const indexOf = (c: GameClient, event: string, pred: (p: unknown) => boolean = () => true): number =>
   c.log.findIndex((e) => e.event === event && pred(e.payload));
 const entriesOf = (c: GameClient, event: string, fromIndex = 0, toIndex = c.log.length) =>
   c.log.slice(fromIndex, toIndex).filter((e) => e.event === event);
 const snapshotsOf = (c: GameClient, fromIndex = 0, toIndex = c.log.length): WorldSnapshot[] =>
   entriesOf(c, 'world:snapshot', fromIndex, toIndex).map((e) => e.payload as WorldSnapshot);
+
+/** Từ vị trí `fromIndex` của nhật ký: `c` không nhận tuple snapshot hay `entity:spawn` nào của `eid`. */
+function expectNothingOf(c: GameClient, eid: number, fromIndex = 0): void {
+  expect(tuplesOf(c, eid, fromIndex)).toEqual([]);
+  expect(entriesOf(c, 'entity:spawn', fromIndex).filter((e) => spawnsEid(eid)(e.payload))).toEqual([]);
+}
 
 async function join(app: ListeningApp, opts: PlayableCharacterOptions) {
   const prisma = app.app.get(PrismaService);
@@ -114,9 +132,7 @@ describe('qua cổng dawn_village → windy_meadow', () => {
     const enterAt = a.client.log[enterIndex]?.at ?? 0;
     const ackBefore = snapshotsOf(a.client, 0, enterIndex).at(-1)?.[1] ?? 0;
 
-    const despawn = (await b.client.waitFor('entity:despawn', (p) =>
-      (p as EntityDespawnPayload).eids.includes(aEid),
-    )) as EntityDespawnPayload;
+    const despawn = (await b.client.waitFor('entity:despawn', despawnsEid(aEid))) as EntityDespawnPayload;
     expect(despawn.eids).toContain(aEid);
 
     // DB nhận map mới + spawn from_dawn_village ngay (updated_at do server ghi, cùng đồng hồ máy).
@@ -151,6 +167,41 @@ describe('qua cổng dawn_village → windy_meadow', () => {
     expect(firstAfter?.[1]).toBeGreaterThanOrEqual(ackBefore);
     expect(firstAfter?.[1]).toBeLessThanOrEqual(lastSeqBeforePortal);
     expect(firstAfter?.[2].slice(0, 2)).toEqual([208, 640]);
+
+    // NT1-25 "biến mất ≤ 1 s" (QA MP-05, mục 5.6.1): theo tick server, A chạm cổng ở tick ngay sau snapshot cuối của A ở
+    // map cũ, B nhận despawn ngay trước snapshot của tick server gửi nó; theo giờ nhận: cùng đồng hồ tiến trình test.
+    const touchTick = (snapshotsOf(a.client, 0, enterIndex).at(-1)?.[0] ?? Number.NaN) + 1;
+    const despawnIndex = indexOf(b.client, 'entity:despawn', despawnsEid(aEid));
+    await waitFor(async () => snapshotsOf(b.client, despawnIndex).length > 0, 3_000, 20);
+    const despawnTicks = (snapshotsOf(b.client, despawnIndex)[0]?.[0] ?? Number.NaN) - touchTick;
+    const despawnWallMs = (b.client.log[despawnIndex]?.at ?? Number.NaN) - enterAt;
+    console.info(`[chẩn đoán] NT1-25 despawn ${despawnTicks * TICK_MS} ms tick server / ${despawnWallMs} ms giờ nhận`);
+    expect(despawnTicks).toBeGreaterThanOrEqual(0);
+    expect(despawnTicks * TICK_MS).toBeLessThanOrEqual(1_000);
+    expect(despawnWallMs).toBeLessThanOrEqual(1_000);
+
+    // NT1-25 cách ly room (QA MP-06): cả hai map có người chạy và chat; không client nào nhận snapshot/spawn/chat của
+    // map kia (B không còn tuple nào của A sau despawn). Đối chứng: A ở map mới nhận chat và tuple của C.
+    const bEid = b.welcome.you.eid;
+    const cEid = c.welcome.you.eid;
+    await Promise.all([
+      a.client.sendInputs(Buttons.RIGHT, 10, 50),
+      b.client.sendInputs(Buttons.LEFT, 10, 50),
+      c.client.sendInputs(Buttons.LEFT, 10, 50),
+    ]);
+    expect(await c.client.sendChat('tin khu hai')).toEqual({ ok: true });
+    expect(await b.client.sendChat('tin khu mot')).toEqual({ ok: true });
+    await a.client.waitFor('chat:message', isChat('tin khu hai'));
+    await b.client.waitFor('chat:message', isChat('tin khu mot'));
+    await sleep(300);
+    expect(tuplesOf(a.client, cEid, readyIndex).length).toBeGreaterThan(0);
+    expectNothingOf(b.client, aEid, despawnIndex + 1);
+    expectNothingOf(b.client, cEid);
+    expectNothingOf(c.client, bEid);
+    expectNothingOf(a.client, bEid, enterIndex);
+    expect(indexOf(b.client, 'chat:message', isChat('tin khu hai'))).toBe(-1);
+    expect(indexOf(c.client, 'chat:message', isChat('tin khu mot'))).toBe(-1);
+    expect(indexOf(a.client, 'chat:message', isChat('tin khu mot'))).toBe(-1);
   });
 
   it('cooldown: cổng không chuyển trước PORTAL_COOLDOWN_MS kể từ map:enter', async () => {

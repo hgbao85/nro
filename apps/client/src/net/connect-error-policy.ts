@@ -11,7 +11,10 @@ export type ConnectErrorAction =
   | { kind: 'retry-backoff' }
   | { kind: 'exit'; exit: GameExit };
 
-/** `INTERNAL` (hoặc mã lạ, hoặc quá 12 s chưa có welcome) lần thứ 5 liên tiếp → khung lỗi `game-error`. */
+/**
+ * `INTERNAL` (hoặc mã lạ, hoặc quá 12 s kể từ lúc gửi gói CONNECT mà chưa có welcome; thời gian chờ refresh không tính)
+ * lần thứ 5 liên tiếp → khung lỗi `game-error`.
+ */
 export const INTERNAL_MAX_ATTEMPTS = 5;
 /** `RATE_LIMITED`: chờ `retryAfterMs` + ngẫu nhiên 0..500 ms (PROTOCOL.md mục 2.3). */
 export const RATE_LIMIT_JITTER_MS = 500;

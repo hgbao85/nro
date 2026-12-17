@@ -32,18 +32,23 @@ function expectBody<T>(res: HttpResponse, read: (body: unknown) => T | null): T 
 
 export function createApi(client: ApiClient, auth: AuthClient) {
   return {
-    async login(body: LoginRequest): Promise<AuthResponse> {
-      const res = await client.request({ method: 'POST', path: '/api/auth/login', body });
-      const value = expectBody(res, readAuthResponse);
-      auth.acceptAuthResponse(value);
-      return value;
+    /** Chạy sau refresh đang chạy và trong Web Lock refresh (như `logout`): cookie của lần đăng nhập không bị ghi đè. */
+    login(body: LoginRequest): Promise<AuthResponse> {
+      return auth.runExclusive(async () => {
+        const res = await client.request({ method: 'POST', path: '/api/auth/login', body });
+        const value = expectBody(res, readAuthResponse);
+        auth.acceptAuthResponse(value);
+        return value;
+      });
     },
 
-    async register(body: RegisterRequest): Promise<AuthResponse> {
-      const res = await client.request({ method: 'POST', path: '/api/auth/register', body });
-      const value = expectBody(res, readAuthResponse);
-      auth.acceptAuthResponse(value); // đăng ký xong là đăng nhập luôn
-      return value;
+    register(body: RegisterRequest): Promise<AuthResponse> {
+      return auth.runExclusive(async () => {
+        const res = await client.request({ method: 'POST', path: '/api/auth/register', body });
+        const value = expectBody(res, readAuthResponse);
+        auth.acceptAuthResponse(value); // đăng ký xong là đăng nhập luôn
+        return value;
+      });
     },
 
     async forgotPassword(body: ForgotPasswordRequest): Promise<void> {
@@ -54,10 +59,16 @@ export function createApi(client: ApiClient, auth: AuthClient) {
       await client.request({ method: 'POST', path: '/api/auth/reset-password', body });
     },
 
-    /** Thu hồi phiên ở server (luôn 204) rồi xoá token trong RAM. */
+    /**
+     * Thu hồi phiên ở server (luôn 204) rồi xoá token trong RAM. Đăng nhập, đăng ký và đăng xuất chạy sau refresh đang
+     * chạy và trong Web Lock refresh (QA-P1-14, chờ tối đa 15 s, quá hạn báo NETWORK và không gửi): đăng xuất mang
+     * cookie mới nhất, không phản hồi refresh nào ghi cookie sau phản hồi của các request này.
+     */
     async logout(): Promise<void> {
-      await client.request({ method: 'POST', path: '/api/auth/logout', auth: 'optional' });
-      auth.clearAccessToken();
+      await auth.runExclusive(async () => {
+        await client.request({ method: 'POST', path: '/api/auth/logout', auth: 'optional' });
+        auth.clearAccessToken();
+      });
     },
 
     async getStatus(): Promise<PublicStatusResponse> {

@@ -17,6 +17,9 @@ out/
 coverage/
 .nyc_output/
 
+# ===== Kết quả bot tải (pnpm bots, P1-53) =====
+load-results/
+
 # ===== Playwright =====
 playwright-report/
 test-results/

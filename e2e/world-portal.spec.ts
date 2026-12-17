@@ -18,7 +18,6 @@ import {
   isInWorld,
   payloadOf,
   readDebug,
-  readPageSocketOrder,
   recordSocketFrames,
   selfOf,
   waitForDebug,
@@ -28,6 +27,7 @@ import {
 import { isRecord } from './support/json';
 import { attachJson, median, startLoadProbe } from './support/machine-load';
 import { releaseKeyWhenX } from './support/page-watch';
+import { crossPortal, expectNoInputUntilReadyAck, transitionMsOf } from './support/portal';
 import { hasWebAudio } from './support/settings';
 import { expectTiming, LIMITS, SLA_TAG, WAIT } from './support/sla';
 import { TID } from './support/test-ids';
@@ -39,27 +39,6 @@ const ROUND_TRIPS = 10;
 const ALLOWED_C2S = ['move:input', 'map:ready', 'time:ping'];
 
 test.afterAll(disconnectPlacementClient);
-
-/** Giữ phím tới khi đã sang `target`, fade-in xong và gate mở; luôn nhả phím. */
-async function crossPortal(page: Page, key: 'KeyD' | 'KeyA', target: MapId): Promise<DwDebugSnapshot> {
-  const count = (await readDebug(page)).transition.count;
-  await page.keyboard.down(key);
-  try {
-    return await waitForDebug(
-      page,
-      (d) => d.transition.count > count && d.map?.mapId === target && isInWorld(d),
-      `qua portal tới ${target}`,
-      WAIT.travelMs,
-    );
-  } finally {
-    await page.keyboard.up(key);
-  }
-}
-
-function transitionMsOf(frame: DwDebugSnapshot): number {
-  const t = frame.transition;
-  return (t.fadeInDoneAt ?? Number.NaN) - (t.mapEnterAt ?? Number.NaN);
-}
 
 interface TextureSample {
   textureCount: number;
@@ -115,11 +94,6 @@ async function textureSample(page: Page, want?: string): Promise<TextureSample> 
   return { textureCount: d.textureCount, others, comparable: settled };
 }
 
-function isOkAck(frame: SocketFrame): boolean {
-  const res = frame.args[0];
-  return isRecord(res) && res.ok === true;
-}
-
 test(
   '(a) lần đầu qua portal: tải .tmj lười, fade-in xong (≤ 2 s ở perf), không có move:input trong LOADING',
   { tag: SLA_TAG },
@@ -157,20 +131,7 @@ test(
     expect([...sentEvents].filter((e) => e === null || !ALLOWED_C2S.includes(e))).toEqual([]);
 
     // D-29, WLD-08: theo thứ tự JS của trang, không có move:input nào từ lúc nhận map:enter tới ack ok của map:ready.
-    const order = await readPageSocketOrder(page);
-    const enterAt = order.findIndex(
-      (f) => f.dir === 'received' && f.event === 'map:enter' && payloadOf(f).reason === 'portal',
-    );
-    expect(enterAt).toBeGreaterThanOrEqual(0);
-    const readyIds = new Set(
-      order.filter((f) => f.index > enterAt && f.dir === 'sent' && f.event === 'map:ready').map((f) => f.ackId),
-    );
-    const ack = order.find((f) => f.index > enterAt && f.type === 'ack' && readyIds.has(f.ackId) && isOkAck(f));
-    expect(ack, 'không thấy ack ok của map:ready').toBeDefined();
-    const leaked = order.filter(
-      (f) => f.index > enterAt && f.index < (ack?.index ?? enterAt) && f.dir === 'sent' && f.event === 'move:input',
-    );
-    expect(leaked).toEqual([]);
+    await expectNoInputUntilReadyAck(page);
 
     const mapName = page.getByTestId(TID.hudMapName);
     await expect(mapName).toHaveAttribute('data-map-id', 'windy_meadow');

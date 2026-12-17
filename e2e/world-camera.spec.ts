@@ -80,6 +80,17 @@ async function checkView(page: Page, testInfo: TestInfo, label: string): Promise
 
 async function resize(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
+  // WebKit trả về trước khi trang nhận cỡ mới (đọc ngay vẫn ra cỡ cũ): chờ `game-host` (phủ kín màn) đúng cỡ rồi mới
+  // đo, nếu không `checkView` chờ camera khớp cỡ cũ trong khi camera đã theo cỡ mới.
+  await expect
+    .poll(
+      async () => {
+        const size = await hostSize(page);
+        return `${size.w}x${size.h}`;
+      },
+      { timeout: WAIT.stateMs },
+    )
+    .toBe(`${width}x${height}`);
 }
 
 interface NamedBox {

@@ -3,7 +3,8 @@
 // - 401 REFRESH_INVALID → xoá token trong RAM, về Login (mất phiên duy nhất);
 // - 403 ACCOUNT_BANNED → về Login kèm thông báo; tab đổi tài khoản (D-27) → về Login kèm thông báo;
 // - 503 MAINTENANCE → màn bảo trì (cookie giữ nguyên, D-43);
-// - 503 SERVICE_UNAVAILABLE, 429, 500, lỗi mạng → KHÔNG đăng xuất: người gọi báo lỗi thử lại được.
+// - 503 SERVICE_UNAVAILABLE, 429, 500, lỗi mạng → KHÔNG đăng xuất: người gọi báo lỗi thử lại được;
+// - refresh của phiên cũ (`stale`, phản hồi tới sau khi tab đã đăng xuất/đăng nhập lại, QA-P1-14) → không làm gì.
 import { showScreen } from '../state/screen-store';
 import { resetClientState } from '../state/reset-client-state';
 import { AuthRefreshError, type RefreshFailureBranch, type RefreshFailureCode } from './auth-client';
@@ -27,6 +28,7 @@ export function classifyRefreshFailure(code: RefreshFailureCode): RefreshFailure
 
 export function handleRefreshFailure(err: unknown): RefreshFailureBranch {
   const error = err instanceof AuthRefreshError ? err : null;
+  if (error?.stale === true) return 'transient';
   const branch = classifyRefreshFailure(error?.code ?? 'NETWORK');
   switch (branch) {
     case 'logged-out':

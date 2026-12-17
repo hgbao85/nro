@@ -3,18 +3,23 @@
 // `touch-menu` (ba mục, gồm `hud-btn-settings`); mọi nút ≥ 48×48 CSS px, không chồng dải HUD trên (A-226); trình duyệt
 // không chiếm thao tác (touch-action, overscroll, user-select, menu ngữ cảnh); nút toàn màn hình chỉ khi
 // `document.fullscreenEnabled`. Khung chat cảm ứng (A-309): nút `chat-toggle` 48×48 bên trái `btn-jump` không chồng nút
-// nào, chạm mở và focus ô nhập, dòng xem nhanh không chồng nút. Desktop dùng chuột không có phần tử cảm ứng nào.
+// nào, chạm mở và focus ô nhập, gửi xong giữ focus, dòng xem nhanh không chồng nút (kiểm ngay sau khi thu gọn, trong
+// CHAT_PEEK_MS = 8 s kể từ lúc nhận), mở lại + gửi tin thứ hai rồi chạm nút nhảy thì hết gõ và nhảy ngay (QA-P1-15).
+// Desktop dùng chuột không có phần tử cảm ứng nào.
 // Phần cần kéo/đa chạm (vừa chạy vừa nhảy, nghiêng 30 %, màn dọc khoá điều khiển, kéo 2 ngón, kéo joystick khi gõ chat)
 // ở e2e/mobile-touch-cdp.spec.ts (chỉ Chromium, A-350).
 import { boxOf, expectMinSize, overlaps, type Box } from './support/boxes';
 import { expect, test } from './support/fixtures';
-import { enterWorld } from './support/game';
+import { enterWorld, installPageSocketOrder, readPageSocketOrder } from './support/game';
 import { attachJson } from './support/machine-load';
 import { pageWindow } from './support/page-watch';
+import { sharedGame } from './support/shared';
+import { WAIT } from './support/sla';
 import { TID } from './support/test-ids';
 
 const LANDSCAPE = { width: 740, height: 360 };
 const PORTRAIT = { width: 375, height: 812 };
+const { Buttons } = sharedGame;
 const TOUCH_ELEMENTS = [TID.joystick, TID.joystickBase, TID.joystickKnob, TID.btnJump, TID.btnMenu, TID.touchMenu];
 
 test.describe('cảm ứng 740×360', () => {
@@ -101,11 +106,12 @@ test.describe('cảm ứng 740×360', () => {
     expect(contextMenuPrevented).toBe(true);
   });
 
-  test('khung chat cảm ứng: nút chat không chồng nút nào; chạm mở + focus; Enter gửi giữ focus; xem nhanh không chồng nút (A-309)', async ({
+  test('khung chat cảm ứng: nút chat không chồng nút nào; chạm mở + focus; Enter gửi giữ focus; xem nhanh không chồng nút (A-309); chạm nút nhảy hết gõ và nhảy ngay (QA-P1-15)', async ({
     page,
     request,
   }, testInfo) => {
     test.setTimeout(240_000);
+    await installPageSocketOrder(page);
     await enterWorld(page, request, { namePrefix: 'Mch' });
     const chat = page.getByTestId(TID.chat);
     const toggle = page.getByTestId(TID.chatToggle);
@@ -136,7 +142,8 @@ test.describe('cảm ứng 740×360', () => {
     const input = page.getByTestId(TID.chatInput);
     await expect(input).toBeFocused();
 
-    // Gửi một tin (cảm ứng: Enter gửi và giữ focus), thu gọn → dòng xem nhanh không chồng nút nào, không bắt chạm.
+    // Gửi một tin (cảm ứng: Enter gửi và giữ focus), thu gọn ngay → dòng xem nhanh không chồng nút nào, không bắt chạm.
+    // Dòng xem nhanh chỉ hiện CHAT_PEEK_MS = 8 s sau lúc nhận (hằng sản phẩm): không đặt bước chờ nào khác vào giữa.
     const text = `peek ${Date.now() % 100_000}`;
     await input.fill(text);
     await page.keyboard.press('Enter');
@@ -156,6 +163,34 @@ test.describe('cảm ứng 740×360', () => {
       }
     }
     await attachJson(testInfo, 'touch-chat-740x360', { controls, strips, peekBoxes });
+
+    // Mở lại (focus ô nhập, A-334) và gửi tin thứ hai: ô chat còn focus sau khi gửi, đúng tiền đề của QA-P1-15.
+    await toggle.tap();
+    await expect(chat).toHaveAttribute('data-expanded', 'true');
+    await expect(input).toBeFocused();
+    const text2 = `jump ${Date.now() % 100_000}`;
+    await input.fill(text2);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId(TID.chatLineText).filter({ hasText: text2 })).toHaveCount(1);
+    await expect(input).toBeFocused();
+
+    // QA-P1-15: chạm nút nhảy lúc ô chat còn focus → hết gõ (ô chat mất focus, khung vẫn mở) và nhảy ngay lần chạm đó.
+    const beforeJump = await page.evaluate(() => performance.now());
+    await page.getByTestId(TID.btnJump).tap();
+    await expect(input).not.toBeFocused();
+    await expect(chat).toHaveAttribute('data-expanded', 'true');
+    const jumpInputs = async () =>
+      (await readPageSocketOrder(page)).filter(
+        (f) =>
+          f.dir === 'sent' &&
+          f.event === 'move:input' &&
+          f.at >= beforeJump &&
+          Array.isArray(f.args[0]) &&
+          (Number(f.args[0][1]) & Buttons.JUMP) !== 0,
+      ).length;
+    await expect
+      .poll(jumpInputs, { timeout: WAIT.stateMs, message: 'move:input mang bit JUMP sau lần chạm' })
+      .toBeGreaterThan(0);
   });
 });
 

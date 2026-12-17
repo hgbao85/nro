@@ -32,6 +32,7 @@ export const TID = {
   termsModal: 'terms-modal', // modal hiện nội dung GET /api/public/terms
   termsContent: 'terms-content',
   termsAccept: 'terms-accept', // "Tôi đồng ý": tick ô điều khoản và đóng modal
+  registerToLogin: 'register-to-login', // quay về màn Đăng nhập
 
   // Quên / đặt lại mật khẩu — tài liệu
   forgotEmail: 'forgot-email',
@@ -48,6 +49,7 @@ export const TID = {
   charCreateOpen: 'char-create', // mở màn tạo nhân vật
   charDelete: 'char-delete', // nút xoá trong từng `char-list-item`
   charDeleteDialog: 'char-delete-dialog',
+  charDeleteCancel: 'char-delete-cancel', // đóng hộp thoại xoá, không xoá
   charDeleteInput: 'char-delete-input', // ô gõ lại tên; nút xác nhận chỉ bấm được khi gõ đúng tên
   charLogout: 'char-logout',
 
@@ -58,6 +60,7 @@ export const TID = {
   // Tạo nhân vật — đề xuất
   charCreatePreview: 'char-create-preview', // <canvas> xem trước, thuộc tính `data-texture-key` (ASSETS.md mục 4.5)
   charCreateSubmit: 'char-create-submit',
+  charCreateCancel: 'char-create-cancel', // về màn Chọn nhân vật, không tạo
   charCreateError: 'char-create-error', // lỗi chung của form (CHARACTER_LIMIT…)
   charCreateNameError: 'char-create-name-error', // lỗi của ô tên (NAME_INVALID, NAME_RESERVED, NAME_TAKEN)
   // Chọn nhân vật — M3 (A-222, A-235): thông báo khi bị đưa về từ màn Game (kick, khu đầy, nhân vật không còn)
@@ -246,3 +249,33 @@ export function hairColorButton(index: number): string {
 export function outfitColorButton(index: number): string {
   return `char-create-outfit-color-${index}`;
 }
+
+/**
+ * Đúng các `data-testid` mà D-18 liệt kê (NT1-40). `e2e/debug-contract.spec.ts` đi qua các màn tới khi thấy từng id;
+ * `tools/bundle-scan/d18-contract.spec.mjs` đối chiếu danh sách này với dòng D-18 của docs/DECISIONS.md và với mã client.
+ */
+export const D18_TEST_IDS: readonly string[] = [
+  TID.loginUsername,
+  TID.loginPassword,
+  TID.loginRemember,
+  TID.loginSubmit,
+  TID.registerSubmit,
+  TID.forgotEmail,
+  TID.charCreateName,
+  raceButton('human'),
+  TID.charListItem,
+  TID.charPlay,
+  TID.charDeleteConfirm,
+  TID.hudHpBar,
+  TID.hudKiBar,
+  TID.hudExpBar,
+  TID.hudPing,
+  TID.chatInput,
+  TID.chatSend,
+  TID.chatLog,
+  TID.systemNotice,
+  TID.reconnectOverlay,
+  TID.joystick,
+  TID.btnJump,
+  TID.rotateDeviceOverlay,
+];

@@ -6,11 +6,13 @@
 // đất cả hai phía, anim IDLE/WALK/RUN, không gián đoạn trong 500 ms trước): người khác là vị trí vẽ ↔ mẫu server mới
 // nhất, mình là `self.predicted` ↔ `self.server` (ARCHITECTURE.md mục 9.2, 16.3).
 // Đo từ 2 s sau mỗi lần đặt lại (welcome, map:enter); phân phối cộng dồn suốt màn Game; giữ 50 vi phạm đầu tiên.
+// `extras` (smoothness-extras.ts) chỉ để báo cáo, không phải cổng: frame cạn dữ liệu, lệch lúc nhảy/rơi, mẫu độ trễ âm.
 import { AnimId, EntityFlags, INTERP_DELAY_MS, RUN_SPEED, TICK_MS, TILE_SIZE } from '@dw/shared';
 import type { ClockReadout } from '../../net/clock-sync';
 import type { DwDebugSmoothness, DwDebugViolation } from '../debug/debug-types';
 import type { RemoteRender } from '../systems/interpolation-system';
 import { Histogram } from './histogram';
+import { SmoothnessExtras } from './smoothness-extras';
 
 export const SMOOTHNESS_WARMUP_MS = 2_000;
 const DELAY_TOLERANCE_MS = 30;
@@ -74,6 +76,7 @@ export class SmoothnessMeter {
   private readonly excluded = { spawn: 0, teleport: 0, welcome: 0, mapEnter: 0 };
   private readonly modes = { interp: 0, hold: 0, extrap: 0, snap: 0 };
   private readonly violations: DwDebugViolation[] = [];
+  private readonly extras = new SmoothnessExtras();
   private violationsView: readonly DwDebugViolation[] = [];
   private readonly prevSelf: Prev = { x: 0, y: 0, frame: -1, discAt: 0 };
   private readonly prevOthers = new Map<number, Prev>();
@@ -101,6 +104,7 @@ export class SmoothnessMeter {
     this.prevOthers.clear();
     this.fpsStart = null;
     this.fpsFrames = 0;
+    this.extras.reset(now);
   }
 
   /** Snapshot vừa áp dụng (không tính bản giữ lại trước khi dựng map). */
@@ -109,7 +113,9 @@ export class SmoothnessMeter {
     if (!Number.isFinite(r)) return;
     const d = (tick - r) * TICK_MS;
     this.lastDelay = d;
-    if (!this.isMeasuring(now)) return;
+    const measuring = this.isMeasuring(now);
+    this.extras.delaySample(d, measuring, now);
+    if (!measuring) return;
     this.gate(this.delay, 'delay', 'self', d, d < DELAY_MIN_MS || d > DELAY_MAX_MS, now);
   }
 
@@ -130,12 +136,13 @@ export class SmoothnessMeter {
     }
     const measuring = this.isMeasuring(i.now);
     this.measuringNow = measuring;
+    this.extras.frame(i.renderTick, i.latestSnapshotTick, measuring, i.now);
     if (measuring) {
       this.frames += 1;
       this.fpsWindow(i.now);
       if (Number.isFinite(i.renderTick) && i.latestSnapshotTick > 0) {
         const d = (i.latestSnapshotTick - i.renderTick) * TICK_MS;
-        this.delayFrame.add(d, d < DELAY_MIN_MS || d > DELAY_MAX_MS); // chỉ tham khảo (Q-18)
+        this.delayFrame.add(d, d < DELAY_MIN_MS || d > DELAY_MAX_MS); // chỉ tham khảo (D-49)
       }
     }
     this.selfFrame(i.self, cut, measuring, i.now);
@@ -157,6 +164,7 @@ export class SmoothnessMeter {
       excluded: { ...this.excluded },
       modes: { ...this.modes },
       violations: this.violationsView,
+      extras: this.extras.snapshot(),
     };
   }
 
@@ -188,10 +196,12 @@ export class SmoothnessMeter {
       const step = Math.hypot(s.x - prev.x, s.y - prev.y);
       this.gate(this.stepSelf, 'step', 'self', step, step > STEP_MAX_PX, now);
     }
-    const steady = s.grounded && s.serverGrounded && STEADY_ANIMS.has(s.anim);
-    if (measuring && steady && now - prev.discAt >= DRIFT_QUIET_MS) {
-      const drift = Math.hypot(s.predictedX - s.serverX, s.predictedY - s.serverY); // self.predicted ↔ self.server
-      this.gate(this.driftSelf, 'drift', 'self', drift, drift > DRIFT_MAX_PX, now);
+    if (measuring && now - prev.discAt >= DRIFT_QUIET_MS) {
+      const dy = s.predictedY - s.serverY;
+      const drift = Math.hypot(s.predictedX - s.serverX, dy); // self.predicted ↔ self.server
+      const steady = s.grounded && s.serverGrounded && STEADY_ANIMS.has(s.anim);
+      if (steady) this.gate(this.driftSelf, 'drift', 'self', drift, drift > DRIFT_MAX_PX, now);
+      else this.extras.airDrift('self', drift, Math.abs(dy), s.anim, now); // chỉ báo cáo
     }
     prev.x = s.x;
     prev.y = s.y;
@@ -214,10 +224,12 @@ export class SmoothnessMeter {
       const step = Math.hypot(r.x - prev.x, r.y - prev.y);
       this.gate(this.stepOthers, 'step', r.eid, step, step > STEP_MAX_PX, now);
     }
-    const steady = grounded(r.flags) && grounded(r.serverFlags) && STEADY_ANIMS.has(r.anim);
-    if (measuring && steady && !r.discontinuity && now - prev.discAt >= DRIFT_QUIET_MS) {
-      const drift = Math.hypot(r.x - r.serverX, r.y - r.serverY);
-      this.gate(this.driftOthers, 'drift', r.eid, drift, drift > DRIFT_MAX_PX, now);
+    if (measuring && !r.discontinuity && now - prev.discAt >= DRIFT_QUIET_MS) {
+      const dy = r.y - r.serverY;
+      const drift = Math.hypot(r.x - r.serverX, dy);
+      const steady = grounded(r.flags) && grounded(r.serverFlags) && STEADY_ANIMS.has(r.anim);
+      if (steady) this.gate(this.driftOthers, 'drift', r.eid, drift, drift > DRIFT_MAX_PX, now);
+      else this.extras.airDrift(r.eid, drift, Math.abs(dy), r.anim, now); // chỉ báo cáo
     }
     prev.x = r.x;
     prev.y = r.y;

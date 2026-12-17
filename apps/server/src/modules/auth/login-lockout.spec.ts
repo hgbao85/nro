@@ -178,10 +178,11 @@ describe('LoginLockoutService (D-13)', () => {
     expect(await failOnce(svc)).toEqual(failure(1));
   });
 
-  it('ngưỡng đổi được qua env (LOGIN_MAX_FAILS, LOGIN_LOCK_MIN)', async () => {
-    const { svc } = setup({ LOGIN_MAX_FAILS: '2', LOGIN_LOCK_MIN: '1' });
-    await failOnce(svc);
-    expect(isLockedNow(await failOnce(svc))).toBe(true);
+  it('ngưỡng đổi được qua env (LOGIN_MAX_FAILS, LOGIN_FAIL_WINDOW_MIN, LOGIN_LOCK_MIN)', async () => {
+    const { fake, svc } = setup({ LOGIN_MAX_FAILS: '2', LOGIN_FAIL_WINDOW_MIN: '1', LOGIN_LOCK_MIN: '1' });
+    expect([await failOnce(svc), await fake.pttl(lockoutKeys(ACC).fail)]).toEqual([failure(1), MIN]);
+    fake.now += MIN; // hết cửa sổ 1 phút: lần sai kế tiếp đếm lại từ 1, lần sau nữa mới khoá
+    expect([await failOnce(svc), isLockedNow(await failOnce(svc))]).toEqual([failure(1), true]);
     expect(await svc.lockedForSec(ACC)).toBe(60);
   });
 

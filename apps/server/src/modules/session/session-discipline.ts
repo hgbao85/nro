@@ -31,12 +31,14 @@ export class SessionDiscipline implements SessionControl {
     @Inject(GAME_CLOCK) private readonly clock: GameClock,
   ) {}
 
-  kick(session: SocketSession, reason: KickReason): void {
+  /** `atMs`: mốc đã dùng để quyết định kick (reject), để số đếm trong audit tính ở cùng cửa sổ; mặc định giờ lúc gọi. */
+  kick(session: SocketSession, reason: KickReason, atMs?: number): void {
     if (session.kickReason !== null) return;
     session.kickReason = reason;
     session.socket.emit('kicked', { reason, message: KICK_MESSAGE[reason] });
     this.logger.log({ msg: 'session.kick', reason, ...idsOf(session) });
-    const counts = reason === 'PROTOCOL_VIOLATION' ? { counts: session.violations.counts(this.clock.now()) } : {};
+    const at = atMs ?? this.clock.now();
+    const counts = reason === 'PROTOCOL_VIOLATION' ? { counts: session.violations.counts(at) } : {};
     this.audit.record({
       action: 'session.kick',
       actorAccountId: session.accountId,
@@ -57,8 +59,10 @@ export class SessionDiscipline implements SessionControl {
     ack?: AckCallback,
     retryAfterMs?: number,
     detail: RejectLogDetail = {},
+    atMs?: number,
   ): void {
-    const now = this.clock.now();
+    // Vi phạm phát hiện trong tick mang mốc tick (`atMs`), để bộ gộp và bộ hãm `error` dùng đúng mốc của nơi phát hiện.
+    const now = atMs ?? this.clock.now();
     if (ack !== undefined) {
       ack({ ok: false, code, ...(retryAfterMs !== undefined ? { retryAfterMs } : {}) });
     } else if (session.errors.shouldEmit(code, now)) {
@@ -76,6 +80,6 @@ export class SessionDiscipline implements SessionControl {
         ...detail,
       });
     }
-    if (outcome.kick) this.kick(session, 'PROTOCOL_VIOLATION');
+    if (outcome.kick) this.kick(session, 'PROTOCOL_VIOLATION', now);
   }
 }

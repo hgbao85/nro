@@ -1,6 +1,7 @@
 // Joystick ảo động (P1-48, MASTER_SPEC Phần 18, A-227): vùng nửa trái màn hình dưới dải HUD trên; chạm vào đâu thì
 // đế (`joystick-base`) và núm (`joystick-knob`) hiện ở đó. Pointer Events + `setPointerCapture`: kéo ra ngoài vùng vẫn
 // điều khiển; nhả khi `pointerup`, `pointercancel` hoặc `lostpointercapture`. Chỉ độ lệch ngang quyết định nút.
+// `onStart` chạy ở `pointerdown` của ngón điều khiển, trước khi ghi bit (kết thúc gõ chat, QA-P1-15).
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { vi } from '../../i18n/vi';
 import { clampKnob, joystickButtons } from '../joystick';
@@ -8,6 +9,8 @@ import { clampKnob, joystickButtons } from '../joystick';
 export interface VirtualJoystickProps {
   /** Bitmask LEFT/RIGHT/WALK mới mỗi khi điểm chạm di chuyển; 0 khi nhả. */
   onButtons(bits: number): void;
+  /** Ngón điều khiển vừa chạm (trước `onButtons` đầu tiên của lần chạm). */
+  onStart?: (() => void) | undefined;
 }
 
 interface StickOrigin {
@@ -16,7 +19,7 @@ interface StickOrigin {
   top: number;
 }
 
-export function VirtualJoystick({ onButtons }: VirtualJoystickProps) {
+export function VirtualJoystick({ onButtons, onStart }: VirtualJoystickProps) {
   const pointerRef = useRef<number | null>(null);
   const originRef = useRef({ x: 0, y: 0 });
   const knobRef = useRef<HTMLDivElement>(null);
@@ -57,6 +60,7 @@ export function VirtualJoystick({ onButtons }: VirtualJoystickProps) {
     const rect = zone.getBoundingClientRect();
     originRef.current = { x: e.clientX, y: e.clientY };
     setOrigin({ left: e.clientX - rect.left, top: e.clientY - rect.top });
+    onStart?.();
     onButtons(0);
     e.preventDefault();
   };

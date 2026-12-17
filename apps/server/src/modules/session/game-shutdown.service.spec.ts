@@ -1,5 +1,5 @@
 // ARCHITECTURE.md mục 8.6; AR-13, AR-26; A-296, A-297, A-300: thứ tự tắt server, mỗi bước try/catch riêng, gọi lần hai
-// không làm gì, bước xoá presence treo được cắt ở 1 500 ms.
+// không làm gì, bước xoá presence treo được cắt ở 1 500 ms; D-52: kết quả bước lưu ghi vào ShutdownOutcome (mã thoát).
 import { Logger } from '@nestjs/common';
 import type { HttpAdapterHost } from '@nestjs/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,7 @@ import type { SessionDiscipline } from './session-discipline';
 import { SessionRegistry } from './session-registry';
 import { SHUTDOWN_FLUSH_TIMEOUT_MS, SHUTDOWN_STEP_TIMEOUT_MS } from './session.constants';
 import { ShutdownGate } from './shutdown-gate';
+import { ShutdownOutcome } from './shutdown-outcome';
 import { SHUTDOWN_NOTICE } from './socket-messages';
 import type { SocketSession } from './socket-session';
 
@@ -95,6 +96,7 @@ function setup() {
   const httpServer = { close: vi.fn(rec('http.close')) };
   const adapterHost = { httpAdapter: { getHttpServer: () => httpServer } };
   let now = 1_000;
+  const outcome = new ShutdownOutcome();
   const svc = new GameShutdownService(
     gate,
     registry,
@@ -108,11 +110,26 @@ function setup() {
     audit as unknown as AuditService,
     adapterHost as unknown as HttpAdapterHost,
     { now: () => (now += 1) },
+    outcome,
   );
   const setUnsaved = (list: CharacterRuntimeSnapshot[]): void => {
     unsaved = list;
   };
-  return { svc, gate, calls, discipline, presence, loop, persistence, chat, audit, transport, httpServer, setUnsaved };
+  return {
+    svc,
+    gate,
+    calls,
+    discipline,
+    presence,
+    loop,
+    persistence,
+    chat,
+    audit,
+    transport,
+    httpServer,
+    setUnsaved,
+    outcome,
+  };
 }
 
 describe('GameShutdownService', () => {
@@ -161,6 +178,8 @@ describe('GameShutdownService', () => {
     });
     expect(log).toHaveBeenCalledWith({ msg: 'shutdown.begin', signal: 'SIGINT', sockets: 2, entities: 2 });
     expect(log).toHaveBeenCalledWith(expect.objectContaining({ msg: 'shutdown.flushed', saved: 1, unsaved: 1 }));
+    expect(t.outcome.lostData).toBe(true);
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ msg: 'shutdown.complete', unsaved: 1, exitCode: 1 }));
     expect(error).toHaveBeenCalledWith(
       expect.objectContaining({
         msg: 'persistence.unsaved_on_shutdown',
@@ -173,6 +192,15 @@ describe('GameShutdownService', () => {
         playTimeSec: 33,
       }),
     );
+  });
+
+  it('D-52: lưu đủ → outcome không mất dữ liệu, shutdown.complete { unsaved: 0, exitCode: 0 }', async () => {
+    const t = setup();
+    const log = vi.spyOn(Logger.prototype, 'log');
+    expect(t.outcome.lostData).toBe(false);
+    await t.svc.beforeApplicationShutdown('SIGINT');
+    expect(t.outcome.lostData).toBe(false);
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ msg: 'shutdown.complete', unsaved: 0, exitCode: 0 }));
   });
 
   it('không có tín hiệu (app.close()) → signal "close"', async () => {
@@ -197,6 +225,8 @@ describe('GameShutdownService', () => {
     expect(error).toHaveBeenCalledWith(expect.objectContaining({ msg: 'shutdown.step_failed', step: 'flush' }));
     expect(error).toHaveBeenCalledWith(expect.objectContaining({ msg: 'shutdown.step_failed', step: 'kick' }));
     expect(t.discipline.kick).toHaveBeenCalledTimes(2);
+    expect(t.outcome.lostData).toBe(true); // D-52: bước lưu hỏng giữa chừng = không biết bản nào đã vào DB
+    expect(t.outcome.unsaved).toBeNull();
     expect(t.calls).toContain('disconnectSockets(true)');
     expect(t.calls).toContain('removeAllOwned');
     expect(t.calls.at(-1)).toBe('log:shutdown.complete');

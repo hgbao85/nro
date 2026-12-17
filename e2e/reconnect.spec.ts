@@ -6,6 +6,9 @@
 // - NT1-51 (c) (`DW_REPEAT`): giữ 14 s theo đồng hồ trang (quá grace 10 s) → `resumed === false`, lệch ≤ 32 px.
 // - Server khởi động lại: chèn `kicked SERVER_SHUTDOWN` rồi cắt → lớp phủ `server-restart`, tự nối lại.
 // - Refresh 503: lần nối lại nhận `AUTH_EXPIRED` giả, refresh 503 → lớp phủ giữ ≥ 6 s, không CONNECT, không đăng xuất.
+// - QA-P1-14 (support/slow-refresh.ts): refresh trả lời sau 20 s → đúng 1 POST, không `game-error`, vào lại game,
+//   nối lại lần nữa vẫn được; phản hồi mất sau khi server đã xoay → về Đăng nhập "phiên đã kết thúc", không
+//   "máy chủ gặp sự cố".
 // - NT1-51 (b) (`DW_REPEAT`): đóng tab (support/close-tab.ts) → B nhận despawn (≤ 1 s ở perf); vào lại lệch ≤ 32 px.
 // Vùng đặt: `windy_meadow` x 2400 (A) / 2700 (B), nền phẳng.
 import type { Page } from '@playwright/test';
@@ -41,6 +44,7 @@ import { SLA_TAG, WAIT } from './support/sla';
 import { TID } from './support/test-ids';
 import { openSecondOrigin, waitDespawnOf, waitForPartner, waitSpawnOf } from './support/two-players';
 import { openApp } from './support/ui';
+import { delayRefresh, loseFirstRefreshResponse } from './support/slow-refresh';
 import { installWsControl } from './support/ws-control';
 
 const { EntityFlags } = sharedGame;
@@ -57,6 +61,7 @@ const RESUME_EXACT_PX = 1;
 const NT1_30_ATTEMPTS = 5; // NT1-30: số lượt tối đa khi lượt trước chưa đủ điều kiện kết luận (server bận, A-349)
 const CALM_PING_MS = 500; // trước mỗi lượt NT1-30 chờ một lúc ping ≤ 500 ms (tối đa WAIT.travelMs)
 const RELOAD_MAX_PX = 32; // NT1-51: ≤ 1 tile
+const SLOW_REFRESH_MS = 20_000; // QA-P1-14: > REQUEST_TIMEOUT_MS 15 s mà client cũ dùng để huỷ refresh
 
 test.afterAll(disconnectPlacementClient);
 
@@ -255,6 +260,81 @@ test('Refresh 503 khi nối lại: lớp phủ còn ≥ 6 s, vẫn ở màn Game
   expect(forwardedConnects).toBe(0);
   expect(refreshCalls, 'đã thử refresh').toBeGreaterThan(0);
   expect(paths).not.toContain('/api/auth/logout');
+});
+
+test('QA-P1-14: refresh khi nối lại trả lời sau 20 s → đúng 1 POST, không game-error, vào lại game; nối lại lần nữa vẫn được', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(420_000);
+  const ws = await installWsControl(page);
+  await enterWorld(page, request, { place: PLACE_A, namePrefix: 'RcQ' });
+  await waitConnectionSettled(page, TID.reconnectOverlay, WAIT.stateMs);
+  const slow = await delayRefresh(page, SLOW_REFRESH_MS);
+  const errors = await watchAttribute(page, TID.gameErrorMessage, '#text');
+  ws.rejectNextConnect('AUTH_EXPIRED'); // lần nối lại bị từ chối → client ép refresh (PROTOCOL.md mục 2.3)
+  const cut = await ws.cut();
+  const first = await waitReconnected(page, (await readDebug(page)).session.welcomes, SLOW_REFRESH_MS + WAIT.enterMs);
+  const callsUntilWelcome = slow.calls();
+  const releasedT = slow.firstReleasedPageT();
+  await slow.stop();
+  // Nối lại lần nữa, refresh không bị giữ: cookie đã xoay ở lần chậm vẫn dùng được (chuỗi phiên không bị thu hồi).
+  await waitConnectionSettled(page, TID.reconnectOverlay, WAIT.stateMs);
+  const welcomes = (await readDebug(page)).session.welcomes;
+  ws.rejectNextConnect('AUTH_EXPIRED');
+  await ws.cut();
+  const second = await waitReconnected(page, welcomes, WAIT.enterMs);
+  const errorTexts = (await errors.read()).filter((c) => c.value !== null);
+  await attachJson(testInfo, 'refresh-slow', {
+    cut,
+    releasedT,
+    callsUntilWelcome,
+    calls: slow.calls(),
+    failed: slow.failed(),
+    releaseErrors: slow.releaseErrors(),
+    errorTexts,
+    busyRetries: [first.busyRetries, second.busyRetries],
+  });
+  expect(callsUntilWelcome, 'một POST refresh dùng chung tới lúc vào lại').toBe(1);
+  expect(slow.failed(), 'trình duyệt không huỷ refresh').toEqual([]);
+  expect(slow.releaseErrors()).toEqual([]);
+  const pending = errorTexts.filter((c) => releasedT === null || c.t < releasedT);
+  expect(pending, 'không có game-error trong lúc chờ refresh').toEqual([]);
+  expect(slow.calls(), 'lần nối lại sau: thêm đúng một refresh').toBe(2);
+  expect(slow.paths()).not.toContain('/api/auth/logout');
+});
+
+test('QA-P1-14: phản hồi refresh mất sau khi server đã xoay → lần sau là dùng lại (D-43) → về Đăng nhập "phiên đã kết thúc"', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(420_000);
+  const ws = await installWsControl(page);
+  await enterWorld(page, request, { place: PLACE_A, namePrefix: 'RcL' });
+  await waitConnectionSettled(page, TID.reconnectOverlay, WAIT.stateMs);
+  const lost = await loseFirstRefreshResponse(page, request, SLOW_REFRESH_MS);
+  const errors = await watchAttribute(page, TID.gameErrorMessage, '#text');
+  ws.rejectNextConnect('AUTH_EXPIRED');
+  const cut = await ws.cut();
+  const notice = page.getByTestId(TID.loginNotice);
+  await expect(notice).toBeVisible({ timeout: SLOW_REFRESH_MS + WAIT.travelMs });
+  const errorTexts = (await errors.read()).filter((c) => c.value !== null);
+  await attachJson(testInfo, 'refresh-lost', {
+    cut,
+    rotatedStatus: lost.rotatedStatus(),
+    calls: lost.calls(),
+    failed: lost.failed(),
+    errorTexts,
+    notice: await notice.innerText(),
+  });
+  await lost.stop();
+  expect(lost.rotatedStatus(), 'server đã xoay token ở lần đầu').toBe(200);
+  expect(lost.failed(), 'lần đầu: lỗi mạng thật ở trình duyệt').toHaveLength(1);
+  expect(lost.calls(), 'lần sau gửi lại cookie cũ đúng một lần').toBe(2);
+  await expect(notice).toHaveText(vi.notice.SESSION_EXPIRED);
+  await expect(page.getByTestId(TID.loginUsername)).toBeVisible();
+  expect(errorTexts, `không bao giờ hiện game-error (${vi.errors.INTERNAL})`).toEqual([]);
+  expect(lost.paths()).not.toContain('/api/auth/logout');
 });
 
 for (const suffix of repeatSuffixes()) {

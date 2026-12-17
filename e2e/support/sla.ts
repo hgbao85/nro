@@ -11,6 +11,8 @@ import type { MachineLoad } from './machine-load';
 
 export const PERF_PROJECT = 'perf';
 export const PERF_ATTACHMENT_PREFIX = 'perf:';
+/** Attachment dữ liệu chỉ để báo cáo (không phải số đo, không ngưỡng); perf-reporter gom vào `data` của bản tóm tắt. */
+export const PERF_DATA_PREFIX = 'perf-data:';
 /** Tag của test chạy ở gate (giới hạn chống treo) và ở perf (ngưỡng SLA). */
 export const SLA_TAG = '@sla';
 /** Tag của test chỉ chạy ở perf. */
@@ -68,6 +70,14 @@ export async function recordPerf(testInfo: TestInfo, input: PerfInput): Promise<
     contentType: 'application/json',
   });
   return metric;
+}
+
+/** Ghi một khối dữ liệu chỉ để báo cáo vào perf-summary.json (`data`); không có ngưỡng, không làm đỏ test. */
+export async function recordPerfData(testInfo: TestInfo, name: string, data: unknown): Promise<void> {
+  await testInfo.attach(`${PERF_DATA_PREFIX}${name}`, {
+    body: JSON.stringify(data, null, 2),
+    contentType: 'application/json',
+  });
 }
 
 export interface TimingLimit {

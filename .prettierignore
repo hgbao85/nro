@@ -9,3 +9,4 @@ qa
 apps/server/prisma/migrations
 playwright-report
 test-results
+load-results

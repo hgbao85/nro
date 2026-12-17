@@ -1,15 +1,17 @@
 // P1-26 (PROTOCOL.md mục 2.7, 2.8, 5.4, 5.6, 5.15, 8.4–8.6; D-10, D-26, D-29, D-30, A-152, A-209, A-212, A-285): vòng
-// đời phiên sau handshake — đăng nhập đè cùng/khác nhân vật, kick do thu hồi phiên/xoá nhân vật/không hoạt động, ngắt
-// chủ động của client lưu + gỡ ngay, map:ready sai, tự kích hoạt sau 15 s. Mất transport (LINKDEAD, grace, resume) ở
-// reconnect.int-spec.ts.
-import { Buttons, type SessionWelcomePayload, type WorldSnapshot } from '@dw/shared';
+// đời phiên sau handshake — đăng nhập đè cùng/khác nhân vật, kick do thu hồi phiên (đăng xuất NT1-50, dùng lại refresh
+// token NT1-10, đặt lại mật khẩu NT1-11), xoá nhân vật, không hoạt động; ngắt chủ động của client lưu + gỡ ngay,
+// map:ready sai, tự kích hoạt sau 15 s. Mất transport (LINKDEAD, grace, resume) ở reconnect.int-spec.ts.
+import { Buttons, PROTOCOL_VERSION, type SessionWelcomePayload, type WorldSnapshot } from '@dw/shared';
 import { Redis } from 'ioredis';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaService } from '../src/infra/prisma/prisma.service';
 import { AuditService } from '../src/modules/audit';
+import { PasswordResetService } from '../src/modules/auth/password-reset.service';
 import { WorldService } from '../src/modules/world';
-import { logout, registered, RELAXED_AUTH_ENV } from './support/auth-http';
+import { errorCodeOf, http, logout, refresh, refreshTokenOf, registered, RELAXED_AUTH_ENV } from './support/auth-http';
+import { messageIdsFor, resetLinkOf, waitForNewMessage } from './support/auth-mailpit';
 import { connectGame, emitWithAck, type GameClient, handshakeAuth, sleep } from './support/game-client';
 import { createPlayableCharacter, playerWithCharacter } from './support/game-fixtures';
 import { resetTestData } from './support/reset-test-data';
@@ -56,6 +58,18 @@ const lastSnapshot = (c: GameClient): WorldSnapshot | undefined => snapshots(c).
 const entityIds = (accountId: string): string[] => world.findByAccount(accountId).map((e) => e.characterId);
 const dbPosX = async (characterId: string): Promise<number> =>
   (await prisma.character.findUniqueOrThrow({ where: { id: characterId }, select: { posX: true } })).posX;
+const savedRow = (characterId: string) =>
+  prisma.character.findUniqueOrThrow({
+    where: { id: characterId },
+    select: { mapId: true, posX: true, updatedAt: true },
+  });
+/** `auth` handshake bằng access token của một phiên đăng nhập thật (đăng ký qua REST). */
+const sessionAuth = (token: string, characterId: string): Record<string, unknown> => ({
+  token,
+  characterId,
+  protocolVersion: PROTOCOL_VERSION,
+  clientVersion: '0.1.0',
+});
 
 /** Giữ RIGHT tới khi snapshot báo đã đi được ≥ `px` so với spawn; trả x cuối. */
 async function walkRight(c: GameClient, startX: number, px = 30): Promise<number> {
@@ -105,12 +119,52 @@ describe('đăng nhập đè (D-10)', () => {
 });
 
 describe('kick theo domain event', () => {
-  it('đăng xuất ở tab khác → kicked SESSION_REVOKED (D-30)', async () => {
+  it('đăng xuất ở tab khác → kicked SESSION_REVOKED ≤ 1 s, nhân vật được lưu và gỡ, access token cũ → AUTH_INVALID (D-30, NT1-50)', async () => {
     const session = await registered(t.app);
     const { id } = await createPlayableCharacter(prisma, session.accountId);
-    const c = open({ token: session.accessToken, characterId: id, protocolVersion: 1, clientVersion: '0.1.0' });
-    await c.enterWorld();
+    const auth = sessionAuth(session.accessToken, id);
+    const c = open(auth);
+    const { enter } = await c.enterWorld();
+    const x = await walkRight(c, enter.spawn.x);
+    const sentAt = Date.now();
     expect((await logout(t.app, session.refreshToken)).status).toBe(204);
+    expect(await c.next('kicked', 2_000)).toMatchObject({ reason: 'SESSION_REVOKED' });
+    const kickedAt = c.log.find((e) => e.event === 'kicked')?.at ?? Number.POSITIVE_INFINITY;
+    expect(kickedAt - sentAt).toBeLessThanOrEqual(1_000);
+    await waitFor(() => Promise.resolve(entityIds(session.accountId).length === 0), 2_000);
+    // Lưu lúc gỡ (world.leave): dòng DB được ghi sau lúc đăng xuất, đúng map và vị trí cuối.
+    await waitFor(async () => (await savedRow(id)).updatedAt.getTime() >= sentAt, 2_000, 25);
+    const row = await savedRow(id);
+    expect(row.mapId).toBe(enter.mapId);
+    expect(row.posX).toBeGreaterThanOrEqual(x - 1);
+    expect((await open(auth, t, false).connectError()).code).toBe('AUTH_INVALID');
+  });
+
+  it('trình lại refresh token thế hệ cũ (TOKEN_REUSE) → socket của sid nhận kicked SESSION_REVOKED, entity gỡ (NT1-10)', async () => {
+    const session = await registered(t.app);
+    const { id } = await createPlayableCharacter(prisma, session.accountId);
+    const c = open(sessionAuth(session.accessToken, id));
+    await c.enterWorld();
+    const rotated = await refresh(t.app, session.refreshToken);
+    expect(rotated.status).toBe(200);
+    const reused = await refresh(t.app, session.refreshToken); // token gen 0 đã bị xoay
+    expect([reused.status, errorCodeOf(reused)]).toEqual([401, 'REFRESH_INVALID']);
+    expect(await c.next('kicked')).toMatchObject({ reason: 'SESSION_REVOKED' });
+    await waitFor(() => Promise.resolve(entityIds(session.accountId).length === 0), 2_000);
+    expect(errorCodeOf(await refresh(t.app, refreshTokenOf(rotated)))).toBe('REFRESH_INVALID');
+  });
+
+  it('đặt lại mật khẩu → socket đang mở nhận kicked SESSION_REVOKED, entity gỡ (D-30, NT1-11)', async () => {
+    const session = await registered(t.app);
+    const { id } = await createPlayableCharacter(prisma, session.accountId);
+    const c = open(sessionAuth(session.accessToken, id));
+    await c.enterWorld();
+    const known = await messageIdsFor(session.user.email);
+    expect((await http(t.app).post('/api/auth/forgot-password').send({ email: session.user.email })).status).toBe(200);
+    await t.app.get(PasswordResetService).flush();
+    const { token } = resetLinkOf((await waitForNewMessage(session.user.email, known)).text);
+    const res = await http(t.app).post('/api/auth/reset-password').send({ token, newPassword: 'brand-new-secret-77' });
+    expect(res.status).toBe(200);
     expect(await c.next('kicked')).toMatchObject({ reason: 'SESSION_REVOKED' });
     await waitFor(() => Promise.resolve(entityIds(session.accountId).length === 0), 2_000);
   });

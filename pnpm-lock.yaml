@@ -225,6 +225,34 @@ importers:
         specifier: ^3.2.7
         version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(jsdom@26.1.0)(tsx@4.23.15)
 
+  tools/load-bot:
+    dependencies:
+      '@dw/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      playwright:
+        specifier: 1.65.1
+        version: 1.65.1
+      socket.io-client:
+        specifier: ^4.8.1
+        version: 4.8.4
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
+    devDependencies:
+      '@types/node':
+        specifier: ^22.15.0
+        version: 22.20.7
+      tsx:
+        specifier: ^4.20.0
+        version: 4.23.15
+      typescript:
+        specifier: ~5.8.3
+        version: 5.8.3
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(jsdom@26.1.0)(tsx@4.23.15)
+
 packages:
 
   '@ampproject/remapping@2.3.0':

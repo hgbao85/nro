@@ -111,12 +111,67 @@ export interface DevSetStatsRequest {
 export interface DevSetStatsResponse {
   stats: PlayerStatsPayload;
 }
+// `GET /api/dev/metrics` (P1-35, D-19). Trường cấp trên tính trên cửa sổ trượt `windowMs` (≈ 10 s), trừ
+// `bytesSent.total`/`bytesRecv.total` (từ lúc khởi động); `totals` là bộ đếm cộng dồn từ lúc khởi động để client tự trừ
+// hai mẫu bất kỳ (`diffDevMetricsTotals`). Byte theo `engineFrameBytes` (PROTOCOL.md mục 6.7), chỉ đếm từ sự kiện
+// `connection` của socket `/game`.
+export interface DevTickCounts {
+  ran: number;
+  skipped: number;
+  slow: number; // > 25 ms
+  overrun: number; // > 50 ms
+}
+export interface DevByteCounter {
+  total: number; // từ lúc khởi động
+  perClientPerSec: number; // byte ÷ (tổng thời gian kết nối của các client trong cửa sổ, giây)
+}
+export interface DevMetricsTotals {
+  monoMs: number; // đồng hồ đơn điệu của server lúc lấy mẫu; chỉ dùng để trừ hai mẫu
+  ticksRan: number;
+  ticksSkipped: number;
+  ticksSlow: number;
+  ticksOverrun: number;
+  bytesSent: number;
+  bytesRecv: number;
+  packetsSent: number;
+  packetsRecv: number;
+  clientMs: number; // tổng (ms) thời gian kết nối của mọi socket đã đo: mẫu số của perClientPerSec
+  snapshotsSkipped: number; // snapshot bị bỏ vì bộ đệm ghi đầy (mục 6.5)
+  inputQueueDropped: number; // input bị bỏ vì tràn hàng đợi (mục 7.2)
+  inputQueueDepthCounts: number[]; // phần tử i = số lần hàng đợi input sâu đúng i (0..INPUT_QUEUE_MAX) ngay trước mô phỏng
+}
+export interface DevMetricsClient {
+  eid: number;
+  connectedMs: number; // từ lúc bắt đầu đo socket (sự kiện `connection`)
+  bytesSent: number;
+  bytesRecv: number;
+  packetsSent: number;
+  packetsRecv: number;
+}
+export interface DevProcessMetrics {
+  rssBytes: number;
+  heapUsedBytes: number;
+  cpuUserUs: number; // cộng dồn từ lúc khởi động (process.cpuUsage)
+  cpuSystemUs: number;
+}
 export interface DevMetricsResponse {
   sampledAt: string;
-  tickHz: number;
-  tickMs: { p50: number; p95: number; p99: number };
+  windowMs: number;
+  tickHz: number; // tick đã chạy trong cửa sổ ÷ số giây, không tính tick bị bỏ, làm tròn 0.1
+  tickMs: { p50: number; p95: number; p99: number }; // 200 tick gần nhất
+  tickCounts: DevTickCounts;
   sockets: number;
   rooms: number;
   entitiesByRoom: Record<string, number>; // key: 'map:dawn_village:1'
-  bytesSent: { total: number; perClientPerSec: number };
+  bytesSent: DevByteCounter;
+  bytesRecv: DevByteCounter;
+  inputQueueDepthP95: number;
+  inputQueueDropped: number;
+  snapshotsSkipped: number;
+  process: DevProcessMetrics;
+  totals: DevMetricsTotals;
+  clients?: DevMetricsClient[]; // chỉ khi `?clients=1`
+}
+export interface DevMetricsQuery {
+  clients?: '0' | '1';
 }
