@@ -1,0 +1,29 @@
+
+> dragon-world@0.1.0 seed:bots D:\dwdemo
+> pnpm build:shared && pnpm --filter @dw/server seed:bots
+
+
+> dragon-world@0.1.0 build:shared D:\dwdemo
+> pnpm --filter @dw/shared build
+
+
+> @dw/shared@0.1.0 build D:\dwdemo\packages\shared
+> tsc -p tsconfig.build.json
+
+
+> @dw/server@0.1.0 seed:bots D:\dwdemo\apps\server
+> prisma generate && tsx prisma/seed-bots.ts
+
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Error: 
+EPERM: operation not permitted, rename 'D:\dwdemo\node_modules\.pnpm\@prisma+client@6.19.3_prisma@6.19.3_magicast@0.3.5_typescript@5.8.3__typescript@5.8.3\node_modules\.prisma\client\query_engine-windows.dll.node.tmp6252' -> 'D:\dwdemo\node_modules\.pnpm\@prisma+client@6.19.3_prisma@6.19.3_magicast@0.3.5_typescript@5.8.3__typescript@5.8.3\node_modules\.prisma\client\query_engine-windows.dll.node'
+
+
+D:\dwdemo\apps\server:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @dw/server@0.1.0 seed:bots: `prisma generate && tsx prisma/seed-bots.ts`
+Exit status 1
+ ELIFECYCLE  Command failed with exit code 1.

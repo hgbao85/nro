@@ -1,0 +1,53 @@
+# NT1-47, vế "tên event, tên bảng trong docs/ khớp code": đối chiếu bằng script lúc viết báo cáo (18/12), cây làm việc
+# D:\nro, HEAD ed5806d (code và docs/ như commit; chỉ docs/ASSUMPTIONS.md, docs/qa/TEST_PLAN.md và docs/reports/ có
+# thay đổi chưa commit). Script: ⟨SP⟩/report/work3/nt147-tables.mjs, ⟨SP⟩/report/work3/nt147-events.mjs (chỉ đọc file).
+# Không phải test tự động: chạy lại bằng hai script trên; QA đo bằng SET-11, REG-01, REG-02.
+
+# NT1-47: tên bảng, model, cột, enum — apps/server/prisma/schema.prisma so với docs/DATABASE.md mục 3
+enum AccountRole: bảng code - / docs -; 4 trường code, 4 trường docs; khác tên trường/cột: 0; toàn khối (bỏ comment, khoảng trắng) giống hệt
+enum AccountStatus: bảng code - / docs -; 2 trường code, 2 trường docs; khác tên trường/cột: 0; toàn khối (bỏ comment, khoảng trắng) giống hệt
+enum SessionRevokeReason: bảng code - / docs -; 5 trường code, 5 trường docs; khác tên trường/cột: 0; toàn khối (bỏ comment, khoảng trắng) giống hệt
+enum AnnouncementKind: bảng code - / docs -; 2 trường code, 2 trường docs; khác tên trường/cột: 0; toàn khối (bỏ comment, khoảng trắng) giống hệt
+enum CharacterRace: bảng code - / docs -; 3 trường code, 3 trường docs; khác tên trường/cột: 0; toàn khối (bỏ comment, khoảng trắng) giống hệt
+enum Facing: bảng code - / docs -; 2 trường code, 2 trường docs; khác tên trường/cột: 0; toàn khối (bỏ comment, khoảng trắng) giống hệt
+model Account: bảng code @@map("accounts") / docs @@map("accounts"); 19 trường code, 25 trường docs; khác tên trường/cột: 6; toàn khối (bỏ comment, khoảng trắng) KHÁC
+  chỉ ở code: -; chỉ ở docs: reportsHandled, upgradeRulesUpdated, gameEventsCreated, bans, bansIssued, bansRevoked
+  dòng chỉ ở code: -
+  dòng chỉ ở docs: reportsHandled ChatReport[] @relation("ReportHandledBy") | upgradeRulesUpdated UpgradeRule[] @relation("UpgradeRuleUpdatedBy") | gameEventsCreated GameEvent[] @relation("GameEventCreatedBy") | bans AccountBan[] @relation("BanTarget") | bansIssued AccountBan[] @relation("BanIssuedBy") | bansRevoked AccountBan[] @relation("BanRevokedBy")
+model AuthSession: bảng code @@map("auth_sessions") / docs @@map("auth_sessions"); 13 trường code, 13 trường docs; khác tên trường/cột: 0; toàn khối (bỏ comment, khoảng trắng) giống hệt
+model PasswordResetToken: bảng code @@map("password_reset_tokens") / docs @@map("password_reset_tokens"); 8 trường code, 8 trường docs; khác tên trường/cột: 0; toàn khối (bỏ comment, khoảng trắng) giống hệt
+model Character: bảng code @@map("characters") / docs @@map("characters"); 30 trường code, 54 trường docs; khác tên trường/cột: 24; toàn khối (bỏ comment, khoảng trắng) KHÁC
+  chỉ ở code: -; chỉ ở docs: inventorySize→inventory_size, storageSize→storage_size, items, itemLedger, itemLedgerCounterpart, currencyLedger, currencyLedgerCounterpart, quests, skills, pet, bossKills, bossDamage, guildMember, guildLogsActor, guildLogsTarget, friendshipsA, friendshipsB, friendshipsActed, reportsFiled, reportsReceived, tradesAsA, tradesAsB, tradeItemsGiven, tradeItemsReceived
+  dòng chỉ ở code: -
+  dòng chỉ ở docs: inventorySize Int @default(40) @map("inventory_size") | storageSize Int @default(40) @map("storage_size") | items ItemInstance[] | itemLedger ItemLedger[] @relation("ItemLedgerCharacter") | itemLedgerCounterpart ItemLedger[] @relation("ItemLedgerCounterpart") | currencyLedger CurrencyLedger[] @relation("CurrencyLedgerCharacter") | currencyLedgerCounterpart CurrencyLedger[] @relation("CurrencyLedgerCounterpart") | quests CharacterQuest[] | skills CharacterSkill[] | pet Pet? | bossKills BossKillLog[] @relation("BossKiller") | bossDamage BossDamageEntry[] | guildMember GuildMember? | guildLogsActor GuildLog[] @relation("GuildLogActor") | guildLogsTarget GuildLog[] @relation("GuildLogTarget") | friendshipsA Friendship[] @relation("FriendshipA") | friendshipsB Friendship[] @relation("FriendshipB") | friendshipsActed Friendship[] @relation("FriendshipActor") | reportsFiled ChatReport[] @relation("ReportReporter") | reportsReceived ChatReport[] @relation("ReportTarget") | tradesAsA TradeLog[] @relation("TradeLogA") | tradesAsB TradeLog[] @relation("TradeLogB") | tradeItemsGiven TradeLogItem[] @relation("TradeItemFrom") | tradeItemsReceived TradeLogItem[] @relation("TradeItemTo")
+model ServerSetting: bảng code @@map("server_settings") / docs @@map("server_settings"); 6 trường code, 6 trường docs; khác tên trường/cột: 0; toàn khối (bỏ comment, khoảng trắng) giống hệt
+model Announcement: bảng code @@map("announcements") / docs @@map("announcements"); 12 trường code, 13 trường docs; khác tên trường/cột: 1; toàn khối (bỏ comment, khoảng trắng) KHÁC
+  chỉ ở code: -; chỉ ở docs: gameEvents
+  dòng chỉ ở code: -
+  dòng chỉ ở docs: gameEvents GameEvent[]
+model AuditLog: bảng code @@map("audit_logs") / docs @@map("audit_logs"); 12 trường code, 12 trường docs; khác tên trường/cột: 0; toàn khối (bỏ comment, khoảng trắng) giống hệt
+Model trong schema.prisma: 7; model trong DATABASE.md mục 3: 36 (các model còn lại thuộc GĐ2 trở đi)
+Model/enum của code không có trong docs hoặc lệch tên bảng: 0; trường/cột chỉ có ở code: 0; model có trường/cột chỉ có ở docs: 3 (xem dòng dưới)
+Dòng chỉ có ở docs trong 3 model Account, Character, Announcement: 31; mang nhãn // [GĐn] với n ≥ 2 (cột/quan hệ thêm ở giai đoạn sau, DATABASE.md mục 2): 31; không có nhãn: 0
+Bảng GĐ1 ở DATABASE.md mục 2: accounts, auth_sessions, password_reset_tokens, characters, server_settings, announcements, audit_logs (7, trùng 7 @@map của schema.prisma).
+
+# NT1-47: tên event — events.ts: C2S 4 (move:input, map:ready, chat:send, time:ping); S2C 12 (session:welcome, map:enter, entity:spawn, entity:despawn, entity:update, world:snapshot, player:stats, chat:message, system:notice, kicked, error, time:pong)
+PROTOCOL mục 5.1: 16 event; sai chiều hoặc không có trong events.ts: 0; event của events.ts thiếu trong bảng: 0
+Token `domain:action` trong docs/*.md: 103; khớp events.ts: 14; event giai đoạn sau ở PROTOCOL mục 12: 68; khác: 21
+  khác (không phải event GĐ1): auth:fail (ARCHITECTURE.md, DATABASE.md); auth:try (ARCHITECTURE.md, ASSUMPTIONS.md, DATABASE.md); build:shared (ASSUMPTIONS.md); content:reload (ARCHITECTURE.md, ASSUMPTIONS.md, DATABASE.md, MASTER_SPEC.md, ROADMAP.md); db:reset (ARCHITECTURE.md, ROADMAP.md); db:seed (ARCHITECTURE.md, ASSUMPTIONS.md, ROADMAP.md); domain:action (PROTOCOL.md); dw:settings (ASSUMPTIONS.md); minimap:update (ARCHITECTURE.md, ASSUMPTIONS.md); online:chars (ARCHITECTURE.md, ASSUMPTIONS.md, DATABASE.md, MASTER_SPEC.md, ROADMAP.md); player:allocate (ASSUMPTIONS.md, ROADMAP.md); presence:acc (ARCHITECTURE.md, ASSUMPTIONS.md); scan:bundle (ARCHITECTURE.md); scope:key (ARCHITECTURE.md); seed:bots (ARCHITECTURE.md, ASSUMPTIONS.md, ROADMAP.md); session:kicked (DECISIONS.md, PROTOCOL.md); test:int (ARCHITECTURE.md, ASSUMPTIONS.md); test:perf (ARCHITECTURE.md); test:unit (ARCHITECTURE.md, ASSUMPTIONS.md, DECISIONS.md, ROADMAP.md); ui:settings (ARCHITECTURE.md); ui:viewport (ASSUMPTIONS.md)
+Chuỗi literal trong .emit/.on (src, bỏ spec): 24 tên khác sự kiện có sẵn; có dạng domain:action mà không có trong events.ts: ui:sfx (apps/client/src/app/game-screen.tsx, apps/client/src/features/settings/settings-window.tsx, apps/client/src/game/runtime/game-runtime.ts); ui:keyboard-capture (apps/client/src/app/game-session-chat.ts, apps/client/src/app/game-session.ts, apps/client/src/game/runtime/game-runtime.ts); ui:settings (apps/client/src/app/game-session.ts, apps/client/src/game/runtime/game-runtime.ts); scene:transition (apps/client/src/app/game-session.ts, apps/client/src/game/runtime/map-transition.ts); scene:map-ready (apps/client/src/app/game-session.ts, apps/client/src/game/runtime/map-transition.ts); ui:viewport (apps/client/src/app/use-game-session.ts, apps/client/src/game/runtime/game-runtime.ts); minimap:update (apps/client/src/features/hud/minimap.tsx, apps/client/src/game/runtime/game-runtime.ts); scene:map-loading (apps/client/src/game/runtime/map-transition.ts)
+  chat:message, entity:despawn, entity:spawn, entity:update, error, kicked, map:enter, minimap:update, move:input, packetCreate, player:stats, ready, scene:map-loading, scene:map-ready, scene:transition, session:welcome, system:notice, time:ping, time:pong, ui:keyboard-capture, ui:settings, ui:sfx, ui:viewport, world:snapshot
+Bus Phaser ↔ React (GameEventMap): ARCHITECTURE.md 8 event, code 8 event; tên chỉ ở docs: 0; tên chỉ ở code: 0; kiểu payload khác: 0
+
+Ghi chú phân loại 21 token "khác" (đọc từng chỗ trong docs/):
+- Khoá Redis: auth:fail, auth:try, online:chars, presence:acc; mẫu tên khoá rate limit scope:key (ARCHITECTURE mục 11).
+- Tên script pnpm: build:shared, db:reset, db:seed, scan:bundle, seed:bots, test:int, test:perf, test:unit.
+- Khoá localStorage: dw:settings. Mẫu quy ước: domain:action (PROTOCOL mục 3.1).
+- Bus Phaser ↔ React (không phải event Socket.IO): minimap:update, ui:settings, ui:viewport; so đủ 8 event ở dòng "Bus" trên.
+- Kênh pub/sub của giai đoạn sau: content:reload (ARCHITECTURE mục 5, 11; ROADMAP mục 3.4, GĐ4).
+- Tên cũ đã đổi: session:kicked → kicked (D-10, PROTOCOL mục 5.15).
+- Event GĐ2: player:allocate (ROADMAP mục 3.2, ASSUMPTIONS A-84) chưa có trong bảng event dự kiến ở PROTOCOL mục 12: lệch
+  giữa hai tài liệu của giai đoạn sau, không phải lệch giữa tài liệu và code GĐ1.
+Kết luận: 16 event Socket.IO của GĐ1 trong PROTOCOL mục 5.1 trùng tên và chiều với events.ts; code server/client không
+dùng tên event domain:action nào ngoài 16 event đó và 8 event bus đã khớp ARCHITECTURE; 7 tên bảng GĐ1 trùng; mọi dòng
+của schema.prisma có trong DATABASE.md mục 3, phần thừa ở docs là cột/quan hệ của giai đoạn sau có nhãn [GĐn].

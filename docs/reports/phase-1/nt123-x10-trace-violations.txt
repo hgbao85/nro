@@ -1,0 +1,106 @@
+# NT1-23, loạt 10 lượt (18/12 11:12–11:34, HEAD ed5806d): giờ máy của từng mẫu vi phạm ở 3 lượt trượt, đối chiếu bộ dò.
+# Nguồn: trace Playwright của 3 lượt trượt (test-results/…-perf-repeat5, -repeat7, -repeat9 = lượt 6, 8, 10 của loạt =
+# lượt 14, 16, 18 ở mục 6.3), chép sang ⟨SP⟩/x10-traces/ lúc 12:14 ngày 18/12 trước mọi lượt Playwright mới; bộ dò
+# ⟨SP⟩/post/x10/probe-nt123.jsonl (= phase-1/probe-x10-nt123-2026-12-18T1112.jsonl). Trích bằng
+# ⟨SP⟩/report/work3/trace-violations.mjs.
+# Cách làm: danh sách vi phạm (giá trị, `now` theo performance.now() của trang) lấy từ tệp đính kèm `nt1-23` của test
+# (smoothness.<trang>.violations); quy đổi `now` sang giờ máy bằng các lần đọc __DW_DEBUG__ (page.evaluate trả `now`) có
+# mốc wallTime/monotonicTime trong trace; sai số quy đổi ghi ở dòng "độ lệch" (vài chục ms). Bộ dò: `wall` là lúc gửi
+# GET /api/dev/metrics, "phản hồi" là thời gian tới khi có trả lời (dấu hiệu event loop server e2e bị nghẽn), mỗi 250 ms;
+# CPU cả máy mỗi 1 s. "±2 s": các dòng của bộ dò trong 2 s trước và sau mẫu.
+# Cổng (a) chỉ tính trang B (B nhìn A đi); mẫu trễ nội suy của trang A (A nhìn B đứng yên, cùng luồng snapshot) chỉ để
+# so: mẫu ở hai trang cùng một lúc nghĩa là cả hai trang cùng áp dụng snapshot muộn (snapshot tới muộn hoặc trang xử
+# lý muộn; số liệu này không tách được hai khả năng). Cổng (c) tính cả hai trang.
+
+== x10-luot6 (lượt 14): kiểm tính hợp lệ của test (smooth-validity) valid=true, problems=[]; CPU trung bình trong lượt 30.1 %
+  trang A (http://localhost:5180): 10 lần đọc __DW_DEBUG__ có now; độ lệch quy đổi so với trung vị -10.2..3.8 ms; khứ hồi nhỏ nhất/2 1.5 ms
+  trang A: bộ đo bắt đầu (sinceMs) lúc 11:23:41.199; trễ nội suy 2445 mẫu, nhỏ nhất 72.2, lớn nhất 99.9 ms, ngoài khoảng 0; FPS thấp nhất 59.5
+  trang B (http://127.0.0.1:5180): 32 lần đọc __DW_DEBUG__ có now; độ lệch quy đổi so với trung vị -6.9..11.2 ms; khứ hồi nhỏ nhất/2 1.6 ms
+  trang B: bộ đo bắt đầu (sinceMs) lúc 11:23:42.621; trễ nội suy 2417 mẫu, nhỏ nhất 66.3, lớn nhất 99.9 ms, ngoài khoảng 1; FPS thấp nhất 60.0
+    B trễ nội suy 66.3 ms lúc 11:24:49.328 (page now 67492.5); bộ dò ±2 s: phản hồi lớn nhất 14.4 ms, socket 2, tick chậm 0, overrun 0, bỏ 0; CPU 29, 30.6, 20.7, 27.9 %
+== x10-luot8 (lượt 16): kiểm tính hợp lệ của test (smooth-validity) valid=true, problems=[]; CPU trung bình trong lượt 42.3 %
+  trang A (http://localhost:5180): 14 lần đọc __DW_DEBUG__ có now; độ lệch quy đổi so với trung vị -20.6..3.7 ms; khứ hồi nhỏ nhất/2 1.4 ms
+  trang A: bộ đo bắt đầu (sinceMs) lúc 11:28:04.288; trễ nội suy 2453 mẫu, nhỏ nhất 64.5, lớn nhất 100.0 ms, ngoài khoảng 2; FPS thấp nhất 58.1
+    A trễ nội suy 64.5 ms lúc 11:28:26.486 (page now 23810.599999999627); bộ dò ±2 s: phản hồi lớn nhất 213.8 ms, socket 2, tick chậm 0, overrun 0, bỏ 0; CPU 38, 46.1, 76.4, 51.2 %
+    A trễ nội suy 68.8 ms lúc 11:28:26.681 (page now 24006.300000000745); bộ dò ±2 s: phản hồi lớn nhất 213.8 ms, socket 2, tick chậm 0, overrun 0, bỏ 0; CPU 38, 46.1, 76.4, 51.2 %
+  trang B (http://127.0.0.1:5180): 32 lần đọc __DW_DEBUG__ có now; độ lệch quy đổi so với trung vị -2.6..6.5 ms; khứ hồi nhỏ nhất/2 1.3 ms
+  trang B: bộ đo bắt đầu (sinceMs) lúc 11:28:05.958; trễ nội suy 2419 mẫu, nhỏ nhất 58.1, lớn nhất 100.2 ms, ngoài khoảng 1; FPS thấp nhất 58.1
+    B trễ nội suy 58.1 ms lúc 11:28:26.485 (page now 21561.300000000745); bộ dò ±2 s: phản hồi lớn nhất 213.8 ms, socket 2, tick chậm 0, overrun 0, bỏ 0; CPU 38, 46.1, 76.4, 51.2 %
+== x10-luot10 (lượt 18): kiểm tính hợp lệ của test (smooth-validity) valid=true, problems=[]; CPU trung bình trong lượt 34.7 %
+  trang A (http://localhost:5180): 10 lần đọc __DW_DEBUG__ có now; độ lệch quy đổi so với trung vị -8.8..10.4 ms; khứ hồi nhỏ nhất/2 1.8 ms
+  trang A: bộ đo bắt đầu (sinceMs) lúc 11:32:25.925; trễ nội suy 2436 mẫu, nhỏ nhất 20.6, lớn nhất 99.7 ms, ngoài khoảng 4; FPS thấp nhất 41.9
+    A trễ nội suy 69.4 ms lúc 11:32:35.631 (page now 10975.89999999851); bộ dò ±2 s: phản hồi lớn nhất 32.5 ms, socket 2, tick chậm 0, overrun 0, bỏ 0; CPU 35.3, 23.8, 69.9, 35.8 %
+    A trễ nội suy 59.8 ms lúc 11:32:35.691 (page now 11035.5); bộ dò ±2 s: phản hồi lớn nhất 32.5 ms, socket 2, tick chậm 0, overrun 0, bỏ 0; CPU 35.3, 23.8, 69.9, 35.8 %
+    A trễ nội suy 58.4 ms lúc 11:32:35.742 (page now 11086.89999999851); bộ dò ±2 s: phản hồi lớn nhất 32.5 ms, socket 2, tick chậm 0, overrun 0, bỏ 0; CPU 35.3, 23.8, 69.9, 35.8 %
+    A trễ nội suy 20.6 ms lúc 11:32:43.830 (page now 19174.699999999255); bộ dò ±2 s: phản hồi lớn nhất 12.2 ms, socket 2, tick chậm 0, overrun 0, bỏ 0; CPU 39.6, 33.2, 52.3, 38.3 %
+    A FPS 41.9 fps lúc 11:32:44.069 (page now 19413.299999998882); bộ dò ±2 s: phản hồi lớn nhất 12.2 ms, socket 2, tick chậm 0, overrun 0, bỏ 0; CPU 39.6, 33.2, 52.3, 38.3 %
+  trang B (http://127.0.0.1:5180): 32 lần đọc __DW_DEBUG__ có now; độ lệch quy đổi so với trung vị -4.9..15.4 ms; khứ hồi nhỏ nhất/2 1.4 ms
+  trang B: bộ đo bắt đầu (sinceMs) lúc 11:32:27.406; trễ nội suy 2407 mẫu, nhỏ nhất 57.1, lớn nhất 99.8 ms, ngoài khoảng 3; FPS thấp nhất 44.6
+    B trễ nội suy 69.7 ms lúc 11:32:35.628 (page now 9064.099999999627); bộ dò ±2 s: phản hồi lớn nhất 32.5 ms, socket 2, tick chậm 0, overrun 0, bỏ 0; CPU 35.3, 23.8, 69.9, 35.8 %
+    B trễ nội suy 57.3 ms lúc 11:32:35.690 (page now 9126.5); bộ dò ±2 s: phản hồi lớn nhất 32.5 ms, socket 2, tick chậm 0, overrun 0, bỏ 0; CPU 35.3, 23.8, 69.9, 35.8 %
+    B trễ nội suy 57.1 ms lúc 11:32:35.741 (page now 9176.699999999255); bộ dò ±2 s: phản hồi lớn nhất 32.5 ms, socket 2, tick chậm 0, overrun 0, bỏ 0; CPU 35.3, 23.8, 69.9, 35.8 %
+    B FPS 44.6 fps lúc 11:32:43.831 (page now 17266.799999998882); bộ dò ±2 s: phản hồi lớn nhất 12.2 ms, socket 2, tick chậm 0, overrun 0, bỏ 0; CPU 39.6, 33.2, 52.3, 38.3 %
+
+# Bộ dò quanh các mẫu (giờ UTC+7; tick: phản hồi ms, số socket, tick chạy / kỳ vọng, chậm, overrun, bỏ; cpu: %)
+-- 11:24:48 → 11:24:51
+11:24:48.092 tick phản hồi 11.9 ms, socket 2, tick 6/5.1, chậm 0, overrun 0, bỏ 0
+11:24:48.351 cpu 30.6
+11:24:48.352 tick phản hồi 3.5 ms, socket 2, tick 5/5.1, chậm 0, overrun 0, bỏ 0
+11:24:48.601 tick phản hồi 4.2 ms, socket 2, tick 5/5, chậm 0, overrun 0, bỏ 0
+11:24:48.852 tick phản hồi 3.2 ms, socket 2, tick 5/5, chậm 0, overrun 0, bỏ 0
+11:24:49.105 tick phản hồi 3.2 ms, socket 2, tick 5/5.1, chậm 0, overrun 0, bỏ 0
+11:24:49.353 cpu 20.7
+11:24:49.366 tick phản hồi 4.1 ms, socket 2, tick 5/5.2, chậm 0, overrun 0, bỏ 0
+11:24:49.623 tick phản hồi 3.3 ms, socket 2, tick 5/5.1, chậm 0, overrun 0, bỏ 0
+11:24:49.888 tick phản hồi 2.5 ms, socket 2, tick 5/5.3, chậm 0, overrun 0, bỏ 0
+11:24:50.151 tick phản hồi 4.4 ms, socket 2, tick 6/5.3, chậm 0, overrun 0, bỏ 0
+11:24:50.357 cpu 27.9
+11:24:50.404 tick phản hồi 2.6 ms, socket 2, tick 5/5, chậm 0, overrun 0, bỏ 0
+11:24:50.661 tick phản hồi 2.7 ms, socket 2, tick 5/5.1, chậm 0, overrun 0, bỏ 0
+11:24:50.919 tick phản hồi 2.7 ms, socket 2, tick 5/5.2, chậm 0, overrun 0, bỏ 0
+-- 11:28:25 → 11:28:28
+11:28:25.100 tick phản hồi 3.8 ms, socket 2, tick 5/5, chậm 0, overrun 0, bỏ 0
+11:28:25.356 tick phản hồi 3.2 ms, socket 2, tick 5/5.1, chậm 0, overrun 0, bỏ 0
+11:28:25.614 tick phản hồi 3.4 ms, socket 2, tick 5/5.2, chậm 0, overrun 0, bỏ 0
+11:28:25.733 cpu 46.1
+11:28:25.875 tick phản hồi 4.7 ms, socket 2, tick 5/5.2, chậm 0, overrun 0, bỏ 0
+11:28:26.133 tick phản hồi 3.1 ms, socket 2, tick 5/5.1, chậm 0, overrun 0, bỏ 0
+11:28:26.492 tick phản hồi 213.8 ms, socket 2, tick 11/10.8, chậm 0, overrun 0, bỏ 0
+11:28:26.735 cpu 76.4
+11:28:26.799 tick phản hồi 16.5 ms, socket 2, tick 3/2.8, chậm 0, overrun 0, bỏ 0
+11:28:27.058 tick phản hồi 7.1 ms, socket 2, tick 5/5, chậm 0, overrun 0, bỏ 0
+11:28:27.321 tick phản hồi 4 ms, socket 2, tick 5/5.2, chậm 0, overrun 0, bỏ 0
+11:28:27.583 tick phản hồi 10.7 ms, socket 2, tick 5/5.4, chậm 0, overrun 0, bỏ 0
+11:28:27.751 cpu 51.2
+11:28:27.835 tick phản hồi 3 ms, socket 2, tick 5/4.9, chậm 0, overrun 0, bỏ 0
+-- 11:32:34 → 11:32:37
+11:32:34.169 tick phản hồi 5.3 ms, socket 2, tick 5/5, chậm 0, overrun 0, bỏ 0
+11:32:34.323 cpu 35.3
+11:32:34.430 tick phản hồi 10.7 ms, socket 2, tick 5/5.3, chậm 0, overrun 0, bỏ 0
+11:32:34.687 tick phản hồi 8.5 ms, socket 2, tick 5/5.1, chậm 0, overrun 0, bỏ 0
+11:32:34.952 tick phản hồi 5 ms, socket 2, tick 6/5.2, chậm 0, overrun 0, bỏ 0
+11:32:35.207 tick phản hồi 7.5 ms, socket 2, tick 5/5.1, chậm 0, overrun 0, bỏ 0
+11:32:35.335 cpu 23.8
+11:32:35.476 tick phản hồi 25.2 ms, socket 2, tick 5/5.7, chậm 0, overrun 0, bỏ 0
+11:32:35.743 tick phản hồi 32.5 ms, socket 2, tick 6/5.5, chậm 0, overrun 0, bỏ 0
+11:32:35.994 tick phản hồi 4 ms, socket 2, tick 5/4.5, chậm 0, overrun 0, bỏ 0
+11:32:36.245 tick phản hồi 5.4 ms, socket 2, tick 5/5, chậm 0, overrun 0, bỏ 0
+11:32:36.347 cpu 69.9
+11:32:36.496 tick phản hồi 8.2 ms, socket 2, tick 5/5.1, chậm 0, overrun 0, bỏ 0
+11:32:36.748 tick phản hồi 8.6 ms, socket 2, tick 5/5.1, chậm 0, overrun 0, bỏ 0
+-- 11:32:42.5 → 11:32:45
+11:32:42.129 tick phản hồi 7.2 ms, socket 2, tick 5/5, chậm 0, overrun 0, bỏ 0
+11:32:42.400 cpu 39.6
+11:32:42.399 tick phản hồi 3.5 ms, socket 2, tick 6/5.3, chậm 0, overrun 0, bỏ 0
+11:32:42.658 tick phản hồi 3.5 ms, socket 2, tick 5/5.2, chậm 0, overrun 0, bỏ 0
+11:32:42.907 tick phản hồi 2.7 ms, socket 2, tick 5/5, chậm 0, overrun 0, bỏ 0
+11:32:43.161 tick phản hồi 12.2 ms, socket 2, tick 5/5.2, chậm 0, overrun 0, bỏ 0
+11:32:43.414 cpu 33.2
+11:32:43.416 tick phản hồi 9 ms, socket 2, tick 5/5, chậm 0, overrun 0, bỏ 0
+11:32:43.684 tick phản hồi 8.6 ms, socket 2, tick 5/5.4, chậm 0, overrun 0, bỏ 0
+11:32:43.948 tick phản hồi 2.8 ms, socket 2, tick 6/5.2, chậm 0, overrun 0, bỏ 0
+11:32:44.213 tick phản hồi 3.4 ms, socket 2, tick 5/5.3, chậm 0, overrun 0, bỏ 0
+11:32:44.417 cpu 52.3
+11:32:44.464 tick phản hồi 5.8 ms, socket 2, tick 5/5, chậm 0, overrun 0, bỏ 0
+11:32:44.728 tick phản hồi 2.7 ms, socket 2, tick 5/5.2, chậm 0, overrun 0, bỏ 0
+11:32:44.981 tick phản hồi 12.1 ms, socket 2, tick 5/5.2, chậm 0, overrun 0, bỏ 0

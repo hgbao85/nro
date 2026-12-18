@@ -1,0 +1,9 @@
+PowerShell 5.1.26100.10248 | 2026-12-18T12:32:46.0706581+07:00 | HEAD ed5806d
+env sha256 before: A97D275F5FD9F2B4B42C4DDB8CAD463A28980B45A5AABF9A059B0E4482E7B0B5
+counts before: announcements=3, server_settings=1, admin_accounts=1, accounts=37
+docker compose up -d: 0.5 s, exit 0
+pnpm bootstrap: 18.1 s, exit 0
+env sha256 after bootstrap: A97D275F5FD9F2B4B42C4DDB8CAD463A28980B45A5AABF9A059B0E4482E7B0B5
+counts after bootstrap: announcements=3, server_settings=1, admin_accounts=1, accounts=37
+env sha256 after pnpm dev: A97D275F5FD9F2B4B42C4DDB8CAD463A28980B45A5AABF9A059B0E4482E7B0B5
+counts after pnpm dev: announcements=3,server_settings=1,admin_accounts=1,accounts=37,

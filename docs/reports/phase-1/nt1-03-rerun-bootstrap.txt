@@ -1,0 +1,79 @@
+
+> dragon-world@0.1.0 bootstrap D:\nro
+> node tools/bootstrap/index.mjs
+
+Dragon World: pnpm bootstrap
+[1/5] Chuẩn bị apps/server/.env
+      Đã có apps/server/.env: giữ nguyên, không ghi đè.
+[2/5] Build @dw/shared
+      > pnpm --filter @dw/shared build
+
+> @dw/shared@0.1.0 build D:\nro\packages\shared
+> tsc -p tsconfig.build.json
+
+[3/5] Chờ PostgreSQL ở localhost:5432 (tối đa 60 giây)
+      PostgreSQL đã sẵn sàng.
+[4/5] Áp dụng migration (prisma migrate deploy)
+      > pnpm --filter @dw/server db:deploy
+
+> @dw/server@0.1.0 db:deploy D:\nro\apps\server
+> prisma migrate deploy
+
+node.exe : warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please 
+migrate to a Prisma config file (e.g., `prisma.config.ts`).
+At ⟨home⟩\AppData\Roaming\npm\pnpm.ps1:24 char:5
++     & "node$exe"  "$basedir/node_modules/pnpm/bin/pnpm.cjs" $args
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (warn The config...ma.config.ts`).:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "dragonworld", schema "public" at "localhost:5432"
+
+2 migrations found in prisma/migrations
+
+
+┌─────────────────────────────────────────────────────────┐
+│  Update available 6.19.3 -> 8.0.0-rc.45                 │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+No pending migrations to apply.
+[5/5] Seed dữ liệu (prisma db seed)
+      > pnpm --filter @dw/server db:seed
+
+> @dw/server@0.1.0 db:seed D:\nro\apps\server
+> prisma generate && prisma db seed
+
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to 
+a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+
+✔ Generated Prisma Client (v6.19.3) to .\..\..\node_modules\.pnpm\@prisma+client@6.19.3_prisma@6.19.3_magicast@0.3.5_typescript@5.8.3__typescript@5.8.3\node_modules\@prisma\client in 253ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to 
+a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Running seed command `tsx prisma/seed.ts` ...
+[seed] Tài khoản admin đã có, không đổi.
+[seed] Xong: điều khoản, 3 thông báo.
+
+The seed command has been executed.
+Xong. Chạy pnpm dev để bật server (http://localhost:3000) và client (http://localhost:5173).

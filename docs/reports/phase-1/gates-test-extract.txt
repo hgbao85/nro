@@ -1,0 +1,466 @@
+# Trích log gate `pnpm test` (dòng tổng kết, coverage, test bị bỏ qua, lỗi). Log đầy đủ ở ⟨SP⟩/gates/test-N.log, không đưa vào repo vì kích thước.
+
+===== test-1 (exit 1, 1695s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  87 passed (87)
+apps/server test:unit:       Tests  609 passed (609)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  Test Files  30 passed (30)
+  Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Branches     : 84.46% ( 261/309 )
+Functions    : 98.07% ( 102/104 )
+Lines        : 96.66% ( 1219/1261 )
+  -   96 [firefox] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -   97 [firefox] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  161 [webkit] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -  162 [webkit] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  173 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+  -  185 [webkit] › e2e\world-audio.spec.ts:28:3 › desktop › chưa thao tác thì im lặng; phím đầu tiên mở khoá + nhạc nền; nhảy và bấm nút có tiếng
+  -  186 [webkit] › e2e\world-audio.spec.ts:65:3 › cảm ứng › chạm btn-jump: nhân vật nhảy, chỉ có tiếng nhảy, không có tiếng bấm nút
+  1) [webkit] › e2e\two-players.spec.ts:217:1 › NT1-48: tab 2 đăng nhập B → tab 1 nối lại, refresh ra tài khoản khác → về Đăng nhập, không gọi logout 
+  Error: browserContext.newPage: Target page, context or browser has been closed
+  1 failed
+  7 skipped
+  187 passed (19.9m)
+
+===== test-2 (exit 0, 1700s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  87 passed (87)
+apps/server test:unit:       Tests  609 passed (609)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  Test Files  30 passed (30)
+  Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Branches     : 84.36% ( 259/307 )
+Functions    : 98.07% ( 102/104 )
+Lines        : 96.66% ( 1219/1261 )
+  -   96 [firefox] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -   97 [firefox] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  161 [webkit] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -  162 [webkit] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  173 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+  -  185 [webkit] › e2e\world-audio.spec.ts:28:3 › desktop › chưa thao tác thì im lặng; phím đầu tiên mở khoá + nhạc nền; nhảy và bấm nút có tiếng
+  -  186 [webkit] › e2e\world-audio.spec.ts:65:3 › cảm ứng › chạm btn-jump: nhân vật nhảy, chỉ có tiếng nhảy, không có tiếng bấm nút
+  7 skipped
+  188 passed (19.7m)
+
+===== test-3 (exit 0, 1738s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  87 passed (87)
+apps/server test:unit:       Tests  609 passed (609)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  Test Files  30 passed (30)
+  Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Branches     : 84.41% ( 260/308 )
+Functions    : 98.07% ( 102/104 )
+Lines        : 96.66% ( 1219/1261 )
+  -   96 [firefox] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -   97 [firefox] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  161 [webkit] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -  162 [webkit] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  173 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+  -  185 [webkit] › e2e\world-audio.spec.ts:28:3 › desktop › chưa thao tác thì im lặng; phím đầu tiên mở khoá + nhạc nền; nhảy và bấm nút có tiếng
+  -  186 [webkit] › e2e\world-audio.spec.ts:65:3 › cảm ứng › chạm btn-jump: nhân vật nhảy, chỉ có tiếng nhảy, không có tiếng bấm nút
+  7 skipped
+  188 passed (20.5m)
+
+===== test-4 (exit 1, 1829s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  87 passed (87)
+apps/server test:unit:       Tests  609 passed (609)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  Test Files  30 passed (30)
+  Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Branches     : 84.36% ( 259/307 )
+Functions    : 98.07% ( 102/104 )
+Lines        : 96.66% ( 1219/1261 )
+  -   96 [firefox] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -   97 [firefox] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  161 [webkit] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -  162 [webkit] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  173 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+  -  185 [webkit] › e2e\world-audio.spec.ts:28:3 › desktop › chưa thao tác thì im lặng; phím đầu tiên mở khoá + nhạc nền; nhảy và bấm nút có tiếng
+  -  186 [webkit] › e2e\world-audio.spec.ts:65:3 › cảm ứng › chạm btn-jump: nhân vật nhảy, chỉ có tiếng nhảy, không có tiếng bấm nút
+  1) [webkit] › e2e\layout.spec.ts:26:3 › Màn ngang thấp 740×360 › form đăng nhập, tới hết nút gửi, nằm trong màn hình đầu tiên 
+  Error: browserContext.newPage: Target page, context or browser has been closed
+  1 failed
+  7 skipped
+  187 passed (22.1m)
+
+===== test-5 (exit 0, 2175s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  87 passed (87)
+apps/server test:unit:       Tests  609 passed (609)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  Test Files  30 passed (30)
+  Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Branches     : 84.36% ( 259/307 )
+Functions    : 98.07% ( 102/104 )
+Lines        : 96.66% ( 1219/1261 )
+  -   96 [firefox] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -   97 [firefox] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  161 [webkit] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -  162 [webkit] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  174 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+  -  185 [webkit] › e2e\world-audio.spec.ts:28:3 › desktop › chưa thao tác thì im lặng; phím đầu tiên mở khoá + nhạc nền; nhảy và bấm nút có tiếng
+  -  186 [webkit] › e2e\world-audio.spec.ts:65:3 › cảm ứng › chạm btn-jump: nhân vật nhảy, chỉ có tiếng nhảy, không có tiếng bấm nút
+  7 skipped
+  188 passed (26.7m)
+
+===== test-6 (exit 1, 1989s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  87 passed (87)
+apps/server test:unit:       Tests  609 passed (609)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  Test Files  30 passed (30)
+  Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Branches     : 84.56% ( 263/311 )
+Functions    : 98.07% ( 102/104 )
+Lines        : 96.66% ( 1219/1261 )
+  -   96 [firefox] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -   97 [firefox] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  161 [webkit] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -  162 [webkit] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  174 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+  -  185 [webkit] › e2e\world-audio.spec.ts:28:3 › desktop › chưa thao tác thì im lặng; phím đầu tiên mở khoá + nhạc nền; nhảy và bấm nút có tiếng
+  -  186 [webkit] › e2e\world-audio.spec.ts:65:3 › cảm ứng › chạm btn-jump: nhân vật nhảy, chỉ có tiếng nhảy, không có tiếng bấm nút
+  1) [webkit] › e2e\world-camera.spec.ts:128:1 › camera trong map và parallax phủ kín ở 1366×768, 1920×1080, 740×360, sau khi đổi cỡ; HUD ≤ 15 % ở 1280×720 
+  Error: Hết 60000 ms mà chưa thấy: camera theo cỡ resize-1366x768-to-740x360 (1366×768). Khung cuối: {"map":{"mapId":"dawn_village","instanceId":"dawn_village:1"},"transition":{"mapEnterAt":1716,"readyAckAt":1828,"fadeInDoneAt":2179,"loadMs":27,"bu
+  1 failed
+  7 skipped
+  187 passed (24.4m)
+
+===== test-7 (exit 1, 1855s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  87 passed (87)
+apps/server test:unit:       Tests  609 passed (609)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  Test Files  30 passed (30)
+  Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Branches     : 84.46% ( 261/309 )
+Functions    : 98.07% ( 102/104 )
+Lines        : 96.66% ( 1219/1261 )
+  -   96 [firefox] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -   97 [firefox] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  161 [webkit] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -  162 [webkit] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  174 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+  -  185 [webkit] › e2e\world-audio.spec.ts:28:3 › desktop › chưa thao tác thì im lặng; phím đầu tiên mở khoá + nhạc nền; nhảy và bấm nút có tiếng
+  -  186 [webkit] › e2e\world-audio.spec.ts:65:3 › cảm ứng › chạm btn-jump: nhân vật nhảy, chỉ có tiếng nhảy, không có tiếng bấm nút
+  1) [webkit] › e2e\physics-parity.spec.ts:92:3 › golden run 10.000 bước trong trình duyệt, bản minified, trùng khít Node (NT1-17) 
+  Error: browserContext.newPage: Target page, context or browser has been closed
+  1 failed
+  7 skipped
+  187 passed (22.1m)
+
+===== test-8 (exit 1, 1867s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  87 passed (87)
+apps/server test:unit:       Tests  609 passed (609)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  Test Files  30 passed (30)
+  Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Branches     : 84.41% ( 260/308 )
+Functions    : 98.07% ( 102/104 )
+Lines        : 96.66% ( 1219/1261 )
+  -   96 [firefox] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -   97 [firefox] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  161 [webkit] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -  162 [webkit] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  174 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+  -  185 [webkit] › e2e\world-audio.spec.ts:28:3 › desktop › chưa thao tác thì im lặng; phím đầu tiên mở khoá + nhạc nền; nhảy và bấm nút có tiếng
+  -  186 [webkit] › e2e\world-audio.spec.ts:65:3 › cảm ứng › chạm btn-jump: nhân vật nhảy, chỉ có tiếng nhảy, không có tiếng bấm nút
+  1) [webkit] › e2e\world-camera.spec.ts:128:1 › camera trong map và parallax phủ kín ở 1366×768, 1920×1080, 740×360, sau khi đổi cỡ; HUD ≤ 15 % ở 1280×720 
+  Error: Hết 60000 ms mà chưa thấy: camera theo cỡ 1280x720 (740×360). Khung cuối: {"map":{"mapId":"dawn_village","instanceId":"dawn_village:1"},"transition":{"mapEnterAt":1421,"readyAckAt":1537,"fadeInDoneAt":1877,"loadMs":26,"buildMs":46,"phase":"
+  1 failed
+  7 skipped
+  187 passed (22.8m)
+
+===== test-9 (exit 1, 1871s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  87 passed (87)
+apps/server test:unit:       Tests  609 passed (609)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  Test Files  30 passed (30)
+  Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Branches     : 84.36% ( 259/307 )
+Functions    : 98.07% ( 102/104 )
+Lines        : 96.66% ( 1219/1261 )
+  -   96 [firefox] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -   97 [firefox] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  161 [webkit] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -  162 [webkit] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  174 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+  -  185 [webkit] › e2e\world-audio.spec.ts:28:3 › desktop › chưa thao tác thì im lặng; phím đầu tiên mở khoá + nhạc nền; nhảy và bấm nút có tiếng
+  -  186 [webkit] › e2e\world-audio.spec.ts:65:3 › cảm ứng › chạm btn-jump: nhân vật nhảy, chỉ có tiếng nhảy, không có tiếng bấm nút
+  1) [webkit] › e2e\world-camera.spec.ts:128:1 › camera trong map và parallax phủ kín ở 1366×768, 1920×1080, 740×360, sau khi đổi cỡ; HUD ≤ 15 % ở 1280×720 
+  Error: Hết 60000 ms mà chưa thấy: camera theo cỡ 1366x768-again (740×360). Khung cuối: {"map":{"mapId":"dawn_village","instanceId":"dawn_village:1"},"transition":{"mapEnterAt":1437,"readyAckAt":1543,"fadeInDoneAt":1910,"loadMs":25,"buildMs":47,"ph
+  1 failed
+  7 skipped
+  187 passed (22.9m)
+
+===== test-10 (exit 0, 1875s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  87 passed (87)
+apps/server test:unit:       Tests  609 passed (609)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  Test Files  30 passed (30)
+  Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Branches     : 84.41% ( 260/308 )
+Functions    : 98.07% ( 102/104 )
+Lines        : 96.66% ( 1219/1261 )
+  -   96 [firefox] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -   97 [firefox] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  161 [webkit] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -  162 [webkit] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  174 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+  -  185 [webkit] › e2e\world-audio.spec.ts:28:3 › desktop › chưa thao tác thì im lặng; phím đầu tiên mở khoá + nhạc nền; nhảy và bấm nút có tiếng
+  -  186 [webkit] › e2e\world-audio.spec.ts:65:3 › cảm ứng › chạm btn-jump: nhân vật nhảy, chỉ có tiếng nhảy, không có tiếng bấm nút
+  7 skipped
+  188 passed (23.0m)
+
+===== test-11 (exit 1, 502s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  87 passed (87)
+apps/server test:unit:       Tests  609 passed (609)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  × token bucket, hàng đợi, ngân sách (D-35, ngưỡng mặc định) > flood 1000 input/s, ngưỡng mặc định → kicked PROTOCOL_VIOLATION ở giây 5–6; audit đếm cả hai mã 6166ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: kick sau 6119 ms, tiến trình treo 0 ms: expected 6119 to be less than or equal to 6000
+  Test Files  1 failed | 29 passed (30)
+  Tests  1 failed | 264 passed (265)
+
+===== test-13 (exit 0, 1913s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  88 passed (88)
+apps/server test:unit:       Tests  613 passed (613)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  Test Files  30 passed (30)
+  Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Branches     : 84.46% ( 261/309 )
+Functions    : 98.07% ( 102/104 )
+Lines        : 96.66% ( 1219/1261 )
+  -   96 [firefox] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -   97 [firefox] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  161 [webkit] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -  162 [webkit] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  174 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+  -  185 [webkit] › e2e\world-audio.spec.ts:28:3 › desktop › chưa thao tác thì im lặng; phím đầu tiên mở khoá + nhạc nền; nhảy và bấm nút có tiếng
+  -  186 [webkit] › e2e\world-audio.spec.ts:65:3 › cảm ứng › chạm btn-jump: nhân vật nhảy, chỉ có tiếng nhảy, không có tiếng bấm nút
+  7 skipped
+  188 passed (23.4m)
+
+===== test-14 (exit 0, 1889s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  88 passed (88)
+apps/server test:unit:       Tests  613 passed (613)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  Test Files  30 passed (30)
+  Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Branches     : 84.36% ( 259/307 )
+Functions    : 98.07% ( 102/104 )
+Lines        : 96.66% ( 1219/1261 )
+  -   96 [firefox] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -   97 [firefox] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  161 [webkit] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -  162 [webkit] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  174 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+  -  185 [webkit] › e2e\world-audio.spec.ts:28:3 › desktop › chưa thao tác thì im lặng; phím đầu tiên mở khoá + nhạc nền; nhảy và bấm nút có tiếng
+  -  186 [webkit] › e2e\world-audio.spec.ts:65:3 › cảm ứng › chạm btn-jump: nhân vật nhảy, chỉ có tiếng nhảy, không có tiếng bấm nút
+  7 skipped
+  188 passed (23.2m)
+
+===== test-15 (exit 0, 1814s)
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  516 passed | 1 skipped (517)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Branches     : 100% ( 172/172 )
+packages/shared test:unit: Functions    : 100% ( 27/27 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  88 passed (88)
+apps/server test:unit:       Tests  613 passed (613)
+apps/client test:unit:  Test Files  106 passed (106)
+apps/client test:unit:       Tests  934 passed (934)
+  Test Files  18 passed (18)
+  Tests  214 passed (214)
+  Test Files  30 passed (30)
+  Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Branches     : 84.41% ( 260/308 )
+Functions    : 98.07% ( 102/104 )
+Lines        : 96.66% ( 1219/1261 )
+  -   96 [firefox] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -   97 [firefox] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  161 [webkit] › e2e\mobile-touch-cdp.spec.ts:51:1 › kéo 2 ngón bị chặn; đa chạm: vừa chạy vừa nhảy; nghiêng 30 % đi bộ ≈ 110 px/s; màn dọc khoá điều khiển, xoay lại không tải lại (MOB-02..05)
+  -  162 [webkit] › e2e\mobile-touch-cdp.spec.ts:175:1 › gửi chat cảm ứng: ô chat giữ focus, input 0; kéo joystick → hết gõ, chạy ngay trong cùng lần chạm (QA-P1-15, NT1-35)
+  -  174 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+  -  185 [webkit] › e2e\world-audio.spec.ts:28:3 › desktop › chưa thao tác thì im lặng; phím đầu tiên mở khoá + nhạc nền; nhảy và bấm nút có tiếng
+  -  186 [webkit] › e2e\world-audio.spec.ts:65:3 › cảm ứng › chạm btn-jump: nhân vật nhảy, chỉ có tiếng nhảy, không có tiếng bấm nút
+  7 skipped
+  188 passed (22.0m)
+
+# Dòng chẩn đoán của integration (lượt 13, 14, 15)
+
+===== test-13
+[chẩn đoán] autosave +ms 273,1272,2278,3276,4269 giữ 3602
+[chẩn đoán] nối lại khi DB chết: INTERNAL sau 2061 ms
+[chẩn đoán] NT1-28 flood 9990 input → 2255 px; đối chứng 200 input → 2189 px
+[chẩn đoán] NT1-27 snapshot/giây L theo tick [20 20 20 20 20 20 20 20 20 20 20 20] theo giờ nhận [21 19 21 20 20 19 21 20 20 19 21 20] | S theo tick [20 20 20 20 20 20 20 20 20 20 20 20] theo giờ nhận [21 19 21 20 20 19 21 20 20 19 21 20] | O theo tick [20 20 20 20 20 20 20 20 20 20 20 20] theo giờ nhận [21 19 21 20 20 19 21 20 20 19 21 20]; tick bị bỏ []
+[chẩn đoán] NT1-25 despawn 0 ms tick server / 7 ms giờ nhận
+
+===== test-14
+[chẩn đoán] autosave +ms 835,1832,2830,3831 giữ 3635
+[chẩn đoán] nối lại khi DB chết: INTERNAL sau 2055 ms
+[chẩn đoán] NT1-28 flood 9998 input → 2255 px; đối chứng 200 input → 2200 px
+[chẩn đoán] NT1-27 snapshot/giây L theo tick [20 20 20 20 20 20 20 20 20 20 20 20] theo giờ nhận [21 20 20 20 20 20 20 20 20 20 20] | S theo tick [20 20 20 20 20 20 20 20 20 20 20 20] theo giờ nhận [21 20 20 20 20 20 20 20 20 20 20 20] | O theo tick [20 20 20 20 20 20 20 20 20 20 20 20] theo giờ nhận [21 20 20 20 20 20 20 20 20 20 20 20]; tick bị bỏ []
+[chẩn đoán] NT1-25 despawn 0 ms tick server / 2 ms giờ nhận
+
+===== test-15
+[chẩn đoán] autosave +ms 774,1776,2783,3778 giữ 3637
+[chẩn đoán] nối lại khi DB chết: INTERNAL sau 2044 ms
+[chẩn đoán] NT1-28 flood 10000 input → 2255 px; đối chứng 200 input → 2200 px
+[chẩn đoán] NT1-27 snapshot/giây L theo tick [20 20 20 20 20 20 20 20 20 20 20 20] theo giờ nhận [21 20 20 20 20 20 20 20 20 20 20 20] | S theo tick [20 20 20 20 20 20 20 20 20 20 20 20] theo giờ nhận [21 20 20 20 20 20 20 20 20 20 20 20] | O theo tick [20 20 20 20 20 20 20 20 20 20 20 20] theo giờ nhận [21 20 20 20 20 20 20 20 20 20 20 20]; tick bị bỏ []
+[chẩn đoán] NT1-25 despawn 0 ms tick server / 2 ms giờ nhận

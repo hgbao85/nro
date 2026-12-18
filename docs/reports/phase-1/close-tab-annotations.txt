@@ -1,0 +1,81 @@
+# Nhánh đóng tab: trực tiếp (server nhận 41/game, gỡ ngay, D-26) hay dự phòng (chú thích Playwright `close-without-41`:
+# trình duyệt dỡ trang mà gói 41/game không tới server; server gỡ A sau grace 10 s, LINKDEAD; A-350).
+# Nguồn: báo cáo HTML của Playwright (dữ liệu zip nhúng trong index.html) ở ⟨SP⟩:
+#   repeat-pw-cf     = ⟨SP⟩/post/repeat-pw-cf-report      (bước 30: DW_REPEAT=10, Chromium + Firefox, 17/12 15:45–16:13)
+#   repeat-pw-webkit = ⟨SP⟩/post/repeat-pw-webkit-report  (bước 33: DW_REPEAT=10, WebKit, 18/12 08:03–08:15)
+#   gate-test-13..15 = ⟨SP⟩/gates/test-13-report … test-15-report (gate G13–15, 17/12)
+# Trích bằng ⟨SP⟩/report/work3/close-tab-ann.mjs; chỉ hai test đóng tab: e2e/reconnect.spec.ts:341 (NT1-51 (b)) và
+# e2e/world-presence.spec.ts:46 (NT1-30, A đóng trang). Mọi lần đều `passed` (A-350 chấp nhận cả hai nhánh trong gate).
+# Cột: nguồn, project, test, tên test, kết quả, giờ bắt đầu (UTC+7), nhánh, mô tả chú thích (nếu có).
+
+repeat-pw-cf	chromium	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 1/10)	passed	2026-12-17 15:52:57	trực tiếp
+repeat-pw-cf	chromium	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 2/10)	passed	2026-12-17 15:53:37	trực tiếp
+repeat-pw-cf	chromium	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 3/10)	passed	2026-12-17 15:54:30	trực tiếp
+repeat-pw-cf	chromium	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 4/10)	passed	2026-12-17 15:55:10	trực tiếp
+repeat-pw-cf	chromium	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 5/10)	passed	2026-12-17 15:55:47	trực tiếp
+repeat-pw-cf	chromium	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 6/10)	passed	2026-12-17 15:56:30	trực tiếp
+repeat-pw-cf	chromium	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 7/10)	passed	2026-12-17 15:57:14	trực tiếp
+repeat-pw-cf	chromium	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 8/10)	passed	2026-12-17 15:58:17	trực tiếp
+repeat-pw-cf	chromium	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 9/10)	passed	2026-12-17 15:58:50	trực tiếp
+repeat-pw-cf	chromium	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 10/10)	passed	2026-12-17 15:59:50	trực tiếp
+repeat-pw-cf	firefox	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 1/10)	passed	2026-12-17 16:09:10	trực tiếp
+repeat-pw-cf	firefox	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 2/10)	passed	2026-12-17 16:09:31	trực tiếp
+repeat-pw-cf	firefox	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 3/10)	passed	2026-12-17 16:09:54	trực tiếp
+repeat-pw-cf	firefox	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 4/10)	passed	2026-12-17 16:10:13	trực tiếp
+repeat-pw-cf	firefox	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 5/10)	passed	2026-12-17 16:10:37	dự phòng (close-without-41)	NT1-51 (b) đóng tab → người khác thấy biến mất: firefox dỡ trang mà gói 41/game không tới server; A được gỡ sau grace (LINKDEAD, A-350)
+repeat-pw-cf	firefox	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 6/10)	passed	2026-12-17 16:11:07	trực tiếp
+repeat-pw-cf	firefox	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 7/10)	passed	2026-12-17 16:11:30	trực tiếp
+repeat-pw-cf	firefox	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 8/10)	passed	2026-12-17 16:11:51	dự phòng (close-without-41)	NT1-51 (b) đóng tab → người khác thấy biến mất: firefox dỡ trang mà gói 41/game không tới server; A được gỡ sau grace (LINKDEAD, A-350)
+repeat-pw-cf	firefox	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 9/10)	passed	2026-12-17 16:12:28	trực tiếp
+repeat-pw-cf	firefox	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 10/10)	passed	2026-12-17 16:12:44	trực tiếp
+repeat-pw-webkit	webkit	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 1/10)	passed	2026-12-18 08:11:12	dự phòng (close-without-41)	NT1-51 (b) đóng tab → người khác thấy biến mất: webkit dỡ trang mà gói 41/game không tới server; A được gỡ sau grace (LINKDEAD, A-350)
+repeat-pw-webkit	webkit	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 2/10)	passed	2026-12-18 08:11:39	trực tiếp
+repeat-pw-webkit	webkit	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 3/10)	passed	2026-12-18 08:11:53	trực tiếp
+repeat-pw-webkit	webkit	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 4/10)	passed	2026-12-18 08:12:05	trực tiếp
+repeat-pw-webkit	webkit	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 5/10)	passed	2026-12-18 08:12:16	trực tiếp
+repeat-pw-webkit	webkit	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 6/10)	passed	2026-12-18 08:12:29	dự phòng (close-without-41)	NT1-51 (b) đóng tab → người khác thấy biến mất: webkit dỡ trang mà gói 41/game không tới server; A được gỡ sau grace (LINKDEAD, A-350)
+repeat-pw-webkit	webkit	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 7/10)	passed	2026-12-18 08:12:53	trực tiếp
+repeat-pw-webkit	webkit	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 8/10)	passed	2026-12-18 08:13:04	dự phòng (close-without-41)	NT1-51 (b) đóng tab → người khác thấy biến mất: webkit dỡ trang mà gói 41/game không tới server; A được gỡ sau grace (LINKDEAD, A-350)
+repeat-pw-webkit	webkit	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 9/10)	passed	2026-12-18 08:13:25	dự phòng (close-without-41)	NT1-51 (b) đóng tab → người khác thấy biến mất: webkit dỡ trang mà gói 41/game không tới server; A được gỡ sau grace (LINKDEAD, A-350)
+repeat-pw-webkit	webkit	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px (lần 10/10)	passed	2026-12-18 08:13:44	trực tiếp
+gate-test-13	chromium	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px	passed	2026-12-17 14:18:15	trực tiếp
+gate-test-13	chromium	world-presence.spec.ts:46	B thấy A trên mini-map và trong AOI; A đóng trang (41/game) → B nhận despawn của A (≤ 1 s ở perf)	passed	2026-12-17 14:21:39	trực tiếp
+gate-test-13	firefox	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px	passed	2026-12-17 14:25:58	trực tiếp
+gate-test-13	firefox	world-presence.spec.ts:46	B thấy A trên mini-map và trong AOI; A đóng trang (41/game) → B nhận despawn của A (≤ 1 s ở perf)	passed	2026-12-17 14:27:54	trực tiếp
+gate-test-13	webkit	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px	passed	2026-12-17 14:32:40	dự phòng (close-without-41)	NT1-51 (b) đóng tab → người khác thấy biến mất: webkit dỡ trang mà gói 41/game không tới server; A được gỡ sau grace (LINKDEAD, A-350)
+gate-test-13	webkit	world-presence.spec.ts:46	B thấy A trên mini-map và trong AOI; A đóng trang (41/game) → B nhận despawn của A (≤ 1 s ở perf)	passed	2026-12-17 14:35:39	dự phòng (close-without-41)	NT1-30 đóng tab → người khác thấy biến mất: webkit dỡ trang mà gói 41/game không tới server; A được gỡ sau grace (LINKDEAD, A-350)
+gate-test-14	chromium	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px	passed	2026-12-17 14:49:48	trực tiếp
+gate-test-14	chromium	world-presence.spec.ts:46	B thấy A trên mini-map và trong AOI; A đóng trang (41/game) → B nhận despawn của A (≤ 1 s ở perf)	passed	2026-12-17 14:53:29	trực tiếp
+gate-test-14	firefox	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px	passed	2026-12-17 14:57:47	trực tiếp
+gate-test-14	firefox	world-presence.spec.ts:46	B thấy A trên mini-map và trong AOI; A đóng trang (41/game) → B nhận despawn của A (≤ 1 s ở perf)	passed	2026-12-17 14:59:32	trực tiếp
+gate-test-14	webkit	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px	passed	2026-12-17 15:04:20	dự phòng (close-without-41)	NT1-51 (b) đóng tab → người khác thấy biến mất: webkit dỡ trang mà gói 41/game không tới server; A được gỡ sau grace (LINKDEAD, A-350)
+gate-test-14	webkit	world-presence.spec.ts:46	B thấy A trên mini-map và trong AOI; A đóng trang (41/game) → B nhận despawn của A (≤ 1 s ở perf)	passed	2026-12-17 15:07:19	trực tiếp
+gate-test-15	chromium	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px	passed	2026-12-17 15:20:57	trực tiếp
+gate-test-15	chromium	world-presence.spec.ts:46	B thấy A trên mini-map và trong AOI; A đóng trang (41/game) → B nhận despawn của A (≤ 1 s ở perf)	passed	2026-12-17 15:24:09	trực tiếp
+gate-test-15	firefox	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px	passed	2026-12-17 15:28:17	trực tiếp
+gate-test-15	firefox	world-presence.spec.ts:46	B thấy A trên mini-map và trong AOI; A đóng trang (41/game) → B nhận despawn của A (≤ 1 s ở perf)	passed	2026-12-17 15:29:58	trực tiếp
+gate-test-15	webkit	reconnect.spec.ts:341	NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px	passed	2026-12-17 15:34:43	trực tiếp
+gate-test-15	webkit	world-presence.spec.ts:46	B thấy A trên mini-map và trong AOI; A đóng trang (41/game) → B nhận despawn của A (≤ 1 s ở perf)	passed	2026-12-17 15:37:34	trực tiếp
+
+# Tổng: nguồn, project, test, số lần, số lần đi đường dự phòng
+repeat-pw-cf	chromium	reconnect.spec.ts:341	10	0
+repeat-pw-cf	firefox	reconnect.spec.ts:341	10	2
+repeat-pw-webkit	webkit	reconnect.spec.ts:341	10	4
+gate-test-13	chromium	reconnect.spec.ts:341	1	0
+gate-test-13	firefox	reconnect.spec.ts:341	1	0
+gate-test-13	webkit	reconnect.spec.ts:341	1	1
+gate-test-13	chromium	world-presence.spec.ts:46	1	0
+gate-test-13	firefox	world-presence.spec.ts:46	1	0
+gate-test-13	webkit	world-presence.spec.ts:46	1	1
+gate-test-14	chromium	reconnect.spec.ts:341	1	0
+gate-test-14	firefox	reconnect.spec.ts:341	1	0
+gate-test-14	webkit	reconnect.spec.ts:341	1	1
+gate-test-14	chromium	world-presence.spec.ts:46	1	0
+gate-test-14	firefox	world-presence.spec.ts:46	1	0
+gate-test-14	webkit	world-presence.spec.ts:46	1	0
+gate-test-15	chromium	reconnect.spec.ts:341	1	0
+gate-test-15	firefox	reconnect.spec.ts:341	1	0
+gate-test-15	webkit	reconnect.spec.ts:341	1	0
+gate-test-15	chromium	world-presence.spec.ts:46	1	0
+gate-test-15	firefox	world-presence.spec.ts:46	1	0
+gate-test-15	webkit	world-presence.spec.ts:46	1	0

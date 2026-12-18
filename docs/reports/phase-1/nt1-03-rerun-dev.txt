@@ -1,0 +1,9 @@
+pnpm dev (lần 2) sẵn sàng: health=200 client=200 sau 16739 ms (đo từ lúc bắt đầu chờ)
+{"status":"ok","db":"up","redis":"up","uptimeSec":4,"version":"0.1.0"}
+Trích output tab Terminal "nt103 dev" (pnpm dev lần 2 trên D:\nro, HEAD ed5806d, 12:33):
+[shared] 12:33:19 PM - Found 0 errors. Watching for file changes.
+[server] ✔ Generated Prisma Client (v6.19.3) ... in 194ms
+[server] [api] {"level":30,"time":1797572010922,"context":"NestFactory","msg":"Starting Nest application..."}
+[server] [api] {"level":30,"time":1797572010924,"context":"NestApplication","msg":"Nest application successfully started"}
+[server] [api] {"level":30,"time":1797572010924,"context":"Bootstrap","msg":"server.listening","port":3000,"pid":19424}
+[server] [tsc] 12:33:33 PM - Found 0 errors. Watching for file changes.

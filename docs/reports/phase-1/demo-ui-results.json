@@ -1,0 +1,218 @@
+{
+ "part0": {
+  "items": [
+   {
+    "item": "1. Ghi nhớ đăng nhập: log out A, log in with 'Ghi nhớ đăng nhập' ticked, close the tab, open a new tab at http://localhost:5173, and A must still be at character select",
+    "status": "pass",
+    "nt": "NT1-10; ROADMAP 5.6 line 3",
+    "evidence": "Before starting: the built-in tab showed the Boot error 'Chưa kiểm tra được phiên đăng nhập. / Không kết nối được máy chủ…'. The server had restarted just before (/health uptimeSec=110). I clicked 'Thử lại' and it returned to A's character select (3/3: MinhAn, LanAnh, HuyKhoa).\n\nBuilt-in browser run: clicked 'Đăng xuất', which showed the login form with notice 'Đã đăng xuất.'. Typed demoa and the password. The checkbox login-remember was false, I ticked it and checked it read true, then clicked 'Đăng nhập'. POST /api/auth/login returned 200 and the page showed 'Chọn nhân vật, 3/3 nhân vật'. I opened a new tab (tab-1), closed the original tab 'seed', and navigated tab-1 to http://localhost:5173. It went straight to 'Chọn nhân vật' with all 3 characters, so A was still logged in.\n\nCaveat: tabs in the built-in browser share one cookie jar, so closing a tab does not drop session cookies. On its own this run could not tell remember from no-remember. To check a real browser restart I ran a headless Chromium script (Playwright from D:/dwdemo, script ui/remember-restart.mjs). It logs in through the UI, then opens a new context that keeps only persistent cookies:\n- Remember ticked: Set-Cookie was 'dw_rt=<redacted>; Path=/api/auth; HttpOnly; SameSite=Strict; Max-Age=2592000'. The cookie had 30.000 days left. After the restart the page landed on character-select in 789 ms.\n- Control without remember: Set-Cookie had no Max-Age (expires -1, a session cookie). After the restart it landed on login in 537 ms.\nBoth headless sessions were logged out afterwards."
+   },
+   {
+    "item": "2a. Register account C (democ) via the UI with terms accepted, then log out",
+    "status": "pass",
+    "nt": "NT1-07 (UI part); ROADMAP 5.6 line 4",
+    "evidence": "'Tạo tài khoản mới' opened the register screen. I entered username democ, email democ@demo.test and a password. 'Xem điều khoản' opened the terms modal ('Điều khoản sử dụng', 'Phiên bản 1.0'). Clicking 'Tôi đồng ý' closed the modal and register-terms became checked. Clicking 'Đăng ký' gave POST /api/auth/register 201 Created, and the app went straight to the 'Tạo nhân vật' screen (0/3 nhân vật). 'Đăng xuất' then showed the login screen with 'Đã đăng xuất.'."
+   },
+   {
+    "item": "2b. Login lockout for C: 5 wrong passwords, then the 6th attempt with the correct password shows the lock message (429 TOO_MANY_ATTEMPTS)",
+    "status": "pass",
+    "nt": "NT1-08; ROADMAP 5.6 line 4",
+    "evidence": "On the login form I entered democ with 5 different wrong passwords, submitting each with Enter about 2 s apart. The network log shows 5 POST /api/auth/login → 401, each with body {\"error\":{\"code\":\"INVALID_CREDENTIALS\",\"message\":\"Sai tài khoản hoặc mật khẩu\"}}. The UI showed login-error 'Sai tài khoản hoặc mật khẩu.'.\n\nThe 6th attempt used the CORRECT password and returned POST /api/auth/login → 429 Too Many Requests with body {\"error\":{\"code\":\"TOO_MANY_ATTEMPTS\",\"message\":\"Thử lại sau ít phút\"}}. The page stayed on login (0 character items).\n\nExact UI message (data-testid login-error): 'Thử lại sau ít phút.'\n\nREST check with curl (correct password, Origin http://localhost:5173): HTTP/1.1 429, 'Retry-After: 886' (about 14.8 min left of the 15 min LOGIN_LOCK_MIN), 'Access-Control-Expose-Headers: Retry-After', and the same TOO_MANY_ATTEMPTS body. C stays locked until roughly 02:19 UTC."
+   },
+   {
+    "item": "3a. Register account B (demob) via the UI, then log out",
+    "status": "pass",
+    "nt": "NT1-07 (UI part); ROADMAP 5.6 line 5",
+    "evidence": "Register screen: username demob, email demob@demo.test, a password. This time I ticked the terms checkbox directly (read back as true). 'Đăng ký' gave POST /api/auth/register 201 Created and the 'Tạo nhân vật' screen (0/3 nhân vật). 'Đăng xuất' then showed the login screen with 'Đã đăng xuất.'."
+   },
+   {
+    "item": "3b. Forgot password for B: 'Quên mật khẩu?', mail in Mailpit, reset link, new password, log in as B with the new password",
+    "status": "pass",
+    "nt": "NT1-11; ROADMAP 5.6 line 5",
+    "evidence": "- 'Quên mật khẩu?' opened the screen 'Quên mật khẩu' ('Nhập email đã đăng ký…'). I entered demob@demo.test and clicked 'Gửi liên kết'. POST /api/auth/forgot-password returned 200 and the app went back to login with notice 'Nếu email đã đăng ký, một liên kết đặt lại mật khẩu vừa được gửi tới hộp thư. Liên kết chỉ dùng được một lần, trong thời hạn ghi ở email.'\n- Mailpit API search to:\"demob@demo.test\" found exactly 1 message, ID 5fWfbIIAdah4gsnD4Y2K6P. From no-reply@dragonworld.local, subject 'Đặt lại mật khẩu Dragon World', created 02:04:37.464Z, about 1 s or less after the click (under the 5 s limit). The body says the link is valid 30 minutes and single-use. The link is http://localhost:5173/reset-password?token=<43 chars>.\n- Opening the link showed the 'Đặt lại mật khẩu' screen. The URL was immediately rewritten to http://localhost:5173/ with no token= in it.\n- I generated a new test password and saved it in test-accounts.txt (B line) before submitting. 'Đổi mật khẩu' gave POST /api/auth/reset-password 200, and the login screen showed 'Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.'\n- Logging in as demob with the OLD password gave 401 and 'Sai tài khoản hoặc mật khẩu.'. The NEW password gave 200 and the 'Tạo nhân vật' screen (0/3).\n- Extra check: reusing the same token via curl POST /api/auth/reset-password (with the same new password, so nothing could change) gave HTTP 400 RESET_TOKEN_INVALID, so the link really is single-use.\n- B was then logged out ('Đã đăng xuất.'). A reload landed on login, and the Boot refresh got 401 REFRESH_INVALID."
+   },
+   {
+    "item": "Observation: logout requests show net::ERR_ABORTED in the network log",
+    "status": "pass",
+    "nt": "NT1-10 / NT1-50 area (informational)",
+    "evidence": "All 4 logout requests in the built-in browser (A, C, B and the original A) appear as 'POST /api/auth/logout → 204 No Content [FAILED: net::ERR_ABORTED]'. Logout still works: the server answered 204, the UI moved to login with 'Đã đăng xuất.', and after B's logout a reload went to login (refresh 401 REFRESH_INVALID). The headless logouts also worked. The ERR_ABORTED is probably how Chromium logs an unread 204 fetch, but I did not confirm that. I am reporting it as a note, not a defect. Console errors in the tab are only the browser's own 'Failed to load resource' lines for the expected 401 and 429 responses. There were no JavaScript errors."
+   }
+  ],
+  "stateLeft": "Built-in browser: one tab, id 'tab-1' (the original tab 'seed' was closed for step 1), at http://localhost:5173 on A's character select (3/3: MinhAn, LanAnh, HuyKhoa). A is logged in with 'Ghi nhớ đăng nhập' ticked (persistent dw_rt cookie, 30 days). B was logged out first.\n\nAccounts:\n- democ (C) exists with no characters. It is login-locked until about 02:19 UTC (Retry-After was 886 s at 02:04:06Z).\n- demob (B) exists with no characters. Its password was changed through the reset flow.\n\n⟨SP⟩/demo/test-accounts.txt was updated:\n- The B line now holds the new password, in the same 'B: demob / demob@demo.test / <pw>' format.\n- A comment line at the end notes the change.\n- A and C are unchanged.\n\nMailpit holds 1 reset mail to demob@demo.test; its token is used. The headless helper script is ⟨SP⟩/demo/ui/remember-restart.mjs; its browser is closed.\n\nI did not touch the server, client, terminal c1, docker, D:\\nro or D:\\dwdemo.",
+  "notes": "- When I started, the dev server had restarted about 2 minutes earlier (uptime 110 s), so the seed tab showed the Boot network error until I clicked 'Thử lại'.\n- The 'close tab, open new tab' check in the built-in browser cannot tell remember from no-remember, because its tabs share one cookie jar. The headless restart run (persistent cookies only, plus a no-remember control) is the stronger evidence for NT1-10.\n- Not covered: the 'after 15 minutes you can log in again' part of NT1-08 (C is still locked), and NT1-11's revoke-all-sessions/socket-kick on reset (B had no other session open)."
+ },
+ "part1": {
+  "items": [
+   {
+    "item": "1. Run, walk with Shift, and jump as MinhAn",
+    "status": "pass",
+    "nt": "NT1-17 (in-game part)",
+    "evidence": "Built-in browser: selected MinhAn and clicked 'Vào game'. It entered dawn_village:1 at (400,512) with connection active.\n\nThe Browser pane was hidden behind the Tasks tab for most of this part, so the page ran at only 1–5 fps. Wall-clock speed there is meaningless: 2 inputs in 1.5 s. The per-input step was still right: 22 px over 2 acks, which is 220 px/s.\n\nSo I measured in headless Chromium with real CDP key events (ui/move-camera-portal.mjs, output in ui/move-run1.json), at a 1280×720 viewport and 26 fps. 'Line fit' means a linear fit of position over time.\n- Run left, hold A: predicted line fit −220.53 px/s, server line fit −223.47, server Δx per acked input = −220 px/s. Predicted x moved −11 px per step (33 times).\n- Walk, Shift+A: −109.88 / −112.22 / −110 px/s, steps of −5.5 px (34 times).\n- Run right, hold D: 219.49 / 218.11 / 220 px/s, steps of +11 px (25 times).\n- Walk, Shift+ArrowRight: 110.36 / 110.04 / 110 px/s, steps of 5.5 px (23 times).\n- Run, ArrowRight: 218.31 / 218.37 / 220 px/s.\n- Jump with Space from y=512: lowest y 405.25 both predicted and server, so jump height 106.75 px (target 107 ± 2). Anim went 0→3→4→0 (IDLE, JUMP, FALL, IDLE). Airborne about 0.59 s by frame sampling (theory 0.69 s). It landed back at y=512.\n\nPer-step and predicted speeds are within 1%. One server line fit is 1.6% off; that comes from snapshot arrival jitter, not the physics."
+   },
+   {
+    "item": "2. Camera at both edges of dawn_village, and parallax",
+    "status": "pass",
+    "nt": "NT1-18 (camera bounds, parallax 0.15/0.45)",
+    "evidence": "Headless Chromium at 1280×720 (camera zoom 1.125, viewW 1137.78, mapW 3840).\n- Left edge: held A until x stopped. selfX=10, camera scrollX=0, which is ≥ 0. Inside the map.\n- Right edge: selfX=3717, scrollX=2702.22, and scrollX+viewW = 3840.00 = mapW. Inside the map, flush with the edge.\n- Across the whole run, scrollX stayed between 0 and 2702.22.\n- While running right, the character was 56–68 px right of the view centre (camera follow with look-ahead).\n\nParallax: __DW_DEBUG__.parallax only gives screen-fixed placement rects. far is {x0,y0,w1137.8,h640} and near is {x0,y320,w1137.8,h320} at both edges, so x is always 0 by design. The scrolling lives in the TileSprite tilePosition, which __DW_DEBUG__ does not expose. I read it by wrapping Phaser TileSprite.setTilePosition in the test page; the wrapper only records values and calls the original.\n- Camera scroll from 2.67 to 2702.22: far tile went 0→202.5 and near 0.5→608 (texture px; ×2 ART_SCALE gives world px). Ratios: far 0.1500, near 0.4501.\n- Samples (scrollX: far / near): 675.6: 50.5 / 152; 1329.8: 99.5 / 299; 2008: 150.5 / 452.\n\nBuilt-in pane at spawn: scrollX=0, viewW 853.3 at zoom 1.2, later 827.9–840.1 at zoom 1.389 as the pane width changed. Still inside the map.\n\nOnly the 1280×720 size was checked. The NT1-18 sizes 1366×768, 1920×1080 and 740×360 were not."
+   },
+   {
+    "item": "3. Portal dawn_village ↔ windy_meadow, map:enter → fade-in ≤ 2 s",
+    "status": "pass",
+    "nt": "NT1-19",
+    "evidence": "All times below are fadeInDoneAt − mapEnterAt from __DW_DEBUG__.transition.\n\nBuilt-in pane, while it was visible at 60 fps (crossings made by the user's own key presses during my run):\n- dawn→windy: 712.9 ms (loadMs 44.5, buildMs 48.5).\n- windy→dawn: 712.8 ms (loadMs 30.7, buildMs 61.6).\n- Music changed to bgm_meadow in windy_meadow.\n\nMy headless runs (software rendering, 18–20 fps):\n- dawn→windy: 872.3 ms, then 811.1 ms.\n- windy→dawn: 871.8 ms, then 828.7 ms.\n- map:enter → map:ready ack: 470 / 413 / 398 / 380 ms. loadMs 239 / 197 / 205 / 206. buildMs 42 / 19 / 17 / 15.\n- map:enter payloads: reason 'portal'. Arrival in windy_meadow:1 at spawn (208,640); arrival in dawn_village:1 at (3600,512).\n- HTTP errors: only the expected 401 on /api/auth/refresh at boot, before login. No 'kicked' frames.\n\nEvery crossing was ≤ 2 s; the slowest was 872 ms."
+   },
+   {
+    "item": "4. Fall into the windy_meadow pit, respawn at the default spawn in the same instance",
+    "status": "pass",
+    "nt": "pit respawn (e2e world-portal case c, A-214)",
+    "evidence": "Headless Chromium. In windy_meadow:1 I ran right from (208,640) to x≈3614, y 544; the script auto-jumped 3 times over the terrain steps. Then I held D.\n- Last x before respawn was 3692, inside the pit at 3648–3743. Highest y reached was 814, below the bottom of the map (768).\n- __DW_DEBUG__.session.enter became {reason:'respawn', mapId:'windy_meadow', instanceId:'windy_meadow:1', spawn:{x:336,y:640}}. This is the default spawn and the same instance as before.\n- After respawn, self predicted = server = (336,640), grounded (flags 2). transition.count went 2→3.\n- The respawn transition took 750 ms (mapEnterAt→fadeInDoneAt). From the start of the fall to the map shown again: 2424 ms."
+   },
+   {
+    "item": "5. Dev tool POST /api/dev/characters/:id/stats {hp:50}, HUD updates, then restore",
+    "status": "pass",
+    "nt": "NT1-33 (HUD ≤ 500 ms)",
+    "evidence": "From a Node script, no Origin header:\n- POST /api/auth/login → 200 with accessToken.\n- GET /api/characters → 200. MinhAn = b44307f2-b845-449f-a22e-b782ef3c17a7 (HUMAN, level 1).\n- POST /dev/characters/<id>/stats {hp:50} → 200, body stats {hp:50, hpMax:200, ki:200, kiMax:200, level:1, …}.\n\nBuilt-in HUD (MutationObserver on hud-hp-bar, same-machine Date.now clock):\n- Before: data-value 200, data-max 200, text 'HP 200/200'.\n- After: data-value 50, text 'HP 50/200', fill width 25%, aria-valuenow 50. The change came 49 ms after the request was sent (30 ms after the response).\n\nRestore with {hp:200} → 200. The HUD showed 'HP 200/200' again, fill 100%, 122 ms after sending (26 ms after the response).\n\nThe game socket stayed active; the REST login did not kick it.\n\nCleanup: logging out this REST-only session returned 403, because /auth/logout requires an Origin header (ORIGIN_FORBIDDEN, PROTOCOL 11.5). I discarded its token and cookie, so that session will simply expire."
+   },
+   {
+    "item": "6. Audio state before and after the first key press",
+    "status": "human",
+    "nt": "audio (D-45, A-217)",
+    "evidence": "__DW_DEBUG__.audio, built-in browser:\n- Before any key, just after entering: {unlocked:false, music:null, musicGain:null, sfxPlayed:0}. The click on 'Vào game' did not unlock audio.\n- After the first real D press: {unlocked:true, music:'bgm_village', musicGain:0.5, sfxGain:0.8, sfxPlayed:4}.\n- In windy_meadow (after the user's portal crossing): music 'bgm_meadow', sfxPlayed 16.\n\nHeadless showed the same pattern: before the key {unlocked:false, music:null}; after the key {unlocked:true, music:'bgm_village'}.\n\nOne observation: in headless, audio.music read null 300 ms after each portal fade-in, and bgm_village was set again later. It may just be a crossfade or a delayed start.\n\nWhether it actually sounds right needs human ears."
+   },
+   {
+    "item": "Extra: mini-map dots (part of NT1-21) and saved position",
+    "status": "pass",
+    "nt": "NT1-21 (single-player part)",
+    "evidence": "Mini-map in the built-in at x=410: exactly 2 dots. hud-minimap-self is at left 10.68% (410/3840 = 10.68%), hud-minimap-portal at left 99.17% (portal centre 3808/3840). No other players were in the area, so the per-player dots were not checked.\n\nSaved position: after the first headless session closed at x=3717, the next login had reason 'login', not resumed, at (3717,512). After the second closed at x=410, the built-in re-entry had reason 'login' at (410,512).\n\nThe built-in page showed 'Đã ngắt kết nối / Tài khoản vừa đăng nhập ở nơi khác.' when the headless browser logged A in. That is the expected LOGGED_IN_ELSEWHERE kick."
+   }
+  ],
+  "stateLeft": "A is in game in the built-in browser (tab-1, http://localhost:5173) with MinhAn in dawn_village:1 at (410,512). That is near the default spawn (400,512): standing, facing left, connection active, HUD 'HP 200/200', 'KI 200/200', 'Làng Bình Minh', 'Khu 1'. Audio is not unlocked yet because no gesture has happened since re-entering.\n\nHP was restored to 200/200 with the dev tool. Both headless Chromium sessions are closed.\n\nThe step-5 REST session could not be logged out (403, Origin header required). Its token was discarded and the session will expire.\n\nThe Browser pane is open but sits behind the Tasks tab, and the 1280×720 viewport emulation was cleared by the app. The built-in page still holds an inert recorder object (window.__demoRec, emptied); the MutationObserver is disconnected.\n\nThe server and Docker were not touched. Nothing under D:\\nro or D:\\dwdemo was edited. Notes and scripts are in ⟨SP⟩/demo/ui/:\n- move-camera-portal.mjs\n- move-run1.json (movement)\n- move-camera-portal.json (camera, parallax, portals, pit)\n- dev-stats-ctx.json (character id only)",
+  "notes": "Environment limitation: the built-in Browser pane spent most of this part behind the user's Tasks tab. show_pane put it in front once, at 60 fps; after that it reported \"another tab stays in front\", and while hidden the page ran at 1–5 fps. The client caps at 4 prediction steps per frame, so wall-clock speed and transition timings from a hidden pane are not valid.\n\nFor the timing-dependent steps 1–4 I used a small headless Playwright Chromium script with account A. This briefly kicked the built-in session (LOGGED_IN_ELSEWHERE dialog); I then re-entered in the built-in browser. Headless rendering is software-only, at about 18–26 fps, so its portal timings (811–872 ms) are pessimistic. The user's own crossings in the visible pane took 713 ms.\n\nThe harness reported that the user pressed keys in the game while the pane was visible. MinhAn moved from x=400 through the portal to windy_meadow and back. I recorded that rather than fighting it, and no further user keys were seen afterwards.\n\nPasswords were never printed.\n\nNot covered here:\n- The other NT1-18 resolutions (1366×768, 1920×1080, 740×360).\n- NT1-19 cooldown, minLevel and full-instance cases.\n- NT1-20 texture count over 10 round trips."
+ },
+ "part2": {
+  "items": [
+   {
+    "item": "1a. Second browser B: log in as demob on http://127.0.0.1:5173 in a new built-in tab, create a character, enter dawn_village; A and B see each other (name + level)",
+    "status": "pass",
+    "nt": "NT1-22",
+    "evidence": "I opened built-in tab-2 at http://127.0.0.1:5173 and logged in as demob. It showed 'Tạo nhân vật, 0/3 nhân vật'. I created ThuHa (Linh Tộc, Nữ) and got 'Chọn nhân vật 1/3, ThuHa, Linh Tộc · Cấp 1', then clicked 'Vào game'.\n\nB's __DW_DEBUG__: map dawn_village:1, connection active, self eid 4 at (400,512), nameplate 'ThuHa · Cấp 1'. entities=[{eid:3, name:'MinhAn', level:1, x:410, y:512}].\nA's __DW_DEBUG__ (tab-1, once in front): entities=[{eid:4, name:'ThuHa', level:1, x:400, y:512, nameplate 'ThuHa · Cấp 1', textureKey char_spirit_h0_c0_o0_g1}].\n\nEnvironment limit: the built-in browser runs requestAnimationFrame only in the front tab. Measured in the background tab: 0 rAF frames in 2.5 s, even though visibilityState='visible'. So a background tab's Phaser freezes: B stayed on 'Đang vào thế giới…' until I brought tab-2 to the front, and a background tab's __DW_DEBUG__ is stale. Each side was therefore checked while its tab was in front."
+   },
+   {
+    "item": "1b. Smoothness numbers (__DW_DEBUG__.smoothness) on A and B after about 30 s of B moving while A watches",
+    "status": "human",
+    "nt": "NT1-23 (numbers only)",
+    "evidence": "Because of the rAF limit above, B could not move from a background built-in tab. B (same account and character ThuHa) was driven by headless Chromium (script ui/mp-driver.mjs, origin 127.0.0.1:5173). Logging in there resumed eid 4 (session.resumed=true) and kicked tab-2 with KICKED_ELSEWHERE. B did a random walk for 32 s (16 legs: run, walk and jumps, x 150..1000) while A (built-in tab-1, in front) stood at x=410.\n\nA as observer (change over the walk window, same run):\n- frames 1277\n- interpDelayMs: +906 samples, +5 over; cumulative p05/p50/p95 = 84.5/93.5/98.5 ms, min 35.5, max 99.9, over 10 total\n- stepPx.others: +1277 samples, +9 over; p05/p50/p95 = 0.125/0.125/7.375, max 241.7 px\n- driftPx.others: +1169 samples, 0 over; p95 11.1, max 31.1\n- stepPx.self: +1277 samples, 0 over; self.snaps 0\n- modes: interp +798, snap +3\n- fps (1 s windows): p05/p50/p95 = 29.5/32.5/33.5, min 0.71; 41/41 windows under 55\n- extras.driftAirPx.others max 57.1 px (report only)\n\nB as mover (headless, cumulative since its welcome):\n- frames 1343, self.snaps 0\n- stepPx.self: p50 4.1, p95 13.9, max 30.9, over 0\n- driftPx.self: p95 22.1, max 33, over 0\n- interpDelayMs: count 1070, p05/p50/p95 = 53.5/100.5/124.5, min -33.6, max 134.4, over 110\n- fps: p05/p50/p95 = 23.5/25.5/26.5; 52/52 windows under 55\n\nThe fps numbers come from the environment: the built-in pane is hidden, so it runs at about 30 fps with stalls (min window 0.71 fps), and headless software rendering runs at about 25 fps. The 9 stepPx.others overs (max 241.7 px) and 3 snaps on A line up with that A frame stall. These numbers cannot judge D-01. A real verdict needs `pnpm test:perf` (or a human watching on a visible screen)."
+   },
+   {
+    "item": "2a. Chat both ways (Enter opens the input, Enter sends)",
+    "status": "pass",
+    "nt": "NT1-32",
+    "evidence": "B sent 'Chao MinhAn, minh la ThuHa'. A's collapsed chat showed peek line 'ThuHa: Chao MinhAn, minh la ThuHa' and unread '1'.\n\nIn built-in tab-1, A pressed Enter, typed 'Chao ThuHa, MinhAn day' and pressed Enter. A's chat-log then showed 'MinhAn: Chao ThuHa, MinhAn day' (data-mine=true), and focus went back to BODY (control returns to the character). B's chat-log showed both lines in order."
+   },
+   {
+    "item": "2b. 6 messages within 10 s from one side: the 6th is rate limited",
+    "status": "pass",
+    "nt": "NT1-32",
+    "evidence": "A sent 6 messages from the built-in keyboard, about 0.6 s apart. 'nhanh 1'..'nhanh 5' appeared at t=459, 1077, 1678, 2292 and 2897 ms. The 6th ('nhanh 6', t≈3373 ms) was blocked.\n\nUI chat-notice (data-code RATE_LIMITED): 'Bạn gửi tin quá nhanh, thử lại sau 8 giây.', counting down to '…7 giây.' The text stayed in the input.\n\nB received nhanh 1–5 but not nhanh 6. Per chat-controller.ts, this block is the client's local 5-per-10 s window, which skips the emit, so the server-side limit was not exercised separately here.\n\nSide note from a first, too-fast attempt (whole batch in about 1.4 s): text typed before the previous ack arrived stayed in the input ('tin 2tin 3…'). This follows the documented 'clear only if unedited' rule and only happens at superhuman typing speed."
+   },
+   {
+    "item": "2c. '<b>x</b>' shows as literal text, not bold",
+    "status": "pass",
+    "nt": "NT1-32",
+    "evidence": "A sent '<b>x</b>'.\n- A's chat-line-text: textContent '<b>x</b>', innerHTML '&lt;b&gt;x&lt;/b&gt;', 0 <b> elements, font-weight 400. A zoomed screenshot shows 'MinhAn: <b>x</b>' as plain text.\n- B's last chat-line-text: textContent '<b>x</b>', innerHTML '&lt;b&gt;x&lt;/b&gt;', 0 <b> elements, font-weight 400."
+   },
+   {
+    "item": "3. AOI: B more than 1200 px away horizontally disappears for A; back under 1000 px reappears",
+    "status": "pass",
+    "nt": "NT1-24",
+    "evidence": "A stood still at (410,512). B's y was always 512.\n- B at x=1505.5 (dx 1095.5): B still saw MinhAn (hysteresis band).\n- B at x=1714.5 (dx 1304.5): A's entities=[], 0 minimap players; B's entities=[].\n- B back at x=1483.5 (dx 1073.5): still no entity on A or B (correct: entry needs ≤ 1000).\n- B at x=1351.5 (dx 941.5): A's entities=[{ThuHa, level 1, x 1352}], and B sees MinhAn at 410."
+   },
+   {
+    "item": "4. Login elsewhere: A logs in from a second browser with MinhAn; the old built-in A tab shows the 'logged in elsewhere' dialog and does not auto-reconnect; then A re-enters in the built-in tab",
+    "status": "pass",
+    "nt": "NT1-29",
+    "evidence": "A separate headless Chromium context logged in as demoa on http://localhost:5173 and entered with MinhAn. Its session got welcome resumed=true, reason 'resume', eid 3, connection active.\n\nBuilt-in tab-1 switched to connection 'kicked' and showed kicked-dialog data-reason=KICKED_ELSEWHERE:\n- title 'Đã ngắt kết nối'\n- message 'Tài khoản vừa đăng nhập ở nơi khác.'\n- buttons: close (X) and 'Về chọn nhân vật'\n\nA 100 ms watcher saw no change for 22.7 s after the kick: welcomes stayed 1, no reconnect-overlay, no new connection. The second session stayed active. The same thing happened to B's tab-2, which stayed on KICKED_ELSEWHERE for about 10 minutes with no reconnect.\n\nThen I closed the headless context. In tab-1 I clicked 'Về chọn nhân vật' (MinhAn was preselected) and 'Vào game'. A was back in dawn_village (410,512), connection active, new welcome (reason 'login'), and saw ThuHa at 1352."
+   },
+   {
+    "item": "5. Network cut for B (Playwright context.setOffline 5 s): reconnect overlay, B returns to the same place (≤ 32 px)",
+    "status": "pass",
+    "nt": "NT1-30",
+    "evidence": "B (ThuHa, headless on 127.0.0.1:5173) stood at server (1351.5,512) in dawn_village. Run 1, times after setOffline(true):\n- t=270 ms: connection 'reconnecting'\n- t≈1.34 s: reconnect-overlay appears, data-state=reconnecting, data-cause=network, text 'Mất kết nối. Đang kết nối lại…' / 'Lần thử 1'\n- attempt 2 at t≈1.7 s, attempt 3 at t≈4.1 s\n- setOffline(false) at t=5.0 s\n- t=9.55 s: active, overlay data-state=reconnected 'Đã kết nối lại'\n- t=11.1 s: overlay hidden\n\nAfter: welcomes 1→2, resumed=true, enter reason 'resume', spawn (1351.5,512). dx=0, dy=0.\n\nRun 2 matched: back at 8.95 s, resumed=true, dx=0, dy=0.\n\nObservation: with the backoff schedule (1–1.5 s, 2–3 s, 4–6 s), the successful attempt after a 5 s cut landed 8.9–9.5 s after the cut. That is close to the 10 s grace, so resume is not guaranteed under the worst-case jitter. Position would still be the saved one.\n\nI closed the Playwright browser afterwards and re-opened B in built-in tab-2."
+   },
+   {
+    "item": "6a. NT1-51: A standing still in windy_meadow → Settings (O) → 'Đăng xuất' → log in → enter: same map, drift ≤ 32 px",
+    "status": "pass",
+    "nt": "NT1-51",
+    "evidence": "Getting A to windy_meadow: the hidden built-in pane dropped to about 4–5 fps, and walking there took too long. So a headless A session walked MinhAn through the dawn→windy portal (arrived at (208,640)) to x=659 and was closed. That session kicked the built-in tab with KICKED_ELSEWHERE again. In the built-in tab: 'Về chọn nhân vật' → 'Vào game' → windy_meadow (659,640).\n\nTest: standing at server (659,640), anim 0, grounded. Pressed O; settings-window opened ('Cài đặt … Về chọn nhân vật | Đăng xuất'). Clicked 'Đăng xuất' → login screen with 'Đã đăng xuất.'. Logged in as demoa with 'Ghi nhớ đăng nhập' ticked, then character select (MinhAn data-selected=true) → 'Vào game'.\n\nResult: map windy_meadow:1, self (659,640), welcome reason 'login', resumed=false. Drift 0 px."
+   },
+   {
+    "item": "6b. NT1-51: close the tab with A in game, wait 12 s, open a new tab and enter: same map, drift ≤ 32 px",
+    "status": "pass",
+    "nt": "NT1-51",
+    "evidence": "A stood in windy_meadow at server (659,640). I closed built-in tab-1 at 02:32:13Z and waited until 02:32:26Z (12 s). At 02:32:35Z I opened new tab-3 at http://localhost:5173. It went straight to 'Chọn nhân vật 3/3' with MinhAn selected. Clicked 'Vào game'.\n\nAt 02:32:43Z: map windy_meadow:1, self (659,640), welcome reason 'login', resumed=false (so not a grace resume). Drift 0 px."
+   },
+   {
+    "item": "Audio during multiplayer steps",
+    "status": "human",
+    "nt": "",
+    "evidence": "Audio needs human ears. Not judged here."
+   }
+  ],
+  "stateLeft": "Two built-in tabs, both logged in and in game in dawn_village:dawn_village:1.\n- tab-3 (http://localhost:5173, in front): A = demoa / MinhAn at (1686,512), connection active, sees ThuHa. A logged in with 'Ghi nhớ đăng nhập' ticked.\n- tab-2 (http://127.0.0.1:5173, background): B = demob / ThuHa (Linh Tộc, Nữ, level 1, created in this step) at (1351.5,512), connection active, saw MinhAn at 1686 when last in front. Its rendering is frozen while in the background because of the built-in rAF limit.\nThe original tab-1 was closed as part of NT1-51(b) and replaced by tab-3.\n\nThe headless helper ui/mp-driver.mjs (a control server on 127.0.0.1:47123) has been stopped; no Playwright browsers are left running. Server/client in terminal c1 were not touched, no accounts besides demob were created in this part, and test-accounts.txt was not changed.\n\nNotes and logs: ⟨SP⟩/demo/ui/mp-driver.mjs, mp-driver.log, offline-run1.json, offline-run2.json.",
+  "notes": "1. Built-in browser limit: only the front tab runs requestAnimationFrame. A background tab measured 0 frames in 2.5 s even with visibilityState 'visible', and its __DW_DEBUG__ goes stale (for example it still said connection 'active' while the kicked dialog was showing). So two built-in tabs cannot both play at once. B's movement, the network cut, and the walk to windy_meadow were done in headless Chromium with the same accounts and characters. Each such login caused a KICKED_ELSEWHERE in the built-in tab, which I then re-entered.\n\n2. Frame rate: the hidden built-in pane ran at about 30–34 fps, with stalls (a window as low as 0.7 fps, and about 4–5 fps for a stretch). Headless ran at about 25 fps. So the NT1-23 fps gates and some interp/step overs are environment artifacts. Use `pnpm test:perf` for the verdict.\n\n3. NT1-30 timing risk worth a look: after a 5 s cut the client reconnected 8.9–9.5 s after the cut, close to the 10 s grace. Resume happened both times, but the 4–6 s third backoff step leaves little margin.\n\n4. Chat: the rate-limit block observed is the client's local 5-per-10 s window. Server-side enforcement was not exercised separately in this UI demo."
+ },
+ "part3": {
+  "items": [
+   {
+    "item": "2a. Mobile landscape 740x360: touch mode is detected and the virtual joystick, jump button, menu button and fullscreen button are visible; the desktop button row is hidden",
+    "status": "pass",
+    "nt": "NT1-36",
+    "evidence": "I resized built-in tab-3 (A, demoa/MinhAn) to 740x360 and reloaded. The page reported a Pixel 8 Android user agent, maxTouchPoints 5, matchMedia('(pointer: coarse)') true and portrait false. The reload landed on 'Chọn nhân vật' with MinhAn selected. After I clicked 'Vào game', __DW_DEBUG__ showed connection active, map dawn_village:1 and nameplate 'MinhAn · Cấp 1'.\n\nVisible elements:\n- joystick zone (aria-label 'Cần điều khiển di chuyển'): 0,88, 370x272, the left half below the top HUD\n- btn-jump ('Nhảy'): 652,272, 72x72\n- btn-menu ('Menu'): 664,208, 48x48\n- btn-fullscreen: 684,61, 48x48, inside the hud-top-right button row; document.fullscreenEnabled is true\n- chat-toggle: 588,296, 48x48\n\nhud-btn-character was not in the DOM. elementFromPoint(688,308) hit btn-jump and (150,250) hit joystick. A 0.5-scale screenshot shows the fullscreen, menu, Chat and jump buttons at the right edge. Joystick, jump and menu do not overlap hud-top-left (8,8 212x72) or hud-top-right (468,8 264x101)."
+   },
+   {
+    "item": "2b. Holding the joystick (run right) while pressing jump at the same time: the character runs and jumps",
+    "status": "pass",
+    "nt": "NT1-36",
+    "evidence": "Method: I dispatched touch PointerEvents from javascript_tool with two separate pointerIds: 301 on the joystick at its zone point (120, h-80), then 302 on btn-jump. The CDP multi-touch the e2e uses is not available here.\n\nSequence: joystick down, then move +45 px (0.8 of the 56 px radius, run). joystick-base appeared, 112x112, with knob transform 'translate(45px, 0px)'. At t=426 ms jump went down while the joystick was still held, then up at t=551. The joystick was released at t=1462 and joystick-base was removed (count 0).\n\nServer positions sampled every 25 ms on flat ground:\n- start (2225, 512); first x change at 126 ms\n- at the jump press: (2296.5, 512)\n- airborne from 501 ms, apex y=405.25 (height 106.75 px, the value the JUMP_VELOCITY comment gives) at 801 ms, x=2373.5\n- x kept rising in the air (2307.5 to 2439.5); landed at 1127 ms\n- end (2527.5, 512), stable after release; dx +302.5\n- prediction corrections 0, correctionsOver2Px 0, snaps 0\n\nWith real (trusted) input from the computer tool:\n- A tap on btn-jump (pointerType mouse, isTrusted, about 1 ms down to up) jumped 105 px; airborne 100 ms after pointerdown.\n- A real drag on the joystick (200 to 120 px, about 30 ms) showed joystick-base and moved the character -11 px.\n\nAn earlier attempt on a platform edge (y=416) pressed jump while the character was already falling off the edge, so no jump. That is correct physics; it was repeated on flat ground above."
+   },
+   {
+    "item": "2c. Joystick tilt under 50% gives walk speed",
+    "status": "pass",
+    "nt": "NT1-36",
+    "evidence": "Joystick held at 0.3 x 56 px to the right for 2.4 s. Server x went 2296.5 to 2560.5. Steady speed over 0.4 to 2.3 s was 108.2 px/s; WALK_SPEED is 110 (RUN_SPEED is 220)."
+   },
+   {
+    "item": "2d. Touch menu, button sizes and browser gesture guards at 740x360",
+    "status": "pass",
+    "nt": "NT1-36",
+    "evidence": "A real click on btn-menu set aria-expanded=true and opened touch-menu with exactly 3 buttons:\n- hud-btn-character 'Nhân vật', 82x48\n- hud-btn-world-map 'Bản đồ thế giới', 121x48\n- hud-btn-settings 'Cài đặt', 68x48\nClicking btn-menu again closed it (touch-menu count 0). All touch buttons are at least 48x48; jump is 72x72.\n\nGesture guards: game-screen has touch-action none; html and body have overscroll-behavior-y none and user-select none. A contextmenu event on game-host was defaultPrevented=true. scrollX/scrollY/visualViewport.scale = 0/0/1."
+   },
+   {
+    "item": "2e. Portrait 360x740: the overlay 'Xoay ngang thiết bị' appears and controls are locked",
+    "status": "pass",
+    "nt": "NT1-36",
+    "evidence": "Resized to 360x740 with no reload. matchMedia portrait was true and coarse true.\n\n[data-testid=rotate-device-overlay] appeared: role alertdialog, z-index 80, box 0,0 360x740 (full screen). Its text: 'Xoay ngang thiết bị' / 'Trò chơi chỉ chơi được khi màn hình nằm ngang.' A 0.5-scale screenshot shows the dark overlay with a phone icon and that text. elementFromPoint(180,600) hit the overlay.\n\nControls were locked for 13.2 s of sampling: a real drag at (90,540) to (160,540), plus synthetic touch pointers sent straight to the joystick (+45 px) and btn-jump. Server position stayed exactly x=2516.5, y=512 throughout. Connection stayed active."
+   },
+   {
+    "item": "2f. Back to landscape 740x360: the overlay disappears without a page reload and controls work again",
+    "status": "pass",
+    "nt": "NT1-36",
+    "evidence": "After resizing back to 740x360: rotate-device-overlay count 0 and portrait false.\n\nNo reload happened: a window marker set before rotating ('kept-…') was still present and session.welcomes stayed 1.\n\nControls worked again: a joystick run to the left for 1 s moved server x 2516.5 to 2296.5 (dx -220, which is RUN_SPEED 220 px/s x 1 s). Joystick, btn-jump, btn-menu, btn-fullscreen and chat-toggle were back at their landscape positions."
+   },
+   {
+    "item": "2g. Reset the viewport to desktop and reload: no touch UI",
+    "status": "pass",
+    "nt": "NT1-36 (desktop part)",
+    "evidence": "resize_window preset desktop, then reload: window 1167x889, Windows UA, coarse false. It landed on 'Chọn nhân vật' (3/3). I re-entered MinhAn with 'Vào game': connection active, dawn_village:1, position (2560.5, 512), the position it was saved at.\n\nNone of joystick, btn-jump, btn-menu, btn-fullscreen, touch-menu or rotate-device-overlay is in the DOM. hud-btn-character, hud-btn-world-map and hud-btn-settings are present."
+   },
+   {
+    "item": "2h. NT1-37 UI part: frame rate on the 740x360 phone layout",
+    "status": "pass",
+    "nt": "NT1-37 (UI part only)",
+    "evidence": "At 740x360, DPR 2, emulated phone, __DW_DEBUG__.fps read once a second for 5 s: 32.9 / 31.5 / 32.5 / 32.9 / 33.9 (all at least 30), with 0 other entities in view and no CPU throttle.\n\nThis built-in browser caps requestAnimationFrame at about 34 fps even on desktop (35 rAF/s measured in tab-3 before resizing). So this shows the phone layout runs at the browser's cap. It is not the NT1-37 measurement: 30 players in view and 4x CPU throttle need `pnpm bots --count 30 ... --observer mobile`, which was not run in this step."
+   }
+  ],
+  "stateLeft": "Built-in tab-3 (http://localhost:5173) has its viewport reset to desktop (preset desktop, reloaded, 1167x889, not a touch device). A (demoa / MinhAn) is back in game: dawn_village:1 at (2560.5, 512), connection active. Tab-2 (http://127.0.0.1:5173, B's earlier tab, kicked previously) is still open and untouched. No accounts or passwords were changed, the server/client in terminal c1 was not touched, and no files were written under D:\\nro or D:\\dwdemo; nothing new was written to the scratchpad either.",
+  "notes": "Gotcha for other steps: window.__DW_DEBUG__ is a getter that returns a fresh snapshot each time it is read. Saving `const d = window.__DW_DEBUG__` and reading it later gives frozen data. My first sampler read stale values and wrongly showed no movement, although the character had actually moved from 1686 to 1922.5. Always re-read window.__DW_DEBUG__.\n\nHolding the joystick and jump together with two touch points was done with synthetic PointerEvents (pointerType 'touch', separate pointerIds) from javascript_tool. The built-in browser's computer tool only sends single-pointer mouse input. Real (trusted) mouse input was also checked: tapping jump jumped 105 px, and dragging the joystick showed its base and moved the character.\n\nShort-window speed estimates from 25 ms sampling read about 241-244 px/s while running, because the server snapshots arrive in 50 ms steps. Whole-window distances match RUN_SPEED 220: dx -220 in 1 s, and dx +302.5 over the run.\n\nAudio was not part of this step."
+ }
+}

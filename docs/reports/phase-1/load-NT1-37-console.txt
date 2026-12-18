@@ -1,0 +1,74 @@
+
+> dragon-world@0.1.0 bots D:\dwdemo
+> pnpm build:shared && playwright install chromium && pnpm --filter @dw/load-bot start "--count" "30" "--map" "dawn_village" "--duration" "300" "--spread" "600" "--observer" "mobile"
+
+
+> dragon-world@0.1.0 build:shared D:\dwdemo
+> pnpm --filter @dw/shared build
+
+
+> @dw/shared@0.1.0 build D:\dwdemo\packages\shared
+> tsc -p tsconfig.build.json
+
+
+> @dw/load-bot@0.1.0 start D:\dwdemo\tools\load-bot
+> node --import tsx src/main.ts "--count" "30" "--map" "dawn_village" "--duration" "300" "--spread" "600" "--observer" "mobile"
+
+Bot tải: 30 bot trên dawn_village, đo 300 s, quan sát mobile
+[preflight]
+Cảnh báo: --count 30 lớn hơn SEED_BOT_COUNT=20: nếu chưa seed đủ, tăng SEED_BOT_COUNT rồi chạy lại `pnpm seed:bots`.
+  server http://localhost:3000 (phiên bản 0.1.0); dải [100, 700] trên dawn_village
+[ramp]
+  đã đăng nhập 10/30 bot
+  đã đăng nhập 20/30 bot
+  đã đăng nhập 30/30 bot
+[gather]
+  30 bot trong dải, instance dawn_village:1
+[observer]
+  trình quan sát mobile (chromium), WebGL: ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+[warmup]
+[window]
+  30/300 s: tick 20 Hz, p99 2.91 ms, socket 31
+  60/300 s: tick 20 Hz, p99 3.5 ms, socket 31
+  90/300 s: tick 20 Hz, p99 3.83 ms, socket 31
+  121/300 s: tick 19.9 Hz, p99 2.83 ms, socket 31
+  151/300 s: tick 20 Hz, p99 3.24 ms, socket 31
+  181/300 s: tick 20 Hz, p99 3.5 ms, socket 31
+  211/300 s: tick 20 Hz, p99 3.91 ms, socket 31
+  241/300 s: tick 20 Hz, p99 3.07 ms, socket 31
+  271/300 s: tick 19.9 Hz, p99 3.17 ms, socket 31
+
+===== Kết quả lượt tải =====
+Lệnh: --count 30 --map dawn_village --duration 300 --spread 600 --observer mobile
+Máy: 8 luồng, CPU bận trung bình 33.9 %
+Server: tick 20.00 Hz (cửa sổ 10 s: 19.91–20.07), tick chậm 0/6000, xuống 8.26 KB/s, lên 0.75 KB/s mỗi client
+Bot: 30/30 vào thế giới, xuống lớn nhất 8.28 KB/s, sự cố 0
+Quan sát (mobile, ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11)): FPS min 40.3, p05 58.1, trung bình 59.6; trong khung hình trung vị 30
+NT1-38: không áp dụng
+NT1-37: ĐẠT
+    [ok] tick Hz mọi cửa sổ 10 s (cửa sổ dài hơn vì lỡ lần đọc metrics → thiếu số đo): 19.91–20.07 (ngưỡng 19–21, mỗi cửa sổ ≤ 12000 ms) — tham khảo
+    [ok] tick Hz trung bình cả cửa sổ đo: 20.00 (ngưỡng 19–21) — tham khảo
+    [ok] thời gian tick p99 cả cửa sổ đo (số tick > 25 ms / số tick): 0/6000 (ngưỡng p99 ≤ 25 ms ⇔ số tick chậm ≤ floor(số tick / 100)) — tham khảo
+    [ok] B/s xuống mỗi bot, lớn nhất (bot đếm): 8476.06 (ngưỡng ≤ 20480) — tham khảo
+    [ok] B/s xuống mỗi client-giây (server đếm): 8462.22 (ngưỡng ≤ 20480) — tham khảo
+    [ok] B/s lên mỗi bot, lớn nhất (bot đếm, A-34): 773.54 (ngưỡng ≤ 3072) — tham khảo
+    [ok] B/s lên mỗi client-giây (server đếm, A-34): 771.13 (ngưỡng ≤ 3072) — tham khảo
+    [ok] bot bị ngắt hoặc bị kick: 0 (ngưỡng = 0)
+    [ok] bot lỗi kết nối: 0 (ngưỡng = 0)
+    [ok] lần đọc trình quan sát không ở trạng thái active hoặc đọc lỗi (trang sập/đóng thì trượt): 0 (ngưỡng = 0, trang không sập/đóng)
+    [ok] trình dựng hình WebGL của trình quan sát: ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11) (ngưỡng không phải dựng bằng CPU (A-353))
+    [ok] lần đọc trình quan sát giữ được; lần cuối cách lúc hết cửa sổ (ms): 301; 1 (ngưỡng ≥ 299; ≤ 2000)
+    [ok] FPS mọi cửa sổ 1 s (min; p05, trung bình trong báo cáo): 40.30 (ngưỡng mọi cửa sổ ≥ 30)
+    [ok] người chơi khác trong khung hình (trung vị): 30 (ngưỡng ≥ 30)
+P1-35: ĐẠT
+    [ok] chênh byte xuống server và bot, tổng (%): 0 (ngưỡng ≤ 5 %)
+    [ok] chênh byte lên server và bot, tổng (%): 0 (ngưỡng ≤ 5 %)
+    [ok] chênh byte xuống lớn nhất của một bot (%): 0 (ngưỡng ≤ 5 %)
+    [ok] chênh byte lên lớn nhất của một bot (%): 0 (ngưỡng ≤ 5 %)
+Tham khảo:
+    [ok] tick > 50 ms (QA PERF-06): 0 (ngưỡng = 0) — tham khảo
+    [TRƯỢT] độ sâu hàng đợi input p95 (QA PERF-08): 2 (ngưỡng ≤ 1) — tham khảo
+    [ok] snapshot/s mỗi bot, nhỏ nhất: 20 (ngưỡng ≥ 19) — tham khảo
+    [ok] event `error` bot nhận: 0 (ngưỡng = 0) — tham khảo
+    [ok] lần đọc metrics lỗi: 0 (ngưỡng = 0) — tham khảo
+File JSON: D:\dwdemo\load-results\2026-12-18T02-51-31-401Z-dawn_village-c30-mobile.json

@@ -1,0 +1,68 @@
+Trích nguyên văn output của các bước demo tay trên clone sạch D:\dwdemo (2026-12-18), chép từ màn hình các tab
+Terminal và output lệnh trong phiên điều phối (log gốc của tab Terminal không được lưu thành file vì tab đã đóng).
+Giờ trong log server là epoch ms (UTC); 1797563049411 = 2026-12-18T03:04:09.411Z = 10:04:09 giờ máy (UTC+7).
+
+== NT1-03: hash SHA-256 của apps/server/.env ==
+sau `pnpm bootstrap` lần 1 (08:55:40):            d4b9827ea6a153a4e6fa6c4a95eaa9957a53e1abb4883c92b4d28fa30c3748e9
+lúc viết báo cáo (sau bootstrap lần 2 và cả demo): d4b9827ea6a153a4e6fa6c4a95eaa9957a53e1abb4883c92b4d28fa30c3748e9
+mtime của .env: 2026-12-18T08:55:25 (trong lần bootstrap 1; bootstrap lần 2 chạy 08:55:59–08:56:11 không ghi lại file)
+Log bootstrap lần 2 (trích): "[1/5] Chuẩn bị apps/server/.env" / "Đã có apps/server/.env: giữ nguyên, không ghi đè." /
+"2 migrations found in prisma/migrations" / "No pending migrations to apply." ; pnpm bootstrap (lần 2): 12.0 s, exit 0
+Số dòng DB trước/sau: db-1.tsv và db-2.tsv giống nhau (diff rỗng).
+
+== pnpm dev + Ctrl+C khi 0 socket (tab "dwdemo dev", 08:58) ==
+{"context":"GameShutdownService","msg":"shutdown.begin","signal":"SIGINT","sockets":0,"entities":0}
+{"context":"GameShutdownService","msg":"shutdown.flushed","saved":0,"unsaved":0,"ms":1}
+{"context":"GameShutdownService","msg":"shutdown.complete","ms":6,"unsaved":0,"exitCode":0}
+
+== NT1-31 Ctrl+C: server bản build `node --enable-source-maps dist/main.js`, 2 người chơi A (MinhAn), B (ThuHa) ==
+{"time":1797562710734,"context":"Bootstrap","msg":"server.listening","port":3000,"pid":16964}
+(trước Ctrl+C, khi hai Chromium headless vẽ bằng phần mềm chạy cùng máy:)
+{"time":1797563041424,"context":"MetricsService","msg":"metrics","tickHz":19.8,"tickMs":{"p50":0.65,"p95":45.13,"p99":51.84},"ticks":{"ran":200,"skipped":0,"slow":11,"overrun":4},"sockets":2,"rooms":1,"entitiesByRoom":{"map:dawn_village:1":2},"inputQueueDepthP95":4,"inputQueueDropped":0,"snapshotsSkipped":0}
+{"time":1797563049070,"context":"GameLoopService","msg":"tick.slow","tick":6764,"durMs":49,"count":3,"entities":2}
+{"time":1797563049411,"context":"GameShutdownService","msg":"shutdown.begin","signal":"SIGINT","sockets":2,"entities":2}
+{"time":1797563051210,"context":"GameShutdownService","msg":"shutdown.flushed","saved":2,"unsaved":0,"ms":1786}
+{"time":1797563051211,"context":"SessionDiscipline","msg":"session.kick","reason":"SERVER_SHUTDOWN","socketId":"2VuX7so2fZb5zLa3AAAA"}
+{"time":1797563051214,"context":"SessionDiscipline","msg":"session.kick","reason":"SERVER_SHUTDOWN","socketId":"ZgtyRc66LHIM2PiJAAAB"}
+{"time":1797563051532,"context":"GameShutdownService","msg":"shutdown.complete","ms":2123,"unsaved":0,"exitCode":0}
+(bật lại cùng lệnh:)
+{"time":1797563112098,"context":"Bootstrap","msg":"server.listening","port":3000,"pid":11072}
+{"time":1797563115009,"context":"SessionLifecycle","msg":"session.connect","eid":1,"resumed":false,"mapId":"dawn_village"}
+{"time":1797563116593,"context":"SessionLifecycle","msg":"session.connect","eid":2,"resumed":false,"mapId":"dawn_village"}
+Client (nt1-31-positions.jsonl): lớp phủ "Máy chủ đang khởi động lại. Đang kết nối lại…Lần thử 1"; A (2769.5,512) → (2769.5,512), B (1219.5,512) → (1219.5,512).
+Giờ server tắt 10:04:11,5 → bật lại 10:05:12,1 (khoảng 60 s, do người điều phối); client nối lại lúc 10:05:15,7 (A) và 10:05:17,3 (B), 3,6 s và 5,2 s sau khi server lên.
+
+== NT1-31 taskkill /F ==
+A chạy phải 3 s (move-start 1797563189650, move-end 1797563192837), rồi:
+$ taskkill //F //PID 11072      (lúc 1797563194044)
+SUCCESS: The process with PID 11072 has been terminated.
+(bật lại cùng lệnh; server lên lúc khoảng 1797563233xxx, khoảng 39 s sau khi kill, do người điều phối)
+{"time":1797563236475,"context":"SessionLifecycle","msg":"session.connect","eid":2,"resumed":false,"mapId":"dawn_village"}
+Client: lớp phủ "Mất kết nối. Đang kết nối lại…Lần thử 4" trong lúc server tắt; A cuối trước kill (3451.5,512) → sau khi nối lại (3429.5,512), lệch 22 px; B 0 px; nối lại khoảng 43 s sau lúc kill (gồm khoảng 39 s server tắt + backoff).
+
+== Môi trường lúc NT1-31: CPU theo nhóm tiến trình trong 5 s (Get-Process, giây CPU) ==
+chrome-headless-shell (6 tiến trình) 34.04 ; claude 0.98 ; audiodg 0.5 ; node (4) 0.36 ; powershell 0.25 ; com.docker.backend 0.22
+(máy 8 luồng: 34 giây CPU/5 s ≈ 6,8 luồng bận cho hai trình duyệt headless vẽ bằng phần mềm)
+
+== Lần đăng nhập 429 trước NT1-31 (giới hạn đăng nhập theo IP còn tính các lần đăng nhập của bot trong 10 phút trước) ==
+{"time":1797562718716,"req":{"method":"POST","route":"/api/auth/login"},"res":{"statusCode":429},"msg":"POST /api/auth/login 429 3ms"}
+
+== NT1-12: MAINTENANCE_MODE=true rồi khởi động lại server ==
+$ curl http://localhost:3000/api/public/status
+{"maintenance":{"active":true,"message":"Máy chủ bảo trì định kỳ 02:00–03:00 thứ Hai hằng tuần. Vui lòng thoát game trước giờ bảo trì.","startsAt":null,"endsAt":null},...}
+$ curl -X POST http://localhost:3000/api/auth/login (tài khoản A, Origin http://localhost:5173)
+login (A): 503
+{"error":{"code":"MAINTENANCE","message":"Máy chủ đang bảo trì"}}
+Giao diện http://localhost:5173 (cây trợ năng của trình duyệt trong app):
+  heading "Máy chủ đang bảo trì"
+  "Trò chơi tạm dừng để bảo trì. Trang sẽ tự kiểm tra lại sau mỗi 30 giây."
+  "Máy chủ bảo trì định kỳ 02:00–03:00 thứ Hai hằng tuần. Vui lòng thoát game trước giờ bảo trì."
+  "Kiểm tra lần cuối: 10:07:53"
+  button "Đăng nhập tài khoản khác"
+Tắt bảo trì (khởi động lại server không có biến này): /api/public/status maintenance.active=false; sau ≤ 30 s trang tự sang
+"Chọn nhân vật — 3/3 nhân vật" (phiên đã ghi nhớ), log server: POST /api/auth/refresh 200, GET /api/characters 200.
+
+== NT1-01: màn đầu tiên ở http://localhost:5173 (cây trợ năng, 08:57) ==
+heading "Dragon World" / "Thế giới phiêu lưu 2D" / heading "Đăng nhập" / ... / heading "Thông báo bảo trì" /
+"Bảo trì định kỳ" / heading "Sự kiện" / "Lễ hội Bình Minh" / "Chào mừng đến Dragon World! Tuần đầu ra mắt: ..."
+Ảnh chụp lúc đó (không lưu file) cho thấy logo chữ "Dragon World" và nền làng (trời hoàng hôn, đồi, cây, nhà).

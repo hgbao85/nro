@@ -1,0 +1,10 @@
+docker :  Container dragonworld-postgres-1  Running
+At ⟨SP⟩\nt103\nt103
+-rerun.ps1:13 char:49
++ ...  ($step in @(@('docker compose up -d', { docker compose up -d }, 'com ...
++                                              ~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container drag...gres-1  Running:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container dragonworld-mailpit-1  Running
+ Container dragonworld-redis-1  Running

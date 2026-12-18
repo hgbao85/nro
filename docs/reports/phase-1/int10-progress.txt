@@ -1,0 +1,26 @@
+# Giờ bắt đầu, kết thúc, mã thoát của integration lặp 10 lần (script ⟨SP⟩/int10.sh, Git Bash). Dòng đầu: HEAD; ngay sau là
+# `git status --short -- apps packages` (rỗng: không có thay đổi chưa commit trong code).
+head ed5806d start 2026-12-18 12:14:31
+[12:14:31] repeat10 start
+[12:20:51] repeat10 exit 0 380s
+[12:20:51] d39-1 start
+[12:21:15] d39-1 exit 0 24s
+[12:21:16] d39-2 start
+[12:21:40] d39-2 exit 0 24s
+[12:21:40] d39-3 start
+[12:22:04] d39-3 exit 0 24s
+[12:22:04] d39-4 start
+[12:22:28] d39-4 exit 0 24s
+[12:22:28] d39-5 start
+[12:22:52] d39-5 exit 0 24s
+[12:22:52] d39-6 start
+[12:23:16] d39-6 exit 0 24s
+[12:23:16] d39-7 start
+[12:23:40] d39-7 exit 0 24s
+[12:23:40] d39-8 start
+[12:24:04] d39-8 exit 0 24s
+[12:24:04] d39-9 start
+[12:24:28] d39-9 exit 0 24s
+[12:24:28] d39-10 start
+[12:24:52] d39-10 exit 0 24s
+end 2026-12-18 12:24:52

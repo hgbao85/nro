@@ -1,0 +1,5 @@
+PowerShell 5.1.26100.10248 | 2026-12-18T08:53:52.1667015+07:00 | HEAD 338e242
+docker compose up -d: 1.5 s, exit 0
+pnpm install: 90.6 s, exit 0
+pnpm bootstrap: 16.6 s, exit 0
+pnpm dev ready: health=200 client=200 after 27547 ms

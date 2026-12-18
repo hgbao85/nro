@@ -1,0 +1,25 @@
+docker :  Network dwdemo_default  Creating
+At ⟨SP⟩\demo\demo-s
+etup.ps1:19 char:39
++ Invoke-Timed 'docker compose up -d' { docker compose up -d } 'step1-c ...
++                                       ~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Network dwdemo_default  Creating:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Network dwdemo_default  Created
+ Volume dwdemo_dw-pg-data  Creating
+ Volume dwdemo_dw-pg-data  Created
+ Volume dwdemo_dw-redis-data  Creating
+ Volume dwdemo_dw-redis-data  Created
+ Container dwdemo-mailpit-1  Creating
+ Container dwdemo-redis-1  Creating
+ Container dwdemo-postgres-1  Creating
+ Container dwdemo-mailpit-1  Created
+ Container dwdemo-redis-1  Created
+ Container dwdemo-postgres-1  Created
+ Container dwdemo-redis-1  Starting
+ Container dwdemo-postgres-1  Starting
+ Container dwdemo-mailpit-1  Starting
+ Container dwdemo-redis-1  Started
+ Container dwdemo-postgres-1  Started
+ Container dwdemo-mailpit-1  Started

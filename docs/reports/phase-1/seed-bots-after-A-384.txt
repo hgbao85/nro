@@ -1,0 +1,17 @@
+
+> dragon-world@0.1.0 seed:bots D:\dwdemo
+> pnpm build:shared && pnpm --filter @dw/server seed:bots
+
+
+> dragon-world@0.1.0 build:shared D:\dwdemo
+> pnpm --filter @dw/shared build
+
+
+> @dw/shared@0.1.0 build D:\dwdemo\packages\shared
+> tsc -p tsconfig.build.json
+
+
+> @dw/server@0.1.0 seed:bots D:\dwdemo\apps\server
+> tsx prisma/seed-bots.ts
+
+[seed:bots] Xong bot001…bot030: tạo 30 tài khoản, cập nhật 0, tạo 30 nhân vật.

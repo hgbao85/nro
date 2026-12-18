@@ -1,0 +1,81 @@
+=== 2026-12-16T11:24:48+07:00 START typecheck: pnpm typecheck
+=== 2026-12-16T11:25:18+07:00 END typecheck exit=0 (30 s)
+=== 2026-12-16T11:25:18+07:00 START lint: pnpm lint
+=== 2026-12-16T11:25:34+07:00 END lint exit=0 (16 s)
+=== 2026-12-16T11:25:34+07:00 START format: pnpm format:check
+=== 2026-12-16T11:25:49+07:00 END format exit=1 (15 s)
+=== 2026-12-16T11:25:49+07:00 START build: pnpm build
+=== 2026-12-16T11:26:21+07:00 END build exit=0 (32 s)
+=== 2026-12-16T11:26:22+07:00 START test-1: pnpm test
+=== 2026-12-16T11:54:37+07:00 END test-1 exit=1 (1695 s)
+=== 2026-12-16T11:54:38+07:00 START test-2: pnpm test
+=== 2026-12-16T12:22:58+07:00 END test-2 exit=0 (1700 s)
+=== 2026-12-16T12:22:59+07:00 START test-3: pnpm test
+=== 2026-12-16T12:51:57+07:00 END test-3 exit=0 (1738 s)
+=== 2026-12-16T12:51:58+07:00 START scan-bundle: pnpm scan:bundle
+=== 2026-12-16T12:52:12+07:00 END scan-bundle exit=0 (14 s)
+=== 2026-12-16T12:52:12+07:00 START perf: pnpm test:perf
+=== 2026-12-16T12:58:52+07:00 END perf exit=0 (400 s)
+=== 2026-12-16T12:58:52+07:00 ALL DONE
+=== 2026-12-16T12:59:20+07:00 START format-2: pnpm format:check
+=== 2026-12-16T12:59:32+07:00 END format-2 exit=0 (12 s)
+=== 2026-12-16T12:59:32+07:00 START typecheck-2: pnpm typecheck
+=== 2026-12-16T13:00:00+07:00 END typecheck-2 exit=0 (28 s)
+=== 2026-12-16T13:00:01+07:00 START test-4: pnpm test
+=== 2026-12-16T13:30:30+07:00 END test-4 exit=1 (1829 s)
+=== 2026-12-16T13:30:31+07:00 ALL DONE 2
+=== 2026-12-17T09:52:54+07:00 START format-3: pnpm format:check
+=== 2026-12-17T09:53:15+07:00 END format-3 exit=0 (22 s)
+=== 2026-12-17T09:53:15+07:00 START typecheck-3: pnpm typecheck
+=== 2026-12-17T09:53:49+07:00 END typecheck-3 exit=0 (34 s)
+=== 2026-12-17T09:53:49+07:00 START lint-3: pnpm lint
+=== 2026-12-17T09:54:40+07:00 END lint-3 exit=0 (51 s)
+=== 2026-12-17T09:54:40+07:00 START test-5: pnpm test
+=== 2026-12-17T10:30:55+07:00 END test-5 exit=0 (2175 s)
+=== consecutive green: 1
+=== 2026-12-17T10:30:56+07:00 START test-6: pnpm test
+=== 2026-12-17T11:04:05+07:00 END test-6 exit=1 (1989 s)
+=== consecutive green: 0
+=== 2026-12-17T11:04:07+07:00 START test-7: pnpm test
+=== 2026-12-17T11:35:02+07:00 END test-7 exit=1 (1855 s)
+=== consecutive green: 0
+=== 2026-12-17T11:35:04+07:00 START test-8: pnpm test
+=== 2026-12-17T12:06:11+07:00 END test-8 exit=1 (1867 s)
+=== consecutive green: 0
+=== 2026-12-17T12:06:12+07:00 START test-9: pnpm test
+=== 2026-12-17T12:37:23+07:00 END test-9 exit=1 (1871 s)
+=== consecutive green: 0
+=== 2026-12-17T12:37:25+07:00 ALL DONE 3 (green streak 0)
+=== 2026-12-17T12:57:34+07:00 START format-4: pnpm format:check
+=== 2026-12-17T12:57:49+07:00 END format-4 exit=0 (14 s)
+=== 2026-12-17T12:57:49+07:00 START typecheck-4: pnpm typecheck
+=== 2026-12-17T12:58:20+07:00 END typecheck-4 exit=0 (31 s)
+=== 2026-12-17T12:58:20+07:00 START lint-4: pnpm lint
+=== 2026-12-17T12:58:40+07:00 END lint-4 exit=0 (20 s)
+=== 2026-12-17T12:58:41+07:00 START test-10: pnpm test
+=== 2026-12-17T13:29:56+07:00 END test-10 exit=0 (1875 s)
+=== consecutive green: 1
+=== 2026-12-17T13:29:57+07:00 START test-11: pnpm test
+=== 2026-12-17T13:38:19+07:00 END test-11 exit=1 (502 s)
+=== consecutive green: 0
+=== 2026-12-17T13:38:20+07:00 ALL DONE 4 (green streak 0)
+abuse2 run 1 exit=0       Tests  8 passed (8)
+abuse2 run 2 exit=0       Tests  8 passed (8)
+abuse2 run 3 exit=0       Tests  8 passed (8)
+abuse2 run 4 exit=0       Tests  8 passed (8)
+=== 2026-12-17T14:02:29+07:00 START format-5: pnpm format:check
+=== 2026-12-17T14:02:53+07:00 END format-5 exit=0 (24 s)
+=== 2026-12-17T14:02:53+07:00 START typecheck-5: pnpm typecheck
+=== 2026-12-17T14:03:33+07:00 END typecheck-5 exit=0 (40 s)
+=== 2026-12-17T14:03:34+07:00 START lint-5: pnpm lint
+=== 2026-12-17T14:04:03+07:00 END lint-5 exit=0 (30 s)
+=== 2026-12-17T14:04:04+07:00 START test-13: pnpm test
+=== 2026-12-17T14:35:57+07:00 END test-13 exit=0 (1913 s)
+=== consecutive green: 1
+=== 2026-12-17T14:35:59+07:00 START test-14: pnpm test
+=== 2026-12-17T15:07:28+07:00 END test-14 exit=0 (1889 s)
+=== consecutive green: 2
+=== 2026-12-17T15:07:29+07:00 START test-15: pnpm test
+=== 2026-12-17T15:37:43+07:00 END test-15 exit=0 (1814 s)
+=== consecutive green: 3
+=== 2026-12-17T15:37:44+07:00 ALL DONE 5 (green streak 3)

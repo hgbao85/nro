@@ -1,0 +1,124 @@
+# D-39 (ca 3, 4) và mất mạng im lặng (ca 10) của apps/server/test/reconnect.int-spec.ts, lặp 10 lần:
+# pnpm --filter @dw/server exec vitest run --config vitest.int.config.mts test/reconnect.int-spec.ts -t "D-39|TcpProxy.freeze"
+# (script ⟨SP⟩/int10.sh, mỗi lần qua khoá máy; mã thoát và giờ ở int10-progress.txt)
+
+==== lần 1/10 (⟨SP⟩/post/int10/d39-1.log) ====
+
+ RUN  v3.2.7 D:/nro/apps/server
+ ✓ test/reconnect.int-spec.ts (10 tests | 7 skipped) 15486ms
+   ✓ D-39 khi LINKDEAD > 3. rơi xuống hố → spawn default của cùng khu, vẫn LINKDEAD, không transfer; resume ở spawn default  603ms
+   ✓ D-39 khi LINKDEAD > 4. rơi vào cổng khi LINKDEAD → cổng bị bỏ qua, map không đổi  2150ms
+   ✓ mất mạng im lặng (SOCKET_PING_INTERVAL_MS=1000, SOCKET_PING_TIMEOUT_MS=1000) > 10. TcpProxy.freeze → ping timeout ≤ 3 s → LINKDEAD, người khác thấy cờ, gỡ sau 10 000–10 300 ms  12176ms
+ Test Files  1 passed (1)
+      Tests  3 passed | 7 skipped (10)
+   Start at  12:20:53
+   Duration  22.36s (transform 999ms, setup 52ms, collect 4.14s, tests 15.49s, environment 0ms, prepare 118ms)
+
+==== lần 2/10 (⟨SP⟩/post/int10/d39-2.log) ====
+
+ RUN  v3.2.7 D:/nro/apps/server
+ ✓ test/reconnect.int-spec.ts (10 tests | 7 skipped) 15528ms
+   ✓ D-39 khi LINKDEAD > 3. rơi xuống hố → spawn default của cùng khu, vẫn LINKDEAD, không transfer; resume ở spawn default  586ms
+   ✓ D-39 khi LINKDEAD > 4. rơi vào cổng khi LINKDEAD → cổng bị bỏ qua, map không đổi  2131ms
+   ✓ mất mạng im lặng (SOCKET_PING_INTERVAL_MS=1000, SOCKET_PING_TIMEOUT_MS=1000) > 10. TcpProxy.freeze → ping timeout ≤ 3 s → LINKDEAD, người khác thấy cờ, gỡ sau 10 000–10 300 ms  12176ms
+ Test Files  1 passed (1)
+      Tests  3 passed | 7 skipped (10)
+   Start at  12:21:17
+   Duration  22.64s (transform 1.01s, setup 51ms, collect 4.15s, tests 15.53s, environment 0ms, prepare 121ms)
+
+==== lần 3/10 (⟨SP⟩/post/int10/d39-3.log) ====
+
+ RUN  v3.2.7 D:/nro/apps/server
+ ✓ test/reconnect.int-spec.ts (10 tests | 7 skipped) 15463ms
+   ✓ D-39 khi LINKDEAD > 3. rơi xuống hố → spawn default của cùng khu, vẫn LINKDEAD, không transfer; resume ở spawn default  589ms
+   ✓ D-39 khi LINKDEAD > 4. rơi vào cổng khi LINKDEAD → cổng bị bỏ qua, map không đổi  2136ms
+   ✓ mất mạng im lặng (SOCKET_PING_INTERVAL_MS=1000, SOCKET_PING_TIMEOUT_MS=1000) > 10. TcpProxy.freeze → ping timeout ≤ 3 s → LINKDEAD, người khác thấy cờ, gỡ sau 10 000–10 300 ms  12174ms
+ Test Files  1 passed (1)
+      Tests  3 passed | 7 skipped (10)
+   Start at  12:21:41
+   Duration  22.17s (transform 964ms, setup 52ms, collect 3.91s, tests 15.46s, environment 0ms, prepare 129ms)
+
+==== lần 4/10 (⟨SP⟩/post/int10/d39-4.log) ====
+
+ RUN  v3.2.7 D:/nro/apps/server
+ ✓ test/reconnect.int-spec.ts (10 tests | 7 skipped) 15474ms
+   ✓ D-39 khi LINKDEAD > 3. rơi xuống hố → spawn default của cùng khu, vẫn LINKDEAD, không transfer; resume ở spawn default  606ms
+   ✓ D-39 khi LINKDEAD > 4. rơi vào cổng khi LINKDEAD → cổng bị bỏ qua, map không đổi  2137ms
+   ✓ mất mạng im lặng (SOCKET_PING_INTERVAL_MS=1000, SOCKET_PING_TIMEOUT_MS=1000) > 10. TcpProxy.freeze → ping timeout ≤ 3 s → LINKDEAD, người khác thấy cờ, gỡ sau 10 000–10 300 ms  12180ms
+ Test Files  1 passed (1)
+      Tests  3 passed | 7 skipped (10)
+   Start at  12:22:05
+   Duration  22.13s (transform 966ms, setup 53ms, collect 3.92s, tests 15.47s, environment 0ms, prepare 133ms)
+
+==== lần 5/10 (⟨SP⟩/post/int10/d39-5.log) ====
+
+ RUN  v3.2.7 D:/nro/apps/server
+ ✓ test/reconnect.int-spec.ts (10 tests | 7 skipped) 15496ms
+   ✓ D-39 khi LINKDEAD > 3. rơi xuống hố → spawn default của cùng khu, vẫn LINKDEAD, không transfer; resume ở spawn default  589ms
+   ✓ D-39 khi LINKDEAD > 4. rơi vào cổng khi LINKDEAD → cổng bị bỏ qua, map không đổi  2140ms
+   ✓ mất mạng im lặng (SOCKET_PING_INTERVAL_MS=1000, SOCKET_PING_TIMEOUT_MS=1000) > 10. TcpProxy.freeze → ping timeout ≤ 3 s → LINKDEAD, người khác thấy cờ, gỡ sau 10 000–10 300 ms  12196ms
+ Test Files  1 passed (1)
+      Tests  3 passed | 7 skipped (10)
+   Start at  12:22:29
+   Duration  22.29s (transform 972ms, setup 48ms, collect 3.91s, tests 15.50s, environment 0ms, prepare 164ms)
+
+==== lần 6/10 (⟨SP⟩/post/int10/d39-6.log) ====
+
+ RUN  v3.2.7 D:/nro/apps/server
+ ✓ test/reconnect.int-spec.ts (10 tests | 7 skipped) 15620ms
+   ✓ D-39 khi LINKDEAD > 3. rơi xuống hố → spawn default của cùng khu, vẫn LINKDEAD, không transfer; resume ở spawn default  589ms
+   ✓ D-39 khi LINKDEAD > 4. rơi vào cổng khi LINKDEAD → cổng bị bỏ qua, map không đổi  2161ms
+   ✓ mất mạng im lặng (SOCKET_PING_INTERVAL_MS=1000, SOCKET_PING_TIMEOUT_MS=1000) > 10. TcpProxy.freeze → ping timeout ≤ 3 s → LINKDEAD, người khác thấy cờ, gỡ sau 10 000–10 300 ms  12183ms
+ Test Files  1 passed (1)
+      Tests  3 passed | 7 skipped (10)
+   Start at  12:22:53
+   Duration  22.07s (transform 961ms, setup 50ms, collect 3.74s, tests 15.62s, environment 0ms, prepare 129ms)
+
+==== lần 7/10 (⟨SP⟩/post/int10/d39-7.log) ====
+
+ RUN  v3.2.7 D:/nro/apps/server
+ ✓ test/reconnect.int-spec.ts (10 tests | 7 skipped) 15607ms
+   ✓ D-39 khi LINKDEAD > 3. rơi xuống hố → spawn default của cùng khu, vẫn LINKDEAD, không transfer; resume ở spawn default  627ms
+   ✓ D-39 khi LINKDEAD > 4. rơi vào cổng khi LINKDEAD → cổng bị bỏ qua, map không đổi  2145ms
+   ✓ mất mạng im lặng (SOCKET_PING_INTERVAL_MS=1000, SOCKET_PING_TIMEOUT_MS=1000) > 10. TcpProxy.freeze → ping timeout ≤ 3 s → LINKDEAD, người khác thấy cờ, gỡ sau 10 000–10 300 ms  12180ms
+ Test Files  1 passed (1)
+      Tests  3 passed | 7 skipped (10)
+   Start at  12:23:17
+   Duration  22.24s (transform 972ms, setup 57ms, collect 3.95s, tests 15.61s, environment 0ms, prepare 123ms)
+
+==== lần 8/10 (⟨SP⟩/post/int10/d39-8.log) ====
+
+ RUN  v3.2.7 D:/nro/apps/server
+ ✓ test/reconnect.int-spec.ts (10 tests | 7 skipped) 15524ms
+   ✓ D-39 khi LINKDEAD > 3. rơi xuống hố → spawn default của cùng khu, vẫn LINKDEAD, không transfer; resume ở spawn default  590ms
+   ✓ D-39 khi LINKDEAD > 4. rơi vào cổng khi LINKDEAD → cổng bị bỏ qua, map không đổi  2136ms
+   ✓ mất mạng im lặng (SOCKET_PING_INTERVAL_MS=1000, SOCKET_PING_TIMEOUT_MS=1000) > 10. TcpProxy.freeze → ping timeout ≤ 3 s → LINKDEAD, người khác thấy cờ, gỡ sau 10 000–10 300 ms  12180ms
+ Test Files  1 passed (1)
+      Tests  3 passed | 7 skipped (10)
+   Start at  12:23:41
+   Duration  22.25s (transform 983ms, setup 60ms, collect 3.99s, tests 15.52s, environment 0ms, prepare 125ms)
+
+==== lần 9/10 (⟨SP⟩/post/int10/d39-9.log) ====
+
+ RUN  v3.2.7 D:/nro/apps/server
+ ✓ test/reconnect.int-spec.ts (10 tests | 7 skipped) 15501ms
+   ✓ D-39 khi LINKDEAD > 3. rơi xuống hố → spawn default của cùng khu, vẫn LINKDEAD, không transfer; resume ở spawn default  600ms
+   ✓ D-39 khi LINKDEAD > 4. rơi vào cổng khi LINKDEAD → cổng bị bỏ qua, map không đổi  2144ms
+   ✓ mất mạng im lặng (SOCKET_PING_INTERVAL_MS=1000, SOCKET_PING_TIMEOUT_MS=1000) > 10. TcpProxy.freeze → ping timeout ≤ 3 s → LINKDEAD, người khác thấy cờ, gỡ sau 10 000–10 300 ms  12185ms
+ Test Files  1 passed (1)
+      Tests  3 passed | 7 skipped (10)
+   Start at  12:24:05
+   Duration  22.07s (transform 942ms, setup 52ms, collect 3.84s, tests 15.50s, environment 0ms, prepare 120ms)
+
+==== lần 10/10 (⟨SP⟩/post/int10/d39-10.log) ====
+
+ RUN  v3.2.7 D:/nro/apps/server
+ ✓ test/reconnect.int-spec.ts (10 tests | 7 skipped) 15469ms
+   ✓ D-39 khi LINKDEAD > 3. rơi xuống hố → spawn default của cùng khu, vẫn LINKDEAD, không transfer; resume ở spawn default  594ms
+   ✓ D-39 khi LINKDEAD > 4. rơi vào cổng khi LINKDEAD → cổng bị bỏ qua, map không đổi  2133ms
+   ✓ mất mạng im lặng (SOCKET_PING_INTERVAL_MS=1000, SOCKET_PING_TIMEOUT_MS=1000) > 10. TcpProxy.freeze → ping timeout ≤ 3 s → LINKDEAD, người khác thấy cờ, gỡ sau 10 000–10 300 ms  12180ms
+ Test Files  1 passed (1)
+      Tests  3 passed | 7 skipped (10)
+   Start at  12:24:29
+   Duration  22.31s (transform 1.01s, setup 49ms, collect 4.17s, tests 15.47s, environment 0ms, prepare 136ms)
+

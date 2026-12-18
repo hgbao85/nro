@@ -1,0 +1,72 @@
+
+> dragon-world@0.1.0 bots D:\dwdemo
+> pnpm build:shared && playwright install chromium && pnpm --filter @dw/load-bot start "--count" "20" "--map" "dawn_village" "--duration" "300" "--spread" "600"
+
+
+> dragon-world@0.1.0 build:shared D:\dwdemo
+> pnpm --filter @dw/shared build
+
+
+> @dw/shared@0.1.0 build D:\dwdemo\packages\shared
+> tsc -p tsconfig.build.json
+
+
+> @dw/load-bot@0.1.0 start D:\dwdemo\tools\load-bot
+> node --import tsx src/main.ts "--count" "20" "--map" "dawn_village" "--duration" "300" "--spread" "600"
+
+Bot tải: 20 bot trên dawn_village, đo 300 s, quan sát desktop
+[preflight]
+  server http://localhost:3000 (phiên bản 0.1.0); dải [100, 700] trên dawn_village
+[ramp]
+  đã đăng nhập 10/20 bot
+  đã đăng nhập 20/20 bot
+[gather]
+  20 bot trong dải, instance dawn_village:1
+[observer]
+  trình quan sát desktop (chromium), WebGL: ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+[warmup]
+[window]
+  30/300 s: tick 20 Hz, p99 6.48 ms, socket 21
+  60/300 s: tick 19.9 Hz, p99 8.02 ms, socket 21
+  90/300 s: tick 20 Hz, p99 6.4 ms, socket 21
+  121/300 s: tick 20 Hz, p99 9 ms, socket 21
+  151/300 s: tick 20 Hz, p99 6.51 ms, socket 21
+  181/300 s: tick 20 Hz, p99 6.01 ms, socket 21
+  211/300 s: tick 20 Hz, p99 7.44 ms, socket 21
+  241/300 s: tick 19.9 Hz, p99 6.72 ms, socket 21
+  271/300 s: tick 19.9 Hz, p99 6.23 ms, socket 21
+
+===== Kết quả lượt tải =====
+Lệnh: --count 20 --map dawn_village --duration 300 --spread 600 --observer desktop
+Máy: 8 luồng, CPU bận trung bình 28.9 %
+Server: tick 20.00 Hz (cửa sổ 10 s: 19.91–20.07), tick chậm 0/6000, xuống 6.56 KB/s, lên 0.75 KB/s mỗi client
+Bot: 20/20 vào thế giới, xuống lớn nhất 6.57 KB/s, sự cố 0
+Quan sát (desktop, ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11)): FPS min 58.0, p05 59.1, trung bình 59.9; trong khung hình trung vị 20
+NT1-38: ĐẠT
+    [ok] tick Hz mọi cửa sổ 10 s (cửa sổ dài hơn vì lỡ lần đọc metrics → thiếu số đo): 19.91–20.07 (ngưỡng 19–21, mỗi cửa sổ ≤ 12000 ms)
+    [ok] tick Hz trung bình cả cửa sổ đo: 20.00 (ngưỡng 19–21)
+    [ok] thời gian tick p99 cả cửa sổ đo (số tick > 25 ms / số tick): 0/6000 (ngưỡng p99 ≤ 25 ms ⇔ số tick chậm ≤ floor(số tick / 100))
+    [ok] B/s xuống mỗi bot, lớn nhất (bot đếm): 6730.12 (ngưỡng ≤ 20480)
+    [ok] B/s xuống mỗi client-giây (server đếm): 6720.89 (ngưỡng ≤ 20480)
+    [ok] B/s lên mỗi bot, lớn nhất (bot đếm, A-34): 775.21 (ngưỡng ≤ 3072)
+    [ok] B/s lên mỗi client-giây (server đếm, A-34): 771.22 (ngưỡng ≤ 3072)
+    [ok] bot bị ngắt hoặc bị kick: 0 (ngưỡng = 0)
+    [ok] bot lỗi kết nối: 0 (ngưỡng = 0)
+    [ok] lần đọc trình quan sát không ở trạng thái active hoặc đọc lỗi (trang sập/đóng thì trượt): 0 (ngưỡng = 0, trang không sập/đóng)
+    [ok] trình dựng hình WebGL của trình quan sát: ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11) (ngưỡng không phải dựng bằng CPU (A-353))
+    [ok] lần đọc trình quan sát giữ được; lần cuối cách lúc hết cửa sổ (ms): 301; 1 (ngưỡng ≥ 299; ≤ 2000)
+    [ok] FPS mọi cửa sổ 1 s (min; p05, trung bình trong báo cáo): 57.95 (ngưỡng mọi cửa sổ ≥ 55)
+    [ok] người chơi khác trong khung hình (trung vị): 20 (ngưỡng ≥ 20)
+NT1-37: không áp dụng
+P1-35: ĐẠT
+    [ok] chênh byte xuống server và bot, tổng (%): 0 (ngưỡng ≤ 5 %)
+    [ok] chênh byte lên server và bot, tổng (%): 0 (ngưỡng ≤ 5 %)
+    [ok] chênh byte xuống lớn nhất của một bot (%): 0 (ngưỡng ≤ 5 %)
+    [ok] chênh byte lên lớn nhất của một bot (%): 0 (ngưỡng ≤ 5 %)
+Tham khảo:
+    [ok] tick > 50 ms (QA PERF-06): 0 (ngưỡng = 0) — tham khảo
+    [ok] độ sâu hàng đợi input p95 (QA PERF-08): 1 (ngưỡng ≤ 1) — tham khảo
+    [ok] snapshot/s mỗi bot, nhỏ nhất: 20 (ngưỡng ≥ 19) — tham khảo
+    [ok] event `error` bot nhận: 0 (ngưỡng = 0) — tham khảo
+    [ok] lần đọc metrics lỗi: 0 (ngưỡng = 0) — tham khảo
+File JSON: D:\dwdemo\load-results\2026-12-18T02-44-56-552Z-dawn_village-c20-desktop.json

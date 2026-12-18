@@ -1,0 +1,8 @@
+_prisma_migrations	2
+accounts	37
+announcements	3
+audit_logs	112
+auth_sessions	51
+characters	42
+password_reset_tokens	2
+server_settings	1

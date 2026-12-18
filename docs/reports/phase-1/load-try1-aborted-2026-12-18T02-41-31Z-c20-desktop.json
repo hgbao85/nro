@@ -1,0 +1,78 @@
+{
+  "schema": "dw-load-report/1",
+  "tool": {
+    "package": "@dw/load-bot",
+    "version": "0.1.0"
+  },
+  "args": {
+    "count": 20,
+    "map": "dawn_village",
+    "durationSec": 300,
+    "spreadPx": 600,
+    "seed": 1,
+    "warmupSec": 10,
+    "rampMs": 250,
+    "pollMs": 1000,
+    "chatEverySec": 30,
+    "observer": "desktop",
+    "cpuThrottle": 4,
+    "server": null,
+    "client": null,
+    "out": null,
+    "headed": false
+  },
+  "band": {
+    "mapId": "dawn_village",
+    "center": 400,
+    "min": 100,
+    "max": 700,
+    "clamped": false
+  },
+  "environment": {
+    "os": "Windows_NT 10.0.26300 x64",
+    "node": "v22.13.0",
+    "gitHead": "338e242",
+    "serverUrl": "http://localhost:3000",
+    "clientUrl": "http://localhost:5173",
+    "serverVersion": "0.1.0",
+    "startedAt": "2026-12-18T02:41:31.714Z",
+    "endedAt": "2026-12-18T02:41:32.168Z"
+  },
+  "phases": [
+    {
+      "name": "preflight",
+      "startMs": 49,
+      "durationMs": 169
+    },
+    {
+      "name": "ramp",
+      "startMs": 218,
+      "durationMs": 78
+    }
+  ],
+  "server": null,
+  "bots": null,
+  "agreement": null,
+  "observer": null,
+  "machine": {
+    "cpuCount": 8,
+    "cpuModel": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+    "totalMemMb": 16178,
+    "busyPercent": {
+      "count": 0,
+      "min": null,
+      "p05": null,
+      "p50": null,
+      "p95": null,
+      "max": null,
+      "mean": null
+    },
+    "freeMemMbMin": null
+  },
+  "verdict": null,
+  "aborted": {
+    "phase": "ramp",
+    "reason": "Đăng nhập bot001 bị từ chối (INVALID_CREDENTIALS): SEED_BOT_PASSWORD không khớp hoặc chưa có tài khoản này. Chạy `pnpm seed:bots` với SEED_BOT_COUNT ≥ 20 (cùng SEED_BOT_PASSWORD), rồi chạy lại.",
+    "exitCode": 2
+  }
+}

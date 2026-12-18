@@ -1,0 +1,17 @@
+Lệnh (Git Bash, thư mục D:\nro, lúc viết báo cáo 2026-12-18T11:44:52+07:00): git rev-parse --short HEAD; git config --show-origin core.autocrlf; git ls-files --eol | awk '{print $1, $2}' | sort | uniq -c; grep -n 'eol\|text' .gitattributes
+HEAD: ed5806d
+core.autocrlf: file:C:/Program Files/Git/etc/gitconfig true
+git ls-files --eol (đếm theo cột index / working tree):
+    174 i/-text w/-text
+   1114 i/lf w/lf
+.gitattributes:
+3:* text=auto eol=lf
+6:*.sh text eol=lf
+7:*.bash text eol=lf
+8:*.sql text eol=lf
+9:Dockerfile text eol=lf
+10:*.dockerfile text eol=lf
+11:docker/** text eol=lf
+14:*.bat text eol=crlf
+15:*.cmd text eol=crlf
+Ghi chú: đây là cây làm việc D:\nro, không phải clone D:\dwdemo (clone đã bị xoá); output của lần chạy trên clone không được lưu.

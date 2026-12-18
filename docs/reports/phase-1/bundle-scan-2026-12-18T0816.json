@@ -1,0 +1,64 @@
+{
+  "tool": "bundle-scan",
+  "generatedAt": "2026-12-18T01:16:49.620Z",
+  "dist": "apps/client/dist",
+  "excluded": [
+    "apps/client/dist/e2e/"
+  ],
+  "nodeEnv": null,
+  "files": 8,
+  "bytes": 2237975,
+  "scannedFiles": [
+    "assets/backdrop-layers.worker-BiiFvifw.js",
+    "assets/dawn_village-C6a5XzZX.tmj",
+    "assets/game-B2IkeQk2.js",
+    "assets/game-session-Cxp1pEa3.js",
+    "assets/index-CWY259Q8.js",
+    "assets/index-CcqDbng6.css",
+    "assets/windy_meadow-C7Ttvhm1.tmj",
+    "index.html"
+  ],
+  "debugGlobal": "__DW_DEBUG__",
+  "secretKeys": [
+    {
+      "key": "JWT_ACCESS_SECRET",
+      "sources": [
+        "apps/server/.env",
+        "apps/server/.env.example",
+        "apps/server/src/infra/config/dev-defaults.ts"
+      ]
+    },
+    {
+      "key": "REFRESH_TOKEN_SECRET",
+      "sources": [
+        "apps/server/.env",
+        "apps/server/.env.example",
+        "apps/server/src/infra/config/dev-defaults.ts"
+      ]
+    },
+    {
+      "key": "SEED_ADMIN_PASSWORD",
+      "sources": [
+        "apps/server/.env"
+      ]
+    },
+    {
+      "key": "SEED_BOT_PASSWORD",
+      "sources": [
+        "apps/server/.env"
+      ]
+    }
+  ],
+  "sources": {
+    "read": [
+      "env của tiến trình",
+      "apps/server/.env",
+      "apps/server/.env.example",
+      "apps/server/src/infra/config/dev-defaults.ts"
+    ],
+    "missing": []
+  },
+  "staleSources": 0,
+  "findings": [],
+  "ok": true
+}

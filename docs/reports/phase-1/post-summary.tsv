@@ -1,0 +1,10 @@
+build	0	29s	pnpm build
+nt102	0	5s	bash ⟨SP⟩/nt102.sh
+repeat-int	0	389s	pnpm --filter @dw/server exec vitest run --config vitest.int.config.mts test/persistence-process.int-spec.ts
+repeat-pw-cf	0	1677s	pnpm exec playwright test --project=chromium --project=firefox e2e/reconnect.spec.ts e2e/settings.spec.ts
+build2	0	71s	pnpm build
+repeat-pw-webkit	0	686s	pnpm exec playwright test --project=webkit e2e/reconnect.spec.ts e2e/settings.spec.ts
+snapshot-60	0	77s	pnpm --filter @dw/server exec vitest run --config vitest.int.config.mts test/snapshot-rate.int-spec.ts
+lockout-ipv6	0	14s	pnpm --filter @dw/server exec vitest run --config vitest.int.config.mts test/auth-lockout.int-spec.ts --reporter=verbose --reporter=json --outputFile=⟨SP⟩/post/lockout.json
+scan-bundle	0	11s	pnpm scan:bundle
+perf	1	397s	pnpm test:perf

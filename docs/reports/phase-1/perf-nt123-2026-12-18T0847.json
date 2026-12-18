@@ -1,0 +1,509 @@
+{
+  "startedAt": "2026-12-18T01:47:47.217Z",
+  "finishedAt": "2026-12-18T01:49:58.342Z",
+  "status": "passed",
+  "machine": {
+    "platform": "win32 10.0.26300",
+    "totalMemMb": 16178
+  },
+  "cpu": {
+    "threads": 8,
+    "model": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+    "meanBusyPercent": 34.7,
+    "maxBusyPercent": 62.2,
+    "percentOfSamplesAtOrAbove90": 0,
+    "samples": 65,
+    "sampleEveryMs": 2000
+  },
+  "webglRenderers": [
+    "ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  ],
+  "tests": [
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "status": "passed",
+      "durationMs": 129034
+    }
+  ],
+  "metrics": [
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 chờ B vẽ A đứng yên trước khi đóng cửa sổ",
+      "value": 108,
+      "unit": "ms",
+      "note": "A đứng yên sau 217 ms; B: 5 lần đọc; đã vẽ",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 tham khảo: A frame cạn dữ liệu (renderTick vượt snapshot)",
+      "value": 0,
+      "unit": "frame",
+      "note": "0 quãng; trên 7345 frame đo",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 tham khảo: A quãng cạn dữ liệu dài nhất",
+      "value": 0,
+      "unit": "ms",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 tham khảo: A mẫu interpDelayMs âm",
+      "value": 0,
+      "unit": "mẫu",
+      "note": "lúc đang đo 0; nhỏ nhất — ms, — ms sau lần đặt lại",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 tham khảo: A frame bị loại A-304 trong cửa sổ",
+      "value": 0,
+      "unit": "frame",
+      "note": "spawn 0 (thật 0), teleport 0 (thật 0); cả lượt: welcome 1/1, map:enter 1/1",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 tham khảo: A lệch lúc nhảy/rơi của mình lớn nhất",
+      "value": 57.4,
+      "unit": "px",
+      "note": "anim JUMP, |Δy| 53 px, 2649 mẫu",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 tham khảo: B frame cạn dữ liệu (renderTick vượt snapshot)",
+      "value": 0,
+      "unit": "frame",
+      "note": "0 quãng; trên 7255 frame đo",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 tham khảo: B quãng cạn dữ liệu dài nhất",
+      "value": 0,
+      "unit": "ms",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 tham khảo: B mẫu interpDelayMs âm",
+      "value": 0,
+      "unit": "mẫu",
+      "note": "lúc đang đo 0; nhỏ nhất — ms, — ms sau lần đặt lại",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 tham khảo: B frame bị loại A-304 trong cửa sổ",
+      "value": 0,
+      "unit": "frame",
+      "note": "spawn 0 (thật 0), teleport 0 (thật 0); cả lượt: welcome 1/1, map:enter 1/1",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 tham khảo: B lệch lúc nhảy/rơi người khác lớn nhất",
+      "value": 72.1,
+      "unit": "px",
+      "note": "anim RUN, |Δy| 65.5 px, 2789 mẫu",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 B interpDelayMs.over (ngoài 70–130 ms)",
+      "value": 0,
+      "unit": "lần",
+      "limit": 0,
+      "op": "==",
+      "pass": true,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 B interpDelayMs.count",
+      "value": 2418,
+      "unit": "mẫu",
+      "limit": 2000,
+      "op": ">=",
+      "pass": true,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 B stepPx.others.over (> 32 px)",
+      "value": 0,
+      "unit": "lần",
+      "limit": 0,
+      "op": "==",
+      "pass": true,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 A stepPx.self.over (> 32 px)",
+      "value": 0,
+      "unit": "lần",
+      "limit": 0,
+      "op": "==",
+      "pass": true,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 A self.snaps",
+      "value": 0,
+      "unit": "lần",
+      "limit": 0,
+      "op": "==",
+      "pass": true,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 A fps.over (cửa sổ < 55)",
+      "value": 0,
+      "unit": "lần",
+      "limit": 0,
+      "op": "==",
+      "pass": true,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 B fps.over (cửa sổ < 55)",
+      "value": 0,
+      "unit": "lần",
+      "limit": 0,
+      "op": "==",
+      "pass": true,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 B driftPx.others.over (> 33 px)",
+      "value": 0,
+      "unit": "lần",
+      "limit": 0,
+      "op": "==",
+      "pass": true,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 A driftPx.self.over (> 33 px)",
+      "value": 0,
+      "unit": "lần",
+      "limit": 0,
+      "op": "==",
+      "pass": true,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 (a) B trễ nội suy p05",
+      "value": 88.5,
+      "unit": "ms",
+      "note": "phân phối, chẩn đoán (cổng là số `over`)",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 (a) B trễ nội suy p50",
+      "value": 94.5,
+      "unit": "ms",
+      "note": "phân phối, chẩn đoán (cổng là số `over`)",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 (a) B trễ nội suy p95",
+      "value": 98.5,
+      "unit": "ms",
+      "note": "phân phối, chẩn đoán (cổng là số `over`)",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 (b) A bước của mình lớn nhất",
+      "value": 12.497696277599893,
+      "unit": "px",
+      "note": "phân phối, chẩn đoán (cổng là số `over`)",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 (b) B bước người khác lớn nhất",
+      "value": 19.51078676015721,
+      "unit": "px",
+      "note": "phân phối, chẩn đoán (cổng là số `over`)",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 (c) A FPS thấp nhất (cửa sổ 1 s)",
+      "value": 59.58291956305859,
+      "unit": "fps",
+      "note": "phân phối, chẩn đoán (cổng là số `over`)",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 (c) B FPS thấp nhất (cửa sổ 1 s)",
+      "value": 59.476605868369425,
+      "unit": "fps",
+      "note": "phân phối, chẩn đoán (cổng là số `over`)",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 (d) A lệch của mình lớn nhất",
+      "value": 22,
+      "unit": "px",
+      "note": "phân phối, chẩn đoán (cổng là số `over`)",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 (d) B lệch người khác lớn nhất",
+      "value": 31.504032226521872,
+      "unit": "px",
+      "note": "phân phối, chẩn đoán (cổng là số `over`)",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    },
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "testStatus": "passed",
+      "name": "NT1-23 (d) B lệch người khác p95",
+      "value": 22.125,
+      "unit": "px",
+      "note": "phân phối, chẩn đoán (cổng là số `over`)",
+      "limit": null,
+      "op": null,
+      "pass": null,
+      "cpuBusyPercent": 33.2
+    }
+  ],
+  "data": [
+    {
+      "test": "smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px",
+      "name": "NT1-23 extras (chỉ báo cáo)",
+      "data": {
+        "A": {
+          "extras": {
+            "starved": {
+              "frames": 0,
+              "stretches": 0,
+              "longestMs": 0,
+              "longestAt": null
+            },
+            "driftAirPx": {
+              "self": {
+                "count": 2649,
+                "maxPx": 57.384666941614284,
+                "dyPx": 53,
+                "anim": 3,
+                "subject": "self",
+                "at": 32122.700000000186
+              },
+              "others": {
+                "count": 0,
+                "maxPx": null,
+                "dyPx": null,
+                "anim": null,
+                "subject": null,
+                "at": null
+              }
+            },
+            "negativeDelay": {
+              "count": 0,
+              "measuring": 0,
+              "minMs": null,
+              "minSinceResetMs": null,
+              "minAt": null
+            }
+          },
+          "excluded": {
+            "spawn": 0,
+            "teleport": 0,
+            "welcome": 1,
+            "mapEnter": 1
+          },
+          "excludedInWindow": {
+            "spawn": 0,
+            "teleport": 0,
+            "realSpawns": 0,
+            "realTeleports": 0
+          },
+          "events": {
+            "welcomes": 1,
+            "mapEnters": 1
+          },
+          "driftOthers": {
+            "count": 7340,
+            "min": 0,
+            "max": 0,
+            "mean": 0,
+            "p05": 0,
+            "p50": 0,
+            "p95": 0,
+            "over": 0
+          }
+        },
+        "B": {
+          "extras": {
+            "starved": {
+              "frames": 0,
+              "stretches": 0,
+              "longestMs": 0,
+              "longestAt": null
+            },
+            "driftAirPx": {
+              "self": {
+                "count": 0,
+                "maxPx": null,
+                "dyPx": null,
+                "anim": null,
+                "subject": null,
+                "at": null
+              },
+              "others": {
+                "count": 2789,
+                "maxPx": 72.1273194358472,
+                "dyPx": 65.5179716796356,
+                "anim": 2,
+                "subject": 1,
+                "at": 70197.5
+              }
+            },
+            "negativeDelay": {
+              "count": 0,
+              "measuring": 0,
+              "minMs": null,
+              "minSinceResetMs": null,
+              "minAt": null
+            }
+          },
+          "excluded": {
+            "spawn": 0,
+            "teleport": 0,
+            "welcome": 1,
+            "mapEnter": 1
+          },
+          "excludedInWindow": {
+            "spawn": 0,
+            "teleport": 0,
+            "realSpawns": 0,
+            "realTeleports": 0
+          },
+          "events": {
+            "welcomes": 1,
+            "mapEnters": 1
+          },
+          "driftOthers": {
+            "count": 4466,
+            "min": 0,
+            "max": 31.504032226521872,
+            "mean": 10.155440381573738,
+            "p05": 0.125,
+            "p50": 9.875,
+            "p95": 22.125,
+            "over": 0
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+# DW_REPEAT=10 pnpm --filter @dw/server exec vitest run --config vitest.int.config.mts test/reconnect.int-spec.ts test/persistence.int-spec.ts
+# (script ⟨SP⟩/int10.sh qua khoá máy; HEAD ed5806d; 18/12 12:14:31–12:20:51, mã thoát 0 theo int10-progress.txt).
+# Ca lặp theo DW_REPEAT (×10): reconnect 1, 2; persistence (a)(b), (c). Các ca khác chạy 1 lần. Vitest chỉ in riêng test chậm hơn 300 ms,
+# nên ca 7, 8 của reconnect không có dòng riêng; dòng "Tests 16 passed" là tổng.
+
+ RUN  v3.2.7 D:/nro/apps/server
+
+ ✓ test/reconnect.int-spec.ts (10 tests) 197418ms
+   ✓ LINKDEAD và resume > 1. nhảy rồi mất transport: rơi + cờ LINKDEAD với người khác, resume ở giây 5 (×10)  59466ms
+   ✓ LINKDEAD và resume > 2. hết grace → gỡ ở 10 000–10 300 ms, DB = RAM ≤ 1 s, presence xoá, nối lại là đăng nhập mới (×10)  108739ms
+   ✓ D-39 khi LINKDEAD > 3. rơi xuống hố → spawn default của cùng khu, vẫn LINKDEAD, không transfer; resume ở spawn default  546ms
+   ✓ D-39 khi LINKDEAD > 4. rơi vào cổng khi LINKDEAD → cổng bị bỏ qua, map không đổi  2167ms
+   ✓ các ngả khác > 5. mất socket lúc LOADING sau cổng → không hiện ở map đích; resume ở map đích + spawn đang chờ (A-286)  2832ms
+   ✓ các ngả khác > 6. message 2 KB → transport đóng, log PAYLOAD_TOO_LARGE, entity LINKDEAD (không gỡ) (TC-P1-AC-04)  1178ms
+   ✓ các ngả khác > 9. access token hết hạn giữa phiên không ngắt; nối lại bằng token đó → AUTH_EXPIRED, token mới → resume  9286ms
+   ✓ mất mạng im lặng (SOCKET_PING_INTERVAL_MS=1000, SOCKET_PING_TIMEOUT_MS=1000) > 10. TcpProxy.freeze → ping timeout ≤ 3 s → LINKDEAD, người khác thấy cờ, gỡ sau 10 000–10 300 ms  12183ms
+stdout | test/persistence.int-spec.ts > autosave (AUTOSAVE_INTERVAL_MS=1000) > NT1-31: ghi ~1 s một lần, không bao giờ trong tick, DB trễ RAM ≤ 286 px; đứng yên thì không ghi nữa
+[chẩn đoán] autosave +ms 486,1480,2487,3473 giữ 3605
+
+stdout | test/persistence.int-spec.ts > PostgreSQL không sẵn sàng (AR-13, AR-14; qua TcpProxy) > chết lúc chơi: không kick, save_failed; rời rồi nối lại → INTERNAL; DB có lại → lưu, vào lại đúng chỗ
+[chẩn đoán] nối lại khi DB chết: INTERNAL sau 2049 ms
+
+ ✓ test/persistence.int-spec.ts (6 tests) 168501ms
+   ✓ autosave (AUTOSAVE_INTERVAL_MS=1000) > NT1-31: ghi ~1 s một lần, không bao giờ trong tick, DB trễ RAM ≤ 286 px; đứng yên thì không ghi nữa  7351ms
+   ✓ lưu khi rời và khi hết grace (NT1-51) > (a)(b) rời ở windy_meadow → DB ≤ 1 s, vào lại đúng map (×10)  19563ms
+   ✓ lưu khi rời và khi hết grace (NT1-51) > (c) mất mạng, hết grace → lưu ≤ 1 s sau khi gỡ (×10)  119346ms
+   ✓ tắt server êm trong tiến trình (ARCHITECTURE.md mục 8.6) > notice → chat system → kicked → ngắt; gói sau notice bị từ chối; lưu cả ba; presence, audit  1632ms
+   ✓ PostgreSQL không sẵn sàng (AR-13, AR-14; qua TcpProxy) > chết lúc tắt: close trong [10 s, 15 s), unsaved_on_shutdown, vẫn kick, dòng DB không đổi  13785ms
+   ✓ PostgreSQL không sẵn sàng (AR-13, AR-14; qua TcpProxy) > chết lúc chơi: không kick, save_failed; rời rồi nối lại → INTERNAL; DB có lại → lưu, vào lại đúng chỗ  6158ms
+
+ Test Files  2 passed (2)
+      Tests  16 passed (16)
+   Start at  12:14:34
+   Duration  377.06s (transform 1.05s, setup 95ms, collect 7.54s, tests 365.92s, environment 1ms, prepare 484ms)
+

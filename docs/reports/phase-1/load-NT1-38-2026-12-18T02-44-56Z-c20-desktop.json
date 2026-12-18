@@ -1,0 +1,1616 @@
+{
+  "schema": "dw-load-report/1",
+  "tool": {
+    "package": "@dw/load-bot",
+    "version": "0.1.0"
+  },
+  "args": {
+    "count": 20,
+    "map": "dawn_village",
+    "durationSec": 300,
+    "spreadPx": 600,
+    "seed": 1,
+    "warmupSec": 10,
+    "rampMs": 250,
+    "pollMs": 1000,
+    "chatEverySec": 30,
+    "observer": "desktop",
+    "cpuThrottle": 4,
+    "server": null,
+    "client": null,
+    "out": null,
+    "headed": false
+  },
+  "band": {
+    "mapId": "dawn_village",
+    "center": 400,
+    "min": 100,
+    "max": 700,
+    "clamped": false
+  },
+  "environment": {
+    "os": "Windows_NT 10.0.26300 x64",
+    "node": "v22.13.0",
+    "gitHead": "ed5806d",
+    "serverUrl": "http://localhost:3000",
+    "clientUrl": "http://localhost:5173",
+    "serverVersion": "0.1.0",
+    "startedAt": "2026-12-18T02:44:56.553Z",
+    "endedAt": "2026-12-18T02:50:19.244Z"
+  },
+  "phases": [
+    {
+      "name": "preflight",
+      "startMs": 52,
+      "durationMs": 75
+    },
+    {
+      "name": "ramp",
+      "startMs": 127,
+      "durationMs": 6404
+    },
+    {
+      "name": "gather",
+      "startMs": 6532,
+      "durationMs": 257
+    },
+    {
+      "name": "observer",
+      "startMs": 6789,
+      "durationMs": 4296
+    },
+    {
+      "name": "warmup",
+      "startMs": 11085,
+      "durationMs": 10001
+    },
+    {
+      "name": "window",
+      "startMs": 21086,
+      "durationMs": 301040
+    }
+  ],
+  "server": {
+    "samples": 300,
+    "pollFailures": 0,
+    "windows": [
+      {
+        "windowMs": 10059.472500000003,
+        "tickHz": 19.98116700453229,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 7039.624071928695,
+        "bytesRecvPerClientPerSec": 753.6606488489896,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10038.766599999995,
+        "tickHz": 20.022380040193394,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6631.942594374473,
+        "bytesRecvPerClientPerSec": 753.7873465546293,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10075.1417,
+        "tickHz": 19.95009162005136,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6781.79283667284,
+        "bytesRecvPerClientPerSec": 751.1462356807115,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10027.117700000003,
+        "tickHz": 20.045640832559485,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6660.542901480821,
+        "bytesRecvPerClientPerSec": 768.411482888287,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10056.511700000003,
+        "tickHz": 19.987049783872866,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6691.523160300291,
+        "bytesRecvPerClientPerSec": 772.8941485365185,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10022.592399999994,
+        "tickHz": 19.95491705319675,
+        "ran": 200,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6320.3921458199075,
+        "bytesRecvPerClientPerSec": 774.8684338585372,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10071.265500000009,
+        "tickHz": 20.05706234236401,
+        "ran": 202,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6845.037545300577,
+        "bytesRecvPerClientPerSec": 771.610602271902,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10046.348399999988,
+        "tickHz": 20.00726950699821,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6658.9037133797565,
+        "bytesRecvPerClientPerSec": 771.8085053527664,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10006.118100000007,
+        "tickHz": 19.987771281652158,
+        "ran": 200,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6716.728733431701,
+        "bytesRecvPerClientPerSec": 775.1019753366604,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10042.479599999991,
+        "tickHz": 20.014977177548875,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 7023.549955018781,
+        "bytesRecvPerClientPerSec": 773.7796815307101,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10046.035499999998,
+        "tickHz": 19.90835091116292,
+        "ran": 200,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 7071.33248163987,
+        "bytesRecvPerClientPerSec": 774.0603838437665,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10017.038700000005,
+        "tickHz": 20.0658104675187,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6840.691969222002,
+        "bytesRecvPerClientPerSec": 774.7608605934109,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10047.013800000015,
+        "tickHz": 20.005944452868146,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6385.815947857147,
+        "bytesRecvPerClientPerSec": 773.3546421429966,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10041.134499999986,
+        "tickHz": 20.0176583632059,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6747.525344253629,
+        "bytesRecvPerClientPerSec": 773.3332181879302,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10053.2604,
+        "tickHz": 19.993513746048,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6380.948148257797,
+        "bytesRecvPerClientPerSec": 771.6946851438993,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10069.4369,
+        "tickHz": 19.9613942662474,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6528.737896526724,
+        "bytesRecvPerClientPerSec": 771.0082624003614,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10043.986900000018,
+        "tickHz": 20.01197353214386,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6857.602200443574,
+        "bytesRecvPerClientPerSec": 773.5118468884931,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10036.002099999983,
+        "tickHz": 20.0278953708071,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6603.393064920422,
+        "bytesRecvPerClientPerSec": 773.572120772219,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10047.262099999993,
+        "tickHz": 20.005450041957218,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6887.448472156394,
+        "bytesRecvPerClientPerSec": 776.6105279377061,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10014.092100000009,
+        "tickHz": 19.97185546156499,
+        "ran": 200,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6679.235174048023,
+        "bytesRecvPerClientPerSec": 773.1343009355908,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10034.870900000009,
+        "tickHz": 20.030153053588343,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6408.946664271693,
+        "bytesRecvPerClientPerSec": 773.872864245244,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10039.670400000003,
+        "tickHz": 19.920972704442562,
+        "ran": 200,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6693.385168539153,
+        "bytesRecvPerClientPerSec": 775.2957991244767,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10071.97099999999,
+        "tickHz": 20.055657427925496,
+        "ran": 202,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6945.365888118944,
+        "bytesRecvPerClientPerSec": 772.0671649310779,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10054.416999999987,
+        "tickHz": 19.991213811800353,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6938.840909423216,
+        "bytesRecvPerClientPerSec": 771.2649124876235,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10024.406300000031,
+        "tickHz": 19.951306243443003,
+        "ran": 200,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6602.628284472921,
+        "bytesRecvPerClientPerSec": 775.8065432762833,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10052.96359999996,
+        "tickHz": 19.99410402719461,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6676.429700979418,
+        "bytesRecvPerClientPerSec": 774.7774520748836,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10064.771899999992,
+        "tickHz": 20.070002778701834,
+        "ran": 202,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6792.896357735871,
+        "bytesRecvPerClientPerSec": 773.8069529613952,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10048.146300000022,
+        "tickHz": 20.003689635768893,
+        "ran": 201,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6863.72987072865,
+        "bytesRecvPerClientPerSec": 773.5423464790344,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      },
+      {
+        "windowMs": 10017.880600000033,
+        "tickHz": 19.96430262904105,
+        "ran": 200,
+        "skipped": 0,
+        "slow": 0,
+        "overrun": 0,
+        "p99Ok": true,
+        "bytesSentPerClientPerSec": 6671.960610301635,
+        "bytesRecvPerClientPerSec": 772.4664027714812,
+        "inputQueueDepthP95": 1,
+        "inputQueueDropped": 0,
+        "snapshotsSkipped": 0
+      }
+    ],
+    "whole": {
+      "windowMs": 300014.4434,
+      "tickHz": 19.999037153022613,
+      "ran": 6000,
+      "skipped": 0,
+      "slow": 0,
+      "overrun": 0,
+      "p99Ok": true,
+      "bytesSentPerClientPerSec": 6720.887536220975,
+      "bytesRecvPerClientPerSec": 771.2160446637762,
+      "inputQueueDepthP95": 1,
+      "inputQueueDropped": 0,
+      "snapshotsSkipped": 0
+    },
+    "tickHzWindows": {
+      "count": 29,
+      "min": 19.90835091116292,
+      "p05": 19.920972704442562,
+      "p50": 20.003689635768893,
+      "p95": 20.0658104675187,
+      "max": 20.070002778701834,
+      "mean": 20
+    },
+    "tickMsP99Endpoint": {
+      "count": 300,
+      "min": 4.72,
+      "p05": 5.77,
+      "p50": 7.02,
+      "p95": 10.66,
+      "max": 14.05,
+      "mean": 7.4
+    },
+    "cpuPercentOfOneCore": 12.9,
+    "rssMaxBytes": 164585472,
+    "heapUsedMaxBytes": 61921328,
+    "socketsMax": 21,
+    "entitiesByRoom": {
+      "map:dawn_village:1": 21
+    }
+  },
+  "bots": {
+    "count": 20,
+    "entered": 20,
+    "perBot": [
+      {
+        "index": 1,
+        "username": "bot001",
+        "eid": 1,
+        "bot": {
+          "down": 2015749,
+          "up": 230815
+        },
+        "server": {
+          "down": 2015749,
+          "up": 230815
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6718.939368687711,
+        "upPerSec": 769.3576880770642,
+        "downPerSecMax1s": 7812,
+        "upPerSecMax1s": 884,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.86,
+        "chat": {
+          "sent": 6,
+          "ok": 6,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 2,
+        "username": "bot002",
+        "eid": 2,
+        "bot": {
+          "down": 2016576,
+          "up": 231159
+        },
+        "server": {
+          "down": 2016576,
+          "up": 231159
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6721.695943468551,
+        "upPerSec": 770.5043165227826,
+        "downPerSecMax1s": 8184,
+        "upPerSecMax1s": 877,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.824,
+        "chat": {
+          "sent": 9,
+          "ok": 9,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 3,
+        "username": "bot003",
+        "eid": 3,
+        "bot": {
+          "down": 2012320,
+          "up": 231309
+        },
+        "server": {
+          "down": 2012320,
+          "up": 231309
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6707.509749675011,
+        "upPerSec": 771.0042998566714,
+        "downPerSecMax1s": 8124,
+        "upPerSecMax1s": 877,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.904,
+        "chat": {
+          "sent": 9,
+          "ok": 9,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 4,
+        "username": "bot004",
+        "eid": 4,
+        "bot": {
+          "down": 2016912,
+          "up": 231328
+        },
+        "server": {
+          "down": 2016912,
+          "up": 231328
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6722.815906136462,
+        "upPerSec": 771.067631078964,
+        "downPerSecMax1s": 8238,
+        "upPerSecMax1s": 916,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.823,
+        "chat": {
+          "sent": 10,
+          "ok": 10,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 5,
+        "username": "bot005",
+        "eid": 5,
+        "bot": {
+          "down": 2019102,
+          "up": 232572
+        },
+        "server": {
+          "down": 2019102,
+          "up": 232572
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6730.115662811239,
+        "upPerSec": 775.2141595280158,
+        "downPerSecMax1s": 8231,
+        "upPerSecMax1s": 903,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.813,
+        "chat": {
+          "sent": 20,
+          "ok": 20,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 6,
+        "username": "bot006",
+        "eid": 6,
+        "bot": {
+          "down": 2015657,
+          "up": 231308
+        },
+        "server": {
+          "down": 2015657,
+          "up": 231308
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6718.632712242926,
+        "upPerSec": 771.0009666344455,
+        "downPerSecMax1s": 8237,
+        "upPerSecMax1s": 965,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.839,
+        "chat": {
+          "sent": 7,
+          "ok": 7,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 7,
+        "username": "bot007",
+        "eid": 7,
+        "bot": {
+          "down": 2017194,
+          "up": 231496
+        },
+        "server": {
+          "down": 2017194,
+          "up": 231496
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6723.755874804174,
+        "upPerSec": 771.6276124129196,
+        "downPerSecMax1s": 8300,
+        "upPerSecMax1s": 887,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.84,
+        "chat": {
+          "sent": 11,
+          "ok": 11,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 8,
+        "username": "bot008",
+        "eid": 8,
+        "bot": {
+          "down": 2015314,
+          "up": 231663
+        },
+        "server": {
+          "down": 2015314,
+          "up": 231663
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6717.489417019433,
+        "upPerSec": 772.1842605246492,
+        "downPerSecMax1s": 8150,
+        "upPerSecMax1s": 876,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.844,
+        "chat": {
+          "sent": 13,
+          "ok": 13,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 9,
+        "username": "bot009",
+        "eid": 9,
+        "bot": {
+          "down": 2016347,
+          "up": 231385
+        },
+        "server": {
+          "down": 2016347,
+          "up": 231385
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6720.932635578814,
+        "upPerSec": 771.2576247458418,
+        "downPerSecMax1s": 8157,
+        "upPerSecMax1s": 880,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.815,
+        "chat": {
+          "sent": 10,
+          "ok": 10,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 10,
+        "username": "bot010",
+        "eid": 10,
+        "bot": {
+          "down": 2012102,
+          "up": 231286
+        },
+        "server": {
+          "down": 2012102,
+          "up": 231286
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6706.7831072297595,
+        "upPerSec": 770.9276357454752,
+        "downPerSecMax1s": 8172,
+        "upPerSecMax1s": 912,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.826,
+        "chat": {
+          "sent": 8,
+          "ok": 8,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 11,
+        "username": "bot011",
+        "eid": 11,
+        "bot": {
+          "down": 2011683,
+          "up": 230808
+        },
+        "server": {
+          "down": 2011683,
+          "up": 230808
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6705.386487117096,
+        "upPerSec": 769.3343555214826,
+        "downPerSecMax1s": 8196,
+        "upPerSecMax1s": 928,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.822,
+        "chat": {
+          "sent": 5,
+          "ok": 5,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 12,
+        "username": "bot012",
+        "eid": 12,
+        "bot": {
+          "down": 2013087,
+          "up": 231612
+        },
+        "server": {
+          "down": 2013087,
+          "up": 231612
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6710.066331122296,
+        "upPerSec": 772.014266191127,
+        "downPerSecMax1s": 8176,
+        "upPerSecMax1s": 990,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.807,
+        "chat": {
+          "sent": 15,
+          "ok": 15,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 13,
+        "username": "bot013",
+        "eid": 13,
+        "bot": {
+          "down": 2012743,
+          "up": 230534
+        },
+        "server": {
+          "down": 2012743,
+          "up": 230534
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6708.919702676578,
+        "upPerSec": 768.421052631579,
+        "downPerSecMax1s": 8222,
+        "upPerSecMax1s": 893,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.797,
+        "chat": {
+          "sent": 4,
+          "ok": 4,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 14,
+        "username": "bot014",
+        "eid": 14,
+        "bot": {
+          "down": 2009713,
+          "up": 231429
+        },
+        "server": {
+          "down": 2009713,
+          "up": 231429
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6698.820039332022,
+        "upPerSec": 771.4042865237826,
+        "downPerSecMax1s": 8102,
+        "upPerSecMax1s": 933,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.85,
+        "chat": {
+          "sent": 9,
+          "ok": 9,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 15,
+        "username": "bot015",
+        "eid": 15,
+        "bot": {
+          "down": 2009840,
+          "up": 231304
+        },
+        "server": {
+          "down": 2009840,
+          "up": 231304
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6699.243358554715,
+        "upPerSec": 770.9876337455419,
+        "downPerSecMax1s": 8102,
+        "upPerSecMax1s": 881,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.856,
+        "chat": {
+          "sent": 12,
+          "ok": 12,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 16,
+        "username": "bot016",
+        "eid": 16,
+        "bot": {
+          "down": 2011935,
+          "up": 231704
+        },
+        "server": {
+          "down": 2011935,
+          "up": 231704
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6706.226459118029,
+        "upPerSec": 772.3209226359122,
+        "downPerSecMax1s": 8187,
+        "upPerSecMax1s": 880,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.805,
+        "chat": {
+          "sent": 11,
+          "ok": 11,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 17,
+        "username": "bot017",
+        "eid": 17,
+        "bot": {
+          "down": 2011072,
+          "up": 231968
+        },
+        "server": {
+          "down": 2011072,
+          "up": 231968
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6703.349888337056,
+        "upPerSec": 773.2008933035565,
+        "downPerSecMax1s": 8122,
+        "upPerSecMax1s": 896,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.83,
+        "chat": {
+          "sent": 16,
+          "ok": 16,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 18,
+        "username": "bot018",
+        "eid": 18,
+        "bot": {
+          "down": 2008939,
+          "up": 231453
+        },
+        "server": {
+          "down": 2008939,
+          "up": 231453
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6696.2401253291555,
+        "upPerSec": 771.4842838572048,
+        "downPerSecMax1s": 8145,
+        "upPerSecMax1s": 901,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.86,
+        "chat": {
+          "sent": 7,
+          "ok": 7,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 19,
+        "username": "bot019",
+        "eid": 19,
+        "bot": {
+          "down": 2013654,
+          "up": 231758
+        },
+        "server": {
+          "down": 2013654,
+          "up": 231758
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6711.956268124396,
+        "upPerSec": 772.5009166361122,
+        "downPerSecMax1s": 8170,
+        "upPerSecMax1s": 906,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.817,
+        "chat": {
+          "sent": 15,
+          "ok": 15,
+          "rejected": 0
+        }
+      },
+      {
+        "index": 20,
+        "username": "bot020",
+        "eid": 20,
+        "bot": {
+          "down": 2015690,
+          "up": 231699
+        },
+        "server": {
+          "down": 2015690,
+          "up": 231699
+        },
+        "relDiff": {
+          "down": 0,
+          "up": 0
+        },
+        "downPerSec": 6718.742708576381,
+        "upPerSec": 772.3042565247825,
+        "downPerSecMax1s": 8092,
+        "upPerSecMax1s": 918,
+        "snapshotsPerSec": 20,
+        "movingFraction": 0.779,
+        "chat": {
+          "sent": 13,
+          "ok": 13,
+          "rejected": 0
+        }
+      }
+    ],
+    "downPerSec": {
+      "count": 20,
+      "min": 6696.2401253291555,
+      "p05": 6696.2401253291555,
+      "p50": 6710.066331122296,
+      "p95": 6723.755874804174,
+      "max": 6730.115662811239,
+      "mean": 6712.4
+    },
+    "upPerSec": {
+      "count": 20,
+      "min": 768.421052631579,
+      "p05": 768.421052631579,
+      "p50": 771.2576247458418,
+      "p95": 773.2008933035565,
+      "max": 775.2141595280158,
+      "mean": 771.4
+    },
+    "snapshotsPerSec": {
+      "count": 20,
+      "min": 20,
+      "p05": 20,
+      "p50": 20,
+      "p95": 20,
+      "max": 20,
+      "mean": 20
+    },
+    "incidents": [],
+    "socketErrors": {}
+  },
+  "agreement": {
+    "botsMatched": 20,
+    "down": {
+      "server": 40275629,
+      "bots": 40275629,
+      "relDiff": 0
+    },
+    "up": {
+      "server": 4628590,
+      "bots": 4628590,
+      "relDiff": 0
+    },
+    "perBotMaxRelDiff": {
+      "down": 0,
+      "up": 0
+    }
+  },
+  "observer": {
+    "profile": "desktop",
+    "channel": "chromium",
+    "headless": true,
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "deviceScaleFactor": 1,
+    "isMobile": false,
+    "hasTouch": false,
+    "cpuThrottle": 1,
+    "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "username": "loadobserver",
+    "characterName": "QuanSat",
+    "eid": 21,
+    "instanceId": "dawn_village:1",
+    "samples": 301,
+    "missedSamples": 0,
+    "lost": false,
+    "windowMs": 300009,
+    "lastSampleBeforeEndMs": 1,
+    "inactiveSamples": 0,
+    "fps": {
+      "count": 300,
+      "min": 57.95108535509438,
+      "p05": 59.10047080031651,
+      "p50": 59.98200539839166,
+      "p95": 60.73882306084966,
+      "max": 61.012202440499465,
+      "mean": 59.9,
+      "threshold": 55,
+      "below": 0,
+      "resets": 0,
+      "gaps": 0,
+      "pass": true
+    },
+    "clientFps": {
+      "count": 301,
+      "min": 58.479532163721096,
+      "p05": 59.41770647648617,
+      "p50": 60.01574183390166,
+      "p95": 60.07484735077568,
+      "max": 60.25286448047577,
+      "mean": 59.9
+    },
+    "inView": {
+      "count": 301,
+      "min": 20,
+      "p05": 20,
+      "p50": 20,
+      "p95": 20,
+      "max": 20,
+      "mean": 20
+    },
+    "heapBytes": {
+      "start": 46492393,
+      "end": 38774120,
+      "max": 58841573,
+      "slopeMbPerMin": -1.4721334404882815
+    },
+    "serverBytes": {
+      "down": 2068001,
+      "up": 230305
+    },
+    "smoothness": {
+      "sinceMs": 2484.7999999998137,
+      "measuring": true,
+      "frames": 18561,
+      "interpDelayMs": {
+        "count": 6192,
+        "min": 65.29990234366778,
+        "max": 99.60004882839257,
+        "mean": 91.00464585562902,
+        "p05": 82.5,
+        "p50": 91.5,
+        "p95": 97.5,
+        "over": 2
+      },
+      "interpDelayFrameMs": {
+        "count": 18561,
+        "min": 18.700048828031868,
+        "max": 99.00009765615323,
+        "mean": 63.51680038423542,
+        "p05": 40.5,
+        "p50": 63.5,
+        "p95": 85.5,
+        "over": 11906
+      },
+      "stepPx": {
+        "self": {
+          "count": 18561,
+          "min": 0,
+          "max": 0,
+          "mean": 0,
+          "p05": 0,
+          "p50": 0,
+          "p95": 0,
+          "over": 0
+        },
+        "others": {
+          "count": 371220,
+          "min": 0,
+          "max": 24.51709509913673,
+          "mean": 3.371877173186518,
+          "p05": 0.125,
+          "p50": 3.625,
+          "p95": 8.375,
+          "over": 0
+        }
+      },
+      "driftPx": {
+        "self": {
+          "count": 18561,
+          "min": 0,
+          "max": 0,
+          "mean": 0,
+          "p05": 0,
+          "p50": 0,
+          "p95": 0,
+          "over": 0
+        },
+        "others": {
+          "count": 267257,
+          "min": 0,
+          "max": 31.636000000162312,
+          "mean": 8.949619413781992,
+          "p05": 0.125,
+          "p50": 9.375,
+          "p95": 18.125,
+          "over": 0
+        }
+      },
+      "fps": {
+        "count": 306,
+        "min": 58.479532163721096,
+        "max": 60.25286448047577,
+        "mean": 59.94512985706637,
+        "p05": 59.5,
+        "p50": 60.25286448047577,
+        "p95": 60.25286448047577,
+        "over": 0
+      },
+      "excluded": {
+        "spawn": 0,
+        "teleport": 0,
+        "welcome": 1,
+        "mapEnter": 1
+      },
+      "modes": {
+        "interp": 314597,
+        "hold": 56623,
+        "extrap": 0,
+        "snap": 0
+      },
+      "violations": [
+        {
+          "metric": "delay",
+          "subject": "self",
+          "value": 65.29990234366778,
+          "frame": 14580,
+          "now": 245685.2999999998
+        },
+        {
+          "metric": "delay",
+          "subject": "self",
+          "value": 67.20009765631403,
+          "frame": 15213,
+          "now": 256233.39999999944
+        }
+      ],
+      "extras": {
+        "starved": {
+          "frames": 0,
+          "stretches": 0,
+          "longestMs": 0,
+          "longestAt": null
+        },
+        "driftAirPx": {
+          "self": {
+            "count": 0,
+            "maxPx": null,
+            "dyPx": null,
+            "anim": null,
+            "subject": null,
+            "at": null
+          },
+          "others": {
+            "count": 103963,
+            "maxPx": 66.14800000033938,
+            "dyPx": 66.14800000033938,
+            "anim": 4,
+            "subject": 11,
+            "at": 225554.09999999963
+          }
+        },
+        "negativeDelay": {
+          "count": 0,
+          "measuring": 0,
+          "minMs": null,
+          "minSinceResetMs": null,
+          "minAt": null
+        }
+      }
+    },
+    "smoothnessSummary": {
+      "driftOthersMaxPx": 31.636000000162312,
+      "driftOthersP95Px": 18.125,
+      "fpsMin": 58.479532163721096
+    }
+  },
+  "machine": {
+    "cpuCount": 8,
+    "cpuModel": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+    "totalMemMb": 16178,
+    "busyPercent": {
+      "count": 160,
+      "min": 19,
+      "p05": 22,
+      "p50": 28.2,
+      "p95": 35.7,
+      "max": 80.8,
+      "mean": 28.9
+    },
+    "freeMemMbMin": 5062
+  },
+  "verdict": {
+    "pass": true,
+    "exitCode": 0,
+    "criteria": {
+      "NT1-38": {
+        "status": "pass",
+        "acceptanceCommand": "pnpm bots --count 20 --map dawn_village --duration 300 --spread 600",
+        "matchesAcceptanceCommand": true,
+        "checks": [
+          "tick-hz-windows",
+          "tick-hz-mean",
+          "tick-p99",
+          "down-bots",
+          "down-server",
+          "up-bots",
+          "up-server",
+          "bots-dropped",
+          "bots-connect-errors",
+          "observer-connected",
+          "renderer-gpu",
+          "observer-coverage",
+          "fps-windows",
+          "in-view"
+        ]
+      },
+      "NT1-37": {
+        "status": "not-applicable",
+        "acceptanceCommand": "pnpm bots --count 30 --map dawn_village --duration 300 --spread 600 --observer mobile",
+        "matchesAcceptanceCommand": false,
+        "checks": []
+      },
+      "P1-35": {
+        "status": "pass",
+        "acceptanceCommand": "pnpm bots --count 20 --map dawn_village --duration 300 --spread 600",
+        "matchesAcceptanceCommand": true,
+        "checks": [
+          "agree-down",
+          "agree-up",
+          "agree-down-per-bot",
+          "agree-up-per-bot"
+        ]
+      }
+    },
+    "checks": [
+      {
+        "id": "tick-hz-windows",
+        "criterion": "NT1-38",
+        "label": "tick Hz mọi cửa sổ 10 s (cửa sổ dài hơn vì lỡ lần đọc metrics → thiếu số đo)",
+        "value": "19.91–20.07",
+        "limit": "19–21, mỗi cửa sổ ≤ 12000 ms",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "tick-hz-mean",
+        "criterion": "NT1-38",
+        "label": "tick Hz trung bình cả cửa sổ đo",
+        "value": 19.999037153022613,
+        "limit": "19–21",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "tick-p99",
+        "criterion": "NT1-38",
+        "label": "thời gian tick p99 cả cửa sổ đo (số tick > 25 ms / số tick)",
+        "value": "0/6000",
+        "limit": "p99 ≤ 25 ms ⇔ số tick chậm ≤ floor(số tick / 100)",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "down-bots",
+        "criterion": "NT1-38",
+        "label": "B/s xuống mỗi bot, lớn nhất (bot đếm)",
+        "value": 6730.115662811239,
+        "limit": "≤ 20480",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "down-server",
+        "criterion": "NT1-38",
+        "label": "B/s xuống mỗi client-giây (server đếm)",
+        "value": 6720.887536220975,
+        "limit": "≤ 20480",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "up-bots",
+        "criterion": "NT1-38",
+        "label": "B/s lên mỗi bot, lớn nhất (bot đếm, A-34)",
+        "value": 775.2141595280158,
+        "limit": "≤ 3072",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "up-server",
+        "criterion": "NT1-38",
+        "label": "B/s lên mỗi client-giây (server đếm, A-34)",
+        "value": 771.2160446637762,
+        "limit": "≤ 3072",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "bots-dropped",
+        "criterion": "NT1-38",
+        "label": "bot bị ngắt hoặc bị kick",
+        "value": 0,
+        "limit": "= 0",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "bots-connect-errors",
+        "criterion": "NT1-38",
+        "label": "bot lỗi kết nối",
+        "value": 0,
+        "limit": "= 0",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "observer-connected",
+        "criterion": "NT1-38",
+        "label": "lần đọc trình quan sát không ở trạng thái active hoặc đọc lỗi (trang sập/đóng thì trượt)",
+        "value": 0,
+        "limit": "= 0, trang không sập/đóng",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "renderer-gpu",
+        "criterion": "NT1-38",
+        "label": "trình dựng hình WebGL của trình quan sát",
+        "value": "ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "limit": "không phải dựng bằng CPU (A-353)",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "observer-coverage",
+        "criterion": "NT1-38",
+        "label": "lần đọc trình quan sát giữ được; lần cuối cách lúc hết cửa sổ (ms)",
+        "value": "301; 1",
+        "limit": "≥ 299; ≤ 2000",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "fps-windows",
+        "criterion": "NT1-38",
+        "label": "FPS mọi cửa sổ 1 s (min; p05, trung bình trong báo cáo)",
+        "value": 57.95108535509438,
+        "limit": "mọi cửa sổ ≥ 55",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "in-view",
+        "criterion": "NT1-38",
+        "label": "người chơi khác trong khung hình (trung vị)",
+        "value": 20,
+        "limit": "≥ 20",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "agree-down",
+        "criterion": "P1-35",
+        "label": "chênh byte xuống server và bot, tổng (%)",
+        "value": 0,
+        "limit": "≤ 5 %",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "agree-up",
+        "criterion": "P1-35",
+        "label": "chênh byte lên server và bot, tổng (%)",
+        "value": 0,
+        "limit": "≤ 5 %",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "agree-down-per-bot",
+        "criterion": "P1-35",
+        "label": "chênh byte xuống lớn nhất của một bot (%)",
+        "value": 0,
+        "limit": "≤ 5 %",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "agree-up-per-bot",
+        "criterion": "P1-35",
+        "label": "chênh byte lên lớn nhất của một bot (%)",
+        "value": 0,
+        "limit": "≤ 5 %",
+        "pass": true,
+        "gate": true
+      },
+      {
+        "id": "info-overrun",
+        "criterion": "info",
+        "label": "tick > 50 ms (QA PERF-06)",
+        "value": 0,
+        "limit": "= 0",
+        "pass": true,
+        "gate": false
+      },
+      {
+        "id": "info-input-queue-p95",
+        "criterion": "info",
+        "label": "độ sâu hàng đợi input p95 (QA PERF-08)",
+        "value": 1,
+        "limit": "≤ 1",
+        "pass": true,
+        "gate": false
+      },
+      {
+        "id": "info-snapshots-per-sec",
+        "criterion": "info",
+        "label": "snapshot/s mỗi bot, nhỏ nhất",
+        "value": 20,
+        "limit": "≥ 19",
+        "pass": true,
+        "gate": false
+      },
+      {
+        "id": "info-socket-errors",
+        "criterion": "info",
+        "label": "event `error` bot nhận",
+        "value": 0,
+        "limit": "= 0",
+        "pass": true,
+        "gate": false
+      },
+      {
+        "id": "info-poll-failures",
+        "criterion": "info",
+        "label": "lần đọc metrics lỗi",
+        "value": 0,
+        "limit": "= 0",
+        "pass": true,
+        "gate": false
+      }
+    ]
+  },
+  "aborted": null
+}

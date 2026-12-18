@@ -1,0 +1,35 @@
+Kiểm dọn dẹp (chỉ đọc), Git Bash, 2026-12-18T11:45:06+07:00. Chỉ ghi mục liên quan tới dự án.
+
+$ netstat -ano | grep LISTENING | grep -E ':(3000|3001|5173|5180|5432|6379|1025|8025) '
+ TCP 127.0.0.1:1025 0.0.0.0:0 LISTENING 12640
+ TCP 127.0.0.1:5432 0.0.0.0:0 LISTENING 12640
+ TCP 127.0.0.1:6379 0.0.0.0:0 LISTENING 12640
+ TCP 127.0.0.1:8025 0.0.0.0:0 LISTENING 12640
+(không có dòng nào cho 3000, 3001, 5173, 5180: các cổng đó trống)
+
+$ docker ps -a --filter name=dragonworld --format '{{.Names}} {{.Status}}'; docker ps -a --filter name=dwdemo --format '{{.Names}} {{.Status}}'  (dòng dwdemo rỗng)
+dragonworld-postgres-1 Up 2 hours (healthy)
+dragonworld-redis-1 Up 2 hours (healthy)
+dragonworld-mailpit-1 Up 2 hours (healthy)
+
+$ docker volume ls --filter name=dwdemo -q; docker network ls --filter name=dwdemo -q  (rỗng = không còn)
+(hết)
+
+$ ls -d /d/dwdemo
+ls: cannot access '/d/dwdemo': No such file or directory
+
+$ tasklist //FI "IMAGENAME eq chrome-headless-shell.exe" //NH; tasklist //FI "IMAGENAME eq chrome.exe" //NH
+INFO: No tasks are running which match the specified criteria.
+INFO: No tasks are running which match the specified criteria.
+
+$ docker exec dragonworld-postgres-1 psql -U dw -d dragonworld_test -At -c "select 'accounts', count(*) from accounts union all … "
+accounts|20
+characters|20
+auth_sessions|40
+audit_logs|60
+announcements|3
+server_settings|1
+password_reset_tokens|0
+
+$ docker exec dragonworld-redis-1 redis-cli -n 1 dbsize
+21

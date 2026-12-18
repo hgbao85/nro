@@ -1,0 +1,168 @@
+# Kiểm thêm trên commit 338e242 (trích log, ⟨SP⟩/post). Mã thoát và thời gian: post-summary.tsv.
+
+===== nt102 (NT1-02: node dist/main.js trong thư mục trống, env tối thiểu)
+files in cwd: 0
+GET /health -> 200 after 1s
+{"status":"ok","db":"up","redis":"up","uptimeSec":2,"version":"0.1.0"}
+"msg":"server.listening","port":3000,"pid":9304}
+{"level":30,"time":1797496764731,"service":"dw-server","instance":"game-1","version":"0.1.0","context":"Bootstrap","msg":"server.listening","port":3000,"pid":9304}
+port 3000 free
+
+===== repeat-int (DW_REPEAT=10, integration persistence-process, NT1-31)
+ ✓ test/persistence-process.int-spec.ts (3 tests) 379549ms
+   ✓ NT1-31 tiến trình thật > 1. sập giữa lúc chạy: DB lệch ≤ một chu kỳ autosave, khởi động lại vào đúng dòng DB (×10)  175435ms
+   ✓ NT1-31 tiến trình thật > 2. tắt êm (SIGINT): báo → chat system → kicked, thoát mã 0 < 15 s, DB khớp, khởi động lại thấy nhau (×10)  46764ms
+   ✓ NT1-31 tiến trình thật > 3. D-52: tắt êm khi PostgreSQL chết → vẫn kicked, log error nhân vật chưa lưu, thoát mã 1 < 15 s (×10)  157168ms
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Duration  386.81s (transform 973ms, setup 65ms, collect 4.49s, tests 379.55s, environment 0ms, prepare 143ms)
+
+===== repeat-pw-cf (DW_REPEAT=10, Playwright chromium + firefox, reconnect.spec.ts + settings.spec.ts; NT1-30, NT1-51)
+Running 96 tests using 2 workers
+  96 passed (27.9m)
+     10 [chromium] › e2e\reconnect.spec.ts:166:3 › NT1-51
+      1 [chromium] › e2e\reconnect.spec.ts:189:1 › Server khởi động lại: kicked SERVER_SHUTDOWN rồi mất transport → lớp phủ "máy chủ khởi động lại", tự nối lại
+      1 [chromium] › e2e\reconnect.spec.ts:212:1 › Refresh 503 khi nối lại: lớp phủ còn ≥ 6 s, vẫn ở màn Game, không CONNECT nào tới server, không đăng xuất
+      1 [chromium] › e2e\reconnect.spec.ts:265:1 › QA-P1-14: refresh khi nối lại trả lời sau 20 s → đúng 1 POST, không game-error, vào lại game; nối lại lần nữa vẫn được
+      1 [chromium] › e2e\reconnect.spec.ts:307:1 › QA-P1-14: phản hồi refresh mất sau khi server đã xoay → lần sau là dùng lại
+     10 [chromium] › e2e\reconnect.spec.ts:341:3 › NT1-51
+     10 [chromium] › e2e\reconnect.spec.ts:71:3 › NT1-30: mất mạng 5 s → resumed, giữ đúng vị trí; lớp phủ; B thấy LINKDEAD
+      1 [chromium] › e2e\settings.spec.ts:125:1 › Tắt "hiện tên và cấp" → nameplate của mình và của B ẩn; bật lại → hiện
+      1 [chromium] › e2e\settings.spec.ts:180:1 › Thoát trong Cài đặt: "Về chọn nhân vật" và "Đăng xuất" → B thấy A biến mất
+     10 [chromium] › e2e\settings.spec.ts:220:3 › NT1-51
+      1 [chromium] › e2e\settings.spec.ts:241:1 › Đăng xuất lỗi
+      1 [chromium] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+     10 [firefox] › e2e\reconnect.spec.ts:166:3 › NT1-51
+      1 [firefox] › e2e\reconnect.spec.ts:189:1 › Server khởi động lại: kicked SERVER_SHUTDOWN rồi mất transport → lớp phủ "máy chủ khởi động lại", tự nối lại
+      1 [firefox] › e2e\reconnect.spec.ts:212:1 › Refresh 503 khi nối lại: lớp phủ còn ≥ 6 s, vẫn ở màn Game, không CONNECT nào tới server, không đăng xuất
+      1 [firefox] › e2e\reconnect.spec.ts:265:1 › QA-P1-14: refresh khi nối lại trả lời sau 20 s → đúng 1 POST, không game-error, vào lại game; nối lại lần nữa vẫn được
+      1 [firefox] › e2e\reconnect.spec.ts:307:1 › QA-P1-14: phản hồi refresh mất sau khi server đã xoay → lần sau là dùng lại
+     10 [firefox] › e2e\reconnect.spec.ts:341:3 › NT1-51
+     10 [firefox] › e2e\reconnect.spec.ts:71:3 › NT1-30: mất mạng 5 s → resumed, giữ đúng vị trí; lớp phủ; B thấy LINKDEAD
+      1 [firefox] › e2e\settings.spec.ts:125:1 › Tắt "hiện tên và cấp" → nameplate của mình và của B ẩn; bật lại → hiện
+      1 [firefox] › e2e\settings.spec.ts:180:1 › Thoát trong Cài đặt: "Về chọn nhân vật" và "Đăng xuất" → B thấy A biến mất
+     10 [firefox] › e2e\settings.spec.ts:220:3 › NT1-51
+      1 [firefox] › e2e\settings.spec.ts:241:1 › Đăng xuất lỗi
+      1 [firefox] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+
+===== repeat-pw-webkit (DW_REPEAT=10, Playwright webkit, cùng hai spec)
+Running 48 tests using 1 worker
+  1 skipped
+  47 passed (11.3m)
+     10 [webkit] › e2e\reconnect.spec.ts:166:3 › NT1-51
+      1 [webkit] › e2e\reconnect.spec.ts:189:1 › Server khởi động lại: kicked SERVER_SHUTDOWN rồi mất transport → lớp phủ "máy chủ khởi động lại", tự nối lại
+      1 [webkit] › e2e\reconnect.spec.ts:212:1 › Refresh 503 khi nối lại: lớp phủ còn ≥ 6 s, vẫn ở màn Game, không CONNECT nào tới server, không đăng xuất
+      1 [webkit] › e2e\reconnect.spec.ts:265:1 › QA-P1-14: refresh khi nối lại trả lời sau 20 s → đúng 1 POST, không game-error, vào lại game; nối lại lần nữa vẫn được
+      1 [webkit] › e2e\reconnect.spec.ts:307:1 › QA-P1-14: phản hồi refresh mất sau khi server đã xoay → lần sau là dùng lại
+     10 [webkit] › e2e\reconnect.spec.ts:341:3 › NT1-51
+     10 [webkit] › e2e\reconnect.spec.ts:71:3 › NT1-30: mất mạng 5 s → resumed, giữ đúng vị trí; lớp phủ; B thấy LINKDEAD
+      1 [webkit] › e2e\settings.spec.ts:125:1 › Tắt "hiện tên và cấp" → nameplate của mình và của B ẩn; bật lại → hiện
+      1 [webkit] › e2e\settings.spec.ts:180:1 › Thoát trong Cài đặt: "Về chọn nhân vật" và "Đăng xuất" → B thấy A biến mất
+     10 [webkit] › e2e\settings.spec.ts:220:3 › NT1-51
+      1 [webkit] › e2e\settings.spec.ts:241:1 › Đăng xuất lỗi
+      1 [webkit] › e2e\settings.spec.ts:63:1 › O, nút HUD, mục menu cảm ứng mở Cài đặt; hai thanh âm lượng đổi đúng kênh và giữ sau khi tải lại; chế độ điều khiển
+
+===== snapshot-60 (DW_SNAPSHOT_RECORD_S=60, NT1-27)
+[chẩn đoán] NT1-27 snapshot/giây L theo tick [20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20] theo giờ nhận [20 20 20 21 20 19 20 21 19 21 19 20 21 20 19 20 20 20 21 20 20 19 20 20 20 20 21 19 20 20 20 20 21 20 19 20 20 21 20 20 19 21 20 20 19 20 21 19 21 19 21 19 21 20 20 20 19 20 21] | S theo tick [20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20] theo giờ nhận [20 20 20 21 20 19 20 21 19 21 19 20 21 20 19 20 20 20 21 19 21 19 20 20 20 20 20 20 20 20 20 20 21 19 20 20 20 21 19 21 19 21 20 19 20 20 21 19 21 19 21 19 21 20 20 20 19 20 21] | O theo tick [20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20 20] theo giờ nhận [20 20 20 21 20 19 20 21 19 21 19 20 21 20 19 20 20 20 21 20 20 19 20 20 20 20 21 19 20 20 20 20 21 20 19 20 20 21 20 20 19 21 20 20 19 20 21 19 21 19 21 19 21 20 20 20 19 20 21]; tick bị bỏ []
+ ✓ test/snapshot-rate.int-spec.ts (1 test) 61898ms
+   ✓ world:snapshot 20 ± 1 mỗi giây, keyframe, trường công khai (NT1-27) > ghi 60 s: một mình, đứng yên, đang chạy  61349ms
+      Tests  1 passed (1)
+
+===== lockout-ipv6 (NT1-08, auth-lockout.int-spec.ts)
+ ✓ test/auth-lockout.int-spec.ts > Khoá tạm theo tài khoản (NT1-08) > 5 lần sai → lần 6 (kể cả đúng mật khẩu) 429 TOO_MANY_ATTEMPTS + Retry-After; hết khoá thì vào được 411ms
+ ✓ test/auth-lockout.int-spec.ts > Khoá tạm theo tài khoản (NT1-08) > chuỗi 4 sai → 1 đúng → 4 sai: không bị khoá (đúng thì reset bộ đếm) 339ms
+ ✓ test/auth-lockout.int-spec.ts > Khoá tạm theo tài khoản (NT1-08) > 3 sai rồi 1 đúng + 1 sai song song (A-180): không khoá, lần đăng nhập sau vẫn 200 547ms
+ ✓ test/auth-lockout.int-spec.ts > Khoá tạm theo tài khoản (NT1-08) > đăng nhập đúng song song không đặt khoá; lần bị chặn (đang verify đủ chỗ) chỉ Retry-After ngắn 258ms
+ ✓ test/auth-lockout.int-spec.ts > Khoá tạm theo tài khoản (NT1-08) > cửa sổ cố định tính từ lần sai đầu: 4 sai, quá cửa sổ, sai thêm 1 → không khoá 259ms
+ ✓ test/auth-lockout.int-spec.ts > Khoá tạm theo tài khoản (NT1-08) > khoá theo tài khoản dù đổi IP (127.0.0.1 và ::1) 172ms
+ ✓ test/auth-lockout.int-spec.ts > Khoá tạm theo tài khoản (NT1-08) > tài khoản không tồn tại cũng bị khoá giả lập nx, phản hồi y như tài khoản thật 125ms
+ ✓ test/auth-lockout.int-spec.ts > Khoá tạm theo tài khoản (NT1-08) > 20 lần sai song song: chỉ LOGIN_MAX_FAILS lần được kiểm mật khẩu, khoá 1 lần, mật khẩu đúng sau đó 429 187ms
+ ✓ test/auth-lockout.int-spec.ts > Khoá tạm theo tài khoản (NT1-08) > đang khoá tạm: refresh bằng cookie của phiên đã đăng nhập trước vẫn 200 và xoay token (D-44) 238ms
+ ✓ test/auth-lockout.int-spec.ts > Khoá tạm theo tài khoản (NT1-08) > ngưỡng đổi được qua env: LOGIN_MAX_FAILS=2, LOGIN_FAIL_WINDOW_MIN=1, LOGIN_LOCK_MIN=1 321ms
+ ✓ test/auth-lockout.int-spec.ts > Rate limit IP của route auth (NT1-09) > register / login / refresh vượt ngưỡng env → 429 RATE_LIMITED + Retry-After; X-Forwarded-For không né được 309ms
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+
+===== scan-bundle (NT1-40, NT1-46)
+✓ built in 8.61s
+Quét bundle apps/client/dist (bỏ qua apps/client/dist/e2e/): 8 file, 2237975 byte.
+NT1-40: tìm chuỗi __DW_DEBUG__, chunk dw-debug, source map.
+NT1-46: giá trị secret (chỉ in tên biến và nguồn):
+  JWT_ACCESS_SECRET: nguồn apps/server/.env, apps/server/.env.example, apps/server/src/infra/config/dev-defaults.ts
+  REFRESH_TOKEN_SECRET: nguồn apps/server/.env, apps/server/.env.example, apps/server/src/infra/config/dev-defaults.ts
+  SEED_ADMIN_PASSWORD: nguồn apps/server/.env
+  SEED_BOT_PASSWORD: nguồn apps/server/.env
+Báo cáo: test-results/bundle-scan.json
+Quét bundle: không có phát hiện.
+
+===== perf (08:17), perf2 (08:25), perf3 (08:34): dòng máy, trình dựng hình và lỗi
+--- perf.log
+    Error: B interpDelayMs.over (ngoài 70–130 ms) (Máy đo: 8 luồng CPU, bận trung bình 34.5% trong 120.7 s đo, RAM trống 5519 MB (Playwright, server e2e, client và các việc khác của máy chạy cùng lúc).)
+    test-results\smoothness-NT1-23-D-01-2-p-62349-32-px-FPS-≥-55-lệch-≤-33-px-perf\test-failed-1.png
+    test-results\smoothness-NT1-23-D-01-2-p-62349-32-px-FPS-≥-55-lệch-≤-33-px-perf\test-failed-2.png
+  1 failed
+  13 passed (6.5m)
+Máy: Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz, 8 luồng, win32 10.0.26300, RAM 16178 MB. CPU cả máy trong lượt: trung bình 33.8%, cao nhất 83.5%, 0% số mẫu ≥ 90% (180 mẫu, mỗi 2 s).
+Trình dựng hình WebGL: ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11).
+passed    5.5 s  characters.spec.ts › Nhân vật › nhân vật nữ: preview đổi ≤ 100 ms; trong game và ở người chơi khác cùng texture key _g1
+passed    10.2 s  kicked.spec.ts › NT1-29: đăng nhập cùng nhân vật ở nơi khác → A bị ngắt (≤ 1 s ở perf), hộp thoại KICKED_ELSEWHERE, không tự nối lại
+passed    5.1 s  reconnect.spec.ts › NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px
+passed    4.6 s  settings.spec.ts › Thoát trong Cài đặt: "Về chọn nhân vật" và "Đăng xuất" → B thấy A biến mất (≤ 1 s sau 41/game ở perf)
+failed    127.7 s  smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px
+passed    6.1 s  two-players.spec.ts › NT1-22, NT1-24: thấy nhau (≤ 1 s ở perf) kèm tên + cấp; anim và hướng mặt của A đúng ở B
+passed    4.0 s  two-players.spec.ts › NT1-25: A qua cổng → B nhận despawn của A (≤ 1 s từ tick server A chạm cổng, ở perf)
+passed    9.1 s  world-controls.spec.ts › chạy 220 px/s, Shift đi bộ 110 px/s (theo từng tick server), đỉnh nhảy 106,75 px (CTL-01)
+passed    5.5 s  world-controls.spec.ts › Space/mũi tên không cuộn trang; mất focus khi giữ D → dừng (≤ 200 ms ở perf); cửa sổ mở thì khoá phím (CTL-02, 03, 05)
+passed    2.6 s  world-hud.spec.ts › HUD (NT1-33, HUD-01..03) › HUD và cửa sổ Thông tin khớp player:stats; công cụ dev đổi HP (≤ 500 ms ở perf); bảng EXP 99/100/300
+passed    3.3 s  world-portal.spec.ts › (a) lần đầu qua portal: tải .tmj lười, fade-in xong (≤ 2 s ở perf), không có move:input trong LOADING
+passed    43.7 s  world-portal.spec.ts › (b) 10 vòng qua lại: textureCount không tăng, không 4xx/5xx, không kicked/error
+passed    122.4 s  world-prediction.spec.ts › 120 s đi lại ngẫu nhiên: không quá 2 lần sửa vị trí lệch > 2 px (P1-42)
+passed    4.8 s  world-presence.spec.ts › B thấy A trên mini-map và trong AOI; A đóng trang (41/game) → B nhận despawn của A (≤ 1 s ở perf)
+ ELIFECYCLE  Command failed with exit code 1.
+--- perf2.log
+    Error: B interpDelayMs.over (ngoài 70–130 ms) (Máy đo: 8 luồng CPU, bận trung bình 34.9% trong 120.9 s đo, RAM trống 5598 MB (Playwright, server e2e, client và các việc khác của máy chạy cùng lúc).)
+    test-results\smoothness-NT1-23-D-01-2-p-62349-32-px-FPS-≥-55-lệch-≤-33-px-perf\test-failed-2.png
+    test-results\smoothness-NT1-23-D-01-2-p-62349-32-px-FPS-≥-55-lệch-≤-33-px-perf\test-failed-1.png
+  1 failed
+  13 passed (6.6m)
+Máy: Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz, 8 luồng, win32 10.0.26300, RAM 16178 MB. CPU cả máy trong lượt: trung bình 37.5%, cao nhất 94.8%, 0.5% số mẫu ≥ 90% (182 mẫu, mỗi 2 s).
+Trình dựng hình WebGL: ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11).
+passed    6.0 s  characters.spec.ts › Nhân vật › nhân vật nữ: preview đổi ≤ 100 ms; trong game và ở người chơi khác cùng texture key _g1
+passed    11.7 s  kicked.spec.ts › NT1-29: đăng nhập cùng nhân vật ở nơi khác → A bị ngắt (≤ 1 s ở perf), hộp thoại KICKED_ELSEWHERE, không tự nối lại
+passed    6.9 s  reconnect.spec.ts › NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px
+passed    5.2 s  settings.spec.ts › Thoát trong Cài đặt: "Về chọn nhân vật" và "Đăng xuất" → B thấy A biến mất (≤ 1 s sau 41/game ở perf)
+failed    128.3 s  smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px
+passed    6.1 s  two-players.spec.ts › NT1-22, NT1-24: thấy nhau (≤ 1 s ở perf) kèm tên + cấp; anim và hướng mặt của A đúng ở B
+passed    4.1 s  two-players.spec.ts › NT1-25: A qua cổng → B nhận despawn của A (≤ 1 s từ tick server A chạm cổng, ở perf)
+passed    9.0 s  world-controls.spec.ts › chạy 220 px/s, Shift đi bộ 110 px/s (theo từng tick server), đỉnh nhảy 106,75 px (CTL-01)
+passed    5.5 s  world-controls.spec.ts › Space/mũi tên không cuộn trang; mất focus khi giữ D → dừng (≤ 200 ms ở perf); cửa sổ mở thì khoá phím (CTL-02, 03, 05)
+passed    2.4 s  world-hud.spec.ts › HUD (NT1-33, HUD-01..03) › HUD và cửa sổ Thông tin khớp player:stats; công cụ dev đổi HP (≤ 500 ms ở perf); bảng EXP 99/100/300
+passed    3.6 s  world-portal.spec.ts › (a) lần đầu qua portal: tải .tmj lười, fade-in xong (≤ 2 s ở perf), không có move:input trong LOADING
+passed    43.9 s  world-portal.spec.ts › (b) 10 vòng qua lại: textureCount không tăng, không 4xx/5xx, không kicked/error
+passed    122.7 s  world-prediction.spec.ts › 120 s đi lại ngẫu nhiên: không quá 2 lần sửa vị trí lệch > 2 px (P1-42)
+passed    4.7 s  world-presence.spec.ts › B thấy A trên mini-map và trong AOI; A đóng trang (41/game) → B nhận despawn của A (≤ 1 s ở perf)
+ ELIFECYCLE  Command failed with exit code 1.
+--- perf3.log
+  14 passed (6.4m)
+Máy: Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz, 8 luồng, win32 10.0.26300, RAM 16178 MB. CPU cả máy trong lượt: trung bình 33.3%, cao nhất 76%, 0% số mẫu ≥ 90% (177 mẫu, mỗi 2 s).
+Trình dựng hình WebGL: ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11).
+passed    5.0 s  characters.spec.ts › Nhân vật › nhân vật nữ: preview đổi ≤ 100 ms; trong game và ở người chơi khác cùng texture key _g1
+passed    10.0 s  kicked.spec.ts › NT1-29: đăng nhập cùng nhân vật ở nơi khác → A bị ngắt (≤ 1 s ở perf), hộp thoại KICKED_ELSEWHERE, không tự nối lại
+passed    5.2 s  reconnect.spec.ts › NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px
+passed    4.5 s  settings.spec.ts › Thoát trong Cài đặt: "Về chọn nhân vật" và "Đăng xuất" → B thấy A biến mất (≤ 1 s sau 41/game ở perf)
+passed    127.6 s  smoothness.spec.ts › NT1-23 (D-01): 2 phút A đi ngẫu nhiên, B quan sát — trễ nội suy, bước ≤ 32 px, FPS ≥ 55, lệch ≤ 33 px
+passed    5.1 s  two-players.spec.ts › NT1-22, NT1-24: thấy nhau (≤ 1 s ở perf) kèm tên + cấp; anim và hướng mặt của A đúng ở B
+passed    4.0 s  two-players.spec.ts › NT1-25: A qua cổng → B nhận despawn của A (≤ 1 s từ tick server A chạm cổng, ở perf)
+passed    9.3 s  world-controls.spec.ts › chạy 220 px/s, Shift đi bộ 110 px/s (theo từng tick server), đỉnh nhảy 106,75 px (CTL-01)
+passed    5.0 s  world-controls.spec.ts › Space/mũi tên không cuộn trang; mất focus khi giữ D → dừng (≤ 200 ms ở perf); cửa sổ mở thì khoá phím (CTL-02, 03, 05)
+passed    2.4 s  world-hud.spec.ts › HUD (NT1-33, HUD-01..03) › HUD và cửa sổ Thông tin khớp player:stats; công cụ dev đổi HP (≤ 500 ms ở perf); bảng EXP 99/100/300
+passed    3.5 s  world-portal.spec.ts › (a) lần đầu qua portal: tải .tmj lười, fade-in xong (≤ 2 s ở perf), không có move:input trong LOADING
+passed    43.9 s  world-portal.spec.ts › (b) 10 vòng qua lại: textureCount không tăng, không 4xx/5xx, không kicked/error
+passed    122.2 s  world-prediction.spec.ts › 120 s đi lại ngẫu nhiên: không quá 2 lần sửa vị trí lệch > 2 px (P1-42)
+passed    4.9 s  world-presence.spec.ts › B thấy A trên mini-map và trong AOI; A đóng trang (41/game) → B nhận despawn của A (≤ 1 s ở perf)
+
+===== NT1-23 riêng 4 lượt (nt123/progress.log)
+run 1 start=2026-12-18T08:41:57+07:00 exit=0
+run 2 start=2026-12-18T08:44:40+07:00 exit=0
+run 3 start=2026-12-18T08:47:19+07:00 exit=0
+run 4 start=2026-12-18T08:49:58+07:00 exit=0
