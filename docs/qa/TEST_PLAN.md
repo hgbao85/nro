@@ -3,8 +3,8 @@
 | Mục | Giá trị |
 |---|---|
 | Tài liệu | `docs/qa/TEST_PLAN.md` (QA sở hữu, D-21) |
-| Phiên bản | 0.4 |
-| Ngày | 2026-12-05 |
+| Phiên bản | 0.5 |
+| Ngày | 2026-12-14 |
 | Người soạn | Session QA (kiểm thử độc lập) |
 | Người duyệt | Session Prompt (trưởng dự án) |
 | Căn cứ | Bộ tài liệu GĐ0 tại commit `53ab0cb`: [ROADMAP.md](../ROADMAP.md) (NT1-01..NT1-51), [PROTOCOL.md](../PROTOCOL.md), [DECISIONS.md](../DECISIONS.md) (D-01..D-43; D-44 và D-45 đã được trưởng dự án chốt, sẽ vào DECISIONS ở commit sau), [ARCHITECTURE.md](../ARCHITECTURE.md), [DATABASE.md](../DATABASE.md), [MASTER_SPEC.md](../MASTER_SPEC.md), [ASSUMPTIONS.md](../ASSUMPTIONS.md), [ASSETS.md](../ASSETS.md), [LEGAL.md](../LEGAL.md) |
@@ -16,8 +16,9 @@
 |---|---|
 | 0.1 | Bản đầu, soạn trước khi có tài liệu GĐ0 |
 | 0.2 | Căn theo tài liệu tại `9e20adb`: tên event, mã lỗi, hằng số, mã NT1-xx thật. Viết lại AC-05/06 theo D-35. Thêm case cho D-35 (đứng chờ tối đa 10 tick rồi bước trung tính), D-36 (`readyReceived`), D-38 (portal) và D-30 (kick khi thu hồi phiên). Thêm cột NT và ma trận NT1 → TC. Đánh dấu G-xx đã xử lý bằng D-xx nào. Giữ nguyên mọi ID cũ, vì tài liệu của đội dev đang trỏ tới chúng; case mới được đánh số tiếp theo. |
-| 0.4 | Căn theo mốc M3 (`e864e6b`): WLD-05 và WLD-17 dùng hố của `windy_meadow` (cột tile 114–116; `dawn_village` không có hố, A-214); HUD-07 đếm điểm theo `hud-minimap-self`/`-player`/`-portal` và toạ độ `data-world-x`/`data-world-y` (A-235); HUD-08 dùng `character-info-window`, `world-map-window` (A-235, A-266), Cài đặt (O) là P1-46 mốc M4 (A-215); MOB-02 theo bán kính 56 CSS px, vùng chết 15 %, ngưỡng đi bộ 50 % (MASTER_SPEC Phần 18, A-227); MOB-08 dùng `btn-fullscreen`, chỉ ở chế độ cảm ứng (A-226). Giữ nguyên mọi ID. |
 | 0.3 | Căn theo `53ab0cb` và quyết định D-39..D-45: giới tính `MALE`/`FEMALE` (D-40), bảng màu Nhân Tộc không có cam (D-41), tên cấm 2 lớp (D-42), phát hiện dùng lại refresh token ở mọi thế hệ và kiểm bảo trì/cấm trước khi xoay (D-43), khoá tạm không chặn refresh (D-44), âm thanh GĐ1 (D-45), entity `LINKDEAD` rơi khỏi map (D-39). Gắn NT1-49 (handshake), NT1-50 (đăng xuất), NT1-51 (vị trí sau khi thoát). Thêm CHAR-17, NET-10. Bỏ mọi ghi chú "chờ QA-P0-xx". |
+| 0.4 | Căn theo mốc M3 (`e864e6b`): WLD-05 và WLD-17 dùng hố của `windy_meadow` (cột tile 114–116; `dawn_village` không có hố, A-214); HUD-07 đếm điểm theo `hud-minimap-self`/`-player`/`-portal` và toạ độ `data-world-x`/`data-world-y` (A-235); HUD-08 dùng `character-info-window`, `world-map-window` (A-235, A-266), Cài đặt (O) là P1-46 mốc M4 (A-215); MOB-02 theo bán kính 56 CSS px, vùng chết 15 %, ngưỡng đi bộ 50 % (MASTER_SPEC Phần 18, A-227); MOB-08 dùng `btn-fullscreen`, chỉ ở chế độ cảm ứng (A-226). Giữ nguyên mọi ID. |
+| 0.5 | Căn theo D-49..D-52 (trả lời Q-18..Q-21): CHAT-05 bỏ phần bong bóng chat, nằm ngoài GĐ1 (D-51); MP-03 và WLD-11 đo theo cách của D-49 (A-303, A-304); MP-14 và NET-01 kiểm mã thoát 0 và `shutdown.complete` (D-52); thêm MP-22 (nút "Về chọn nhân vật", D-50) và NET-11 (tắt êm khi PostgreSQL chết → mã thoát 1, D-52); thêm mục 5.6.1: các số QA đo và báo cáo kèm NT1-23, NT1-25 (không phải ngưỡng). Giữ nguyên mọi ID. |
 
 ---
 
@@ -281,7 +282,7 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-WLD-08 | Chuyển map qua portal | Đi vào portal 10 lần mỗi chiều; đọc `__DW_DEBUG__.transition` | Fade-out 300 ms → `map:enter { reason: 'portal' }` → `map:ready` ack → fade-in; `fadeInDoneAt − mapEnterAt` ≤ 2 s trên localhost; không có `move:input` nào gửi đi từ `map:enter` tới ack | A/M | P0 [R] | NT1-19 |
 | TC-P1-WLD-09 | Server quyết định portal | Ghi frame khi chạm portal; đọc `characters.mapId` | Không có event C→S nào xin chuyển map; DB đổi `mapId` | A | P0 [R] | NT1-19 |
 | TC-P1-WLD-10 | Tải asset theo map | Ghi network ở `dawn_village`; qua lại 10 vòng; đọc `__DW_DEBUG__.textureCount` | Không có request tới `windy_meadow.tmj` khi ở `dawn_village`; vào map mới chỉ tạo texture còn thiếu; sau 10 vòng số texture không tăng; không có 404 | A | P0 [R] | NT1-20 |
-| TC-P1-WLD-11 | Prediction khớp server | Chơi bình thường 2 phút trên localhost; đọc `__DW_DEBUG__.self` | `corrections` gần 0; `predicted` lệch `server` ≤ 33 px ở trạng thái ổn định | A | P0 [R] | NT1-23 |
+| TC-P1-WLD-11 | Prediction khớp server (P1-42) | Chơi bình thường 120 s trên localhost (chạy, đi bộ, nhảy, đứng); đọc `__DW_DEBUG__.self` | `correctionsOver2Px` ≤ 2 trong 120 s; `self.snaps` = 0; ở trạng thái ổn định (A-304, D-49) `predicted` lệch `server` ≤ 33 px | A | P0 [R] | NT1-23 |
 | TC-P1-WLD-12 | Không phụ thuộc FPS | Chạy ở FPS cao và CPU throttle 4× | Tốc độ như nhau; client bù tối đa `CLIENT_MAX_STEPS_PER_FRAME` = 4 bước/frame; không chỉnh vị trí liên tục | A | P1 | NT1-17 |
 | TC-P1-WLD-13 | Tab chạy nền | Đang nhảy thì chuyển tab 30 s, quay lại | Client ngừng gửi input; sau 10 tick server bước trung tính (rơi xuống rồi đứng yên); quay lại thì input bình thường, không chạy nhanh hơn (ngân sách ≤ 25, R1-11) | A/M | P1 [R] | NT1-28 |
 | TC-P1-WLD-14 | Cooldown portal (D-38) | Vừa `map:enter` xong đã chồng lên portal (spawn sát portal hoặc quay lại ngay) | Trong `PORTAL_COOLDOWN_MS` = 1000 ms: không chuyển, không đẩy lùi, không `system:notice` | A | P0 [R] | NT1-19 |
@@ -296,7 +297,7 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 |---|---|---|---|---|---|---|
 | TC-P1-MP-01 | Handshake theo [PROTOCOL.md](../PROTOCOL.md) mục 2.2 | Kết nối `/game` với: không `auth`; token rỗng/ngắn; sai chữ ký; `alg: none`; ký bằng secret khác; token hết hạn; `sid` đã thu hồi; `protocolVersion: 2`; `clientVersion` thấp hơn `MIN_CLIENT_VERSION`; `characterId` không phải UUID, của tài khoản khác, đã xoá; tài khoản `BANNED` (DB QA); map đã đủ khu (WLD-15); Redis dừng (NET-06); cả transport websocket và polling | `connect_error` đúng mã: `AUTH_INVALID` / `AUTH_EXPIRED` / `PROTOCOL_MISMATCH` / `CHARACTER_NOT_FOUND` / `ACCOUNT_BANNED` / `SERVER_FULL` / `INTERNAL`; không nhận event nào; không tạo entity, không ghi `presence:acc:{accountId}`, `socket.active === false`; polling cho cùng mã và cùng kết quả | A | P0 [R] | NT1-49 |
 | TC-P1-MP-02 | Hai người chơi thấy nhau | A, B ở 2 context tách biệt (thủ công: `localhost` và `127.0.0.1`), cùng khu | Thấy nhau ≤ 1 s, có tên + cấp trên đầu | A/M | P0 [R] | NT1-22 |
-| TC-P1-MP-03 | Mượt theo D-01 | A chạy, nhảy, rơi 2 phút; B đo bằng `__DW_DEBUG__` | Trễ nội suy 100 ± 30 ms; không bước nhảy > 32 px giữa 2 frame; FPS ≥ 55; vị trí hiển thị lệch server ≤ 33 px (cả mình và người khác); anim `IDLE`/`WALK`/`RUN`/`JUMP`/`FALL` và hướng mặt đúng `deriveAnim` | A/M | P0 [R] | NT1-23, NT1-24 |
+| TC-P1-MP-03 | Mượt theo D-01, đo theo D-49 | A chạy, nhảy, rơi 2 phút; B đo bằng `__DW_DEBUG__.smoothness` (A-303, A-304); 2 s đầu sau `session:welcome`/`map:enter` không tính | (a) Trễ nội suy đo tại thời điểm áp dụng mỗi `world:snapshot`, công thức PROTOCOL mục 7.4: mọi mẫu trong 70–130 ms (chuỗi theo frame `interpDelayFrameMs` chỉ để tham khảo, không phải cổng); (b) không bước > 32 px giữa 2 frame vẽ liên tiếp, nhân vật mình không có lần snap; (c) mọi cửa sổ 1 s có FPS ≥ 55; (d) ở trạng thái ổn định (định nghĩa của A-304) vị trí hiển thị lệch server ≤ 33 px, cả mình và người khác; anim `IDLE`/`WALK`/`RUN`/`JUMP`/`FALL` và hướng mặt đúng `deriveAnim`. Số đo chính thức lấy ở `pnpm test:perf` (GPU, A-353); QA báo cáo kèm các số ở mục 5.6.1 | A/M | P0 [R] | NT1-23, NT1-24 |
 | TC-P1-MP-04 | Prediction khi mạng trễ | Thêm trễ 150 ± 50 ms qua net-chaos | Input của mình phản hồi ngay; chỉnh vị trí: < 0,5 px bỏ qua, ≤ 64 px làm mượt trong 100 ms, > 64 px snap | A/M | P1 [R] | NT1-23 |
 | TC-P1-MP-05 | Đổi map | A qua portal; B ở map cũ; C ở map mới | B thấy A biến mất ≤ 1 s; C thấy A xuất hiện | A/M | P0 [R] | NT1-25 |
 | TC-P1-MP-06 | Cách ly room | Script ghi mọi frame của client ở map 1 khi map 2 có chạy và chat | 0 snapshot/spawn/chat của map 2 | A | P0 [R] | NT1-25 |
@@ -307,7 +308,7 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-MP-11 | Hai tài khoản cùng trình duyệt (D-27) | Tab 1 đăng nhập A, tab 2 đăng nhập B; chế độ I `ACCESS_TOKEN_TTL_SEC` nhỏ để tab 1 phải refresh | Tab 1 bỏ token vừa nhận, đăng xuất, ngắt socket, hiện "Phiên đăng nhập đã thay đổi ở tab khác"; không gọi `/api/auth/logout`; không gửi thêm input nào cho nhân vật của A | A/M | P0 [R] | NT1-48 |
 | TC-P1-MP-12 | Server sập | Chạy 10 s, `taskkill /F` server, bật lại, đăng nhập | Vị trí lệch ≤ 2200 px (1 chu kỳ lưu 10 s ở 220 px/s); 10/10 | A | P0 [R] | NT1-31 |
 | TC-P1-MP-13 | Lưu vị trí khi thoát, 3 cách | Qua portal sang `windy_meadow`, đứng yên trên nền, ghi `__DW_DEBUG__.self.server`; thoát bằng (a) đăng xuất trong Cài đặt, (b) đóng tab, (c) cắt transport và chờ quá grace 10 s; đọc DB; đăng nhập lại cùng nhân vật | Dòng `characters` có vị trí lúc thoát ≤ 1 s sau khi ngắt ở (a), (b) và ≤ 1 s sau khi hết grace ở (c); `map:enter` có `mapId` = `windy_meadow`, `spawn` lệch ≤ 32 px; 10/10 mỗi cách | A | P0 [R] | NT1-51 |
-| TC-P1-MP-14 | Tắt server bình thường | 2 người online; Ctrl+C / SIGTERM; bật lại | Cả hai nhận `kicked SERVER_SHUTDOWN`, hiện `reconnect-overlay`, tự kết nối lại có backoff, vị trí lệch ≤ 32 px; 10/10 | A | P0 [R] | NT1-31 |
+| TC-P1-MP-14 | Tắt server bình thường | 2 người online; server chạy `node --enable-source-maps dist/main.js` trong console riêng (A-299); Ctrl+C thật (phía QA: `qa/tools/send-ctrl-c.ps1` gửi `CTRL_C_EVENT` qua `AttachConsole`, chạy cả kịch bản bằng `qa/tools/m4-shutdown.ps1`); bật lại | Log `shutdown.complete`, mã thoát 0 (lưu đủ, D-52), thoát trong 15 s; cả hai nhận `kicked SERVER_SHUTDOWN`, hiện `reconnect-overlay`, tự kết nối lại có backoff, vị trí lệch ≤ 32 px; 10/10. Bằng chứng nghiệm thu: integration tiến trình con của đội dev (A-301) cộng demo Ctrl+C thật; script của QA là bằng chứng bổ sung | A | P0 [R] | NT1-31 |
 | TC-P1-MP-15 | Tên và cấp trên đầu | Tên dài 16 ký tự, 2 người đứng chồng nhau | Nhãn bám sprite, đọc được | M | P1 [R] | NT1-22 |
 | TC-P1-MP-16 | 3 người nhất quán | A, B, C cùng khu, so vị trí từng người trên 3 màn hình | Lệch chỉ do trễ nội suy | A | P1 | NT1-23 |
 | TC-P1-MP-17 | Chuyển map liên tục | Qua lại 10 lần; đọc `GET /api/dev/metrics` | Không nhân đôi entity; số room/entity về đúng | A | P1 [R] | NT1-25 |
@@ -315,6 +316,19 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-MP-19 | Thứ tự event sau kết nối | Ghi frame từ lúc kết nối | `session:welcome` (protocolVersion 1, tickRate 20, `resumed`, `you`, `limits`) → `map:enter` → `map:ready` ack → `entity:spawn` → `player:stats` → `system:notice` (chỉ khi `resumed: false`) → `world:snapshot` ([PROTOCOL.md](../PROTOCOL.md) mục 2.7) | A | P1 [R] | NT1-47 |
 | TC-P1-MP-20 | Treo máy | Chế độ I `IDLE_TIMEOUT_MS=60000`: đứng yên (chỉ gửi `buttons = 0`), không chat | Sau 60 s nhận `kicked IDLE_TIMEOUT`, nhân vật lưu + gỡ | A | P1 | — |
 | TC-P1-MP-21 | `entity:update` | Đổi EXP qua dev tool làm lên cấp | Người trong AOI và chính chủ nhận `entity:update { eid, level }`, nhãn đổi | A | P1 | NT1-33 |
+| TC-P1-MP-22 | Nút "Về chọn nhân vật" (D-50) | A, B cùng khu; A đi tới vị trí lạ, ghi `__DW_DEBUG__.self.server`; A mở Cài đặt (O hoặc `hud-btn-settings`), bấm `settings-to-character-select`; sau đó bấm `char-play` vào lại | A về màn Chọn nhân vật mà không phải đăng nhập lại (phiên còn: `POST /api/auth/refresh` vẫn 200); socket đóng trước (`client namespace disconnect`, D-26): B thấy A biến mất ≤ 1 s và chưa từng thấy cờ `LINKDEAD`; dòng `characters` có vị trí lúc thoát; vào lại đúng vị trí đó (lệch ≤ 32 px) | A/M | P0 [R] | NT1-30, NT1-51 |
+
+#### 5.6.1 Số QA đo và báo cáo kèm NT1-23, NT1-25 (không phải ngưỡng)
+
+Theo D-49, ngưỡng của NT1-23 chỉ gồm các cổng ở MP-03; chỉ trưởng dự án đặt ngưỡng mới. Các số dưới đây QA đo ở mỗi lượt nghiệm thu và ghi vào báo cáo, để phát hiện chỗ cách đo hiện tại không thấy:
+
+| Số đo | Lý do | Nguồn | Ghi trong báo cáo |
+|---|---|---|---|
+| Số frame phải ngoại suy hoặc đứng ở trạng thái ổn định (`renderTick` vượt snapshot mới nhất) và thời gian ngoại suy dài nhất | Mẫu (a) đo lúc áp dụng snapshot nằm ở đỉnh răng cưa 50–100 ms, không thấy lúc nội suy cạn dữ liệu | `__DW_DEBUG__.smoothness` của B, hoặc bộ ghi trong trang của QA | Số frame, ms dài nhất, % CPU lúc đo |
+| Số frame bị loại khỏi phép đo theo A-304 (frame đầu sau `entity:spawn`, hai mẫu server lệch > 96 px, frame có `session:welcome`/`map:enter`) | Không có trần thì một lỗi tạo nhiều gián đoạn sẽ tự loại mình khỏi phép đo | như trên | Số frame bị loại theo từng lý do, so với số sự kiện spawn/teleport thật |
+| Độ lệch lớn nhất giữa vị trí hiển thị và server khi nhảy hoặc rơi | (d) chỉ tính ở trạng thái ổn định; lệch theo trục y lúc nhảy không được kiểm | như trên | px lớn nhất, kèm trạng thái anim lúc đó |
+| Số mẫu `interpDelayMs` âm và giá trị nhỏ nhất | Đã thấy mẫu âm tới −697 ms ở dev khi máy bận (smoke M4); cần biết là khởi động hay lỗi | như trên | Số mẫu âm, nhỏ nhất, thời điểm so với `session:welcome` |
+| NT1-25 (MP-05): mốc bắt đầu theo tick server lúc A chạm cổng | Mốc hiện tại lấy lúc trang A nhận `map:enter`, nên số đo gần 0 hoặc âm (perf M4: −3 ms) và không bắt được server quyết định chậm | tick trong `map:enter`/snapshot của A so với tick lúc B nhận `entity:despawn` | ms theo tick server, cạnh số đo hiện tại |
 
 ### 5.7 CHAT – Chat bản đồ
 
@@ -324,7 +338,7 @@ Quy ước: **Loại** A = tự động (script `qa/` hoặc Playwright), M = th
 | TC-P1-CHAT-02 | Không lọt sang khu/map khác | C ở map 2, D ở khu 2 cùng map | Không nhận | A | P0 [R] | NT1-32 |
 | TC-P1-CHAT-03 | Validate nội dung | Rỗng, chỉ khoảng trắng, 200 và 201 code point sau chuẩn hoá, 401 code unit thô, ký tự điều khiển | Rỗng → ack `CHAT_EMPTY`; 201 → `CHAT_TOO_LONG`; > 400 thô → `INVALID_PAYLOAD`; không vỡ khung | A | P0 [R] | NT1-32 |
 | TC-P1-CHAT-04 | Rate limit | 20 tin trong 2 s; reconnect giữa chừng | Tin 6 trong 10 s → ack `RATE_LIMITED` + `retryAfterMs`, người gửi thấy thông báo; bộ đếm không reset khi reconnect (gắn PlayerEntity); vi phạm tính ≤ 1 lần/s | A | P0 [R] | NT1-32 |
-| TC-P1-CHAT-05 | XSS | `<img src=x onerror=alert(1)>`, `<script>`, link, markdown | Hiển thị dạng chữ ở `chat-log` và bong bóng Phaser; không chạy script | A/M | P0 [R] | NT1-32 |
+| TC-P1-CHAT-05 | XSS | `<img src=x onerror=alert(1)>`, `<script>`, link, markdown, ký tự điều khiển/zero-width | Hiển thị dạng chữ ở `chat-log` (và dòng xem nhanh khi khung thu gọn); không có phần tử HTML nào được tạo từ nội dung tin; không chạy script. GĐ1 không có bong bóng chat trên đầu nhân vật (D-51, A-313); bong bóng thuộc GĐ6, có đặc tả riêng, ngoài phạm vi ca này | A/M | P0 [R] | NT1-32 |
 | TC-P1-CHAT-06 | Giả mạo người gửi | `chat:send` kèm `from`, `name`, `characterId` | `INVALID_PAYLOAD` (`.strict()`); `from` luôn lấy từ phiên | A | P0 [R] | NT1-32 |
 | TC-P1-CHAT-07 | Unicode | Tiếng Việt, emoji, RTL override, zalgo, zero-width | Hiển thị đúng hoặc được làm sạch theo [PROTOCOL.md](../PROTOCOL.md) mục 11.4; không vỡ bố cục | A/M | P2 | — |
 | TC-P1-CHAT-08 | Chat không làm nhân vật chạy | Enter mở chat, gõ "aaddd   ", Enter gửi, Esc đóng | Nhân vật đứng yên khi gõ (client vẫn gửi `buttons = 0`); đóng chat thì phím hoạt động lại | A/M | P0 [R] | NT1-35 |
@@ -430,7 +444,7 @@ Tham số D-35 dùng trong mục này: bucket `INPUT_BUCKET_CAPACITY` = 60, nạ
 
 | ID | Mô tả | Bước | Kết quả mong đợi | Loại | Ưu tiên | NT |
 |---|---|---|---|---|---|---|
-| TC-P1-NET-01 | Restart bình thường | A, B đang chơi; Ctrl+C server; bật lại sau 10 s | `kicked SERVER_SHUTDOWN` → `reconnect-overlay` → tự kết nối với backoff 1 s → 10 s (±50%) → `session:welcome { resumed: false }`, vị trí từ DB lệch ≤ 32 px, thấy lại nhau, không nhân đôi; 10/10 | A/M | P0 [R] | NT1-31 |
+| TC-P1-NET-01 | Restart bình thường | A, B đang chơi; Ctrl+C thật vào console của server (như MP-14); bật lại sau 10 s | Mã thoát 0 và `shutdown.complete` (D-52); `kicked SERVER_SHUTDOWN` → `reconnect-overlay` → tự kết nối với backoff 1 s → 10 s (±50%) → `session:welcome { resumed: false }`, vị trí từ DB lệch ≤ 32 px, thấy lại nhau, không nhân đôi; 10/10. `pnpm dev` + Ctrl+C được coi như sập (A-299, D-52), không dùng cho ca này | A/M | P0 [R] | NT1-31 |
 | TC-P1-NET-02 | Server sập | Như NET-01 nhưng `taskkill /F` | Client vào nhánh `transport close`, tự kết nối khi server lên; lệch ≤ 2200 px; 10/10 | A | P0 [R] | NT1-31 |
 | TC-P1-NET-03 | Mất mạng trong grace | Đóng transport phía client, chặn tự nối lại 5 s rồi cho nối; lặp với 12 s | 5 s: `session:welcome { resumed: true }`, `map:enter { reason: 'resume' }`, vị trí bằng vị trí entity trên server ngay trước khi nối lại (không nạp DB), người khác thấy cờ `LINKDEAD` và nhân vật rơi xuống rồi đứng yên; 10/10. 12 s: entity bị gỡ, nối lại nạp từ DB | A | P0 [R] | NT1-30 |
 | TC-P1-NET-04 | Mạng xấu | Trễ 200 ms, jitter 50 ms, cắt ngắn ngẫu nhiên | Vẫn chơi được; input mình phản hồi ngay; chỉnh vị trí có giới hạn | A/M | P1 [R] | — |
@@ -440,6 +454,7 @@ Tham số D-35 dùng trong mục này: bucket `INPUT_BUCKET_CAPACITY` = 60, nạ
 | TC-P1-NET-08 | Backoff | Tắt server 2 phút, đếm lần thử; gây `connect_error INTERNAL` | ≤ 8 lần thử/phút, không tự chạm `RATE_LIMITED` của D-28; `INTERNAL` thử tối đa 5 lần rồi màn báo lỗi | A | P1 | — |
 | TC-P1-NET-09 | Health và metrics | `GET /health`; `GET /api/dev/metrics` khi bật và tắt cờ; đọc log | 200 `{ status: 'ok', db: 'up', redis: 'up', uptimeSec, version }`; metrics có tần số tick, p50/p95/p99, socket, room, entity theo room, byte gửi; log `metrics` mỗi 10 s; tắt cờ → 404 | A | P0 [R] | NT1-39 |
 | TC-P1-NET-10 | Entity `LINKDEAD` rơi khỏi map hoặc chạm portal (D-39) | Chế độ I: nhân vật đang rơi xuống hố (nếu map có) hoặc đang rơi vào vùng portal thì cắt transport (entity `LINKDEAD`, chạy bước trung tính); nối lại trong grace | Rơi khỏi đáy: đặt lại ngay về spawn `default` của khu hiện tại (`vx = vy = 0`), vẫn `LINKDEAD`, không có `map:enter` cho tới khi nối lại (`map:enter { reason: 'resume' }` mang vị trí mới); chạm portal: không chuyển map, không đẩy lùi | A | P1 [R] | NT1-30 |
+| TC-P1-NET-11 | Tắt êm khi còn bản chưa lưu (D-52) | Chế độ I: 1–2 người online, có thay đổi chưa lưu; dừng PostgreSQL của stack thử (`docker stop` container Postgres của QA); Ctrl+C thật vào console của server; đọc log và mã thoát; bật lại PostgreSQL rồi server | Server vẫn tắt trong 15 s, người chơi vẫn nhận `kicked SERVER_SHUTDOWN`; log mức error liệt kê từng nhân vật chưa lưu (`characterId`, map, x, y); mã thoát **1**. Đối chứng: cùng kịch bản với PostgreSQL chạy bình thường → mã thoát 0. Bật lại: vị trí của nhân vật chưa lưu là bản lưu gần nhất trước đó (lệch ≤ 1 chu kỳ lưu, D-02) | A | P0 [R] | NT1-31 |
 
 ### 5.15 PERF – Hiệu năng cơ bản
 
@@ -513,8 +528,8 @@ Tham số D-35 dùng trong mục này: bucket `INPUT_BUCKET_CAPACITY` = 60, nạ
 | NT1-27 | Snapshot, trường công khai | MP-18, AC-17 |
 | NT1-28 | Input, vi phạm, D-29/D-35/D-36 | AC-01..10, 13, 19..22, CHAT-11, WLD-13, PERF-08 |
 | NT1-29 | Một socket, token, giới hạn kết nối | MP-10, AC-04, 14, 15, NET-05 |
-| NT1-30 | Reconnect trong grace, gỡ ngay, `LINKDEAD` (D-39) | NET-03, NET-10, MP-09 |
-| NT1-31 | Khôi phục vị trí sau restart/sập | NET-01, 02, MP-12, 14, CHAR-09, PERF-06 |
+| NT1-30 | Reconnect trong grace, gỡ ngay, `LINKDEAD` (D-39) | NET-03, NET-10, MP-09, MP-22 |
+| NT1-31 | Khôi phục vị trí sau restart/sập | NET-01, 02, 11, MP-12, 14, CHAR-09, PERF-06 |
 | NT1-32 | Chat | CHAT-01..06, 09 |
 | NT1-33 | HUD, dev tool, bảng EXP | HUD-01, 02, 03, MP-21 |
 | NT1-34 | Không phần tử giả | UI-01, HUD-08, MOB-08, WLD-18 |
@@ -534,7 +549,7 @@ Tham số D-35 dùng trong mục này: bucket `INPUT_BUCKET_CAPACITY` = 60, nạ
 | NT1-48 | Hai tài khoản cùng trình duyệt | MP-11 |
 | NT1-49 | Từ chối handshake | MP-01, AC-18 |
 | NT1-50 | Đăng xuất thu hồi phiên, kick | AUTH-11, AC-15 |
-| NT1-51 | Vị trí sau khi người chơi thoát | MP-13 |
+| NT1-51 | Vị trí sau khi người chơi thoát | MP-13, MP-22 |
 
 Các case không gắn NT (cột NT là "—") vẫn tính vào kết luận theo mục 4.2. Ba mục từng thiếu NT ở `9e20adb` (handshake sai token, đăng xuất thu hồi phiên, lưu khi thoát) nay là NT1-49, NT1-50, NT1-51.
 

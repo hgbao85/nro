@@ -32,14 +32,17 @@ try {
   await page.waitForFunction(() => window.__DW_DEBUG__?.connection === 'active', null, { timeout: 60_000 });
   ev.push(`${at()}s vào game`);
   let state = 'game';
-  for (let i = 0; i < 150 && state === 'game'; i++) {
+  for (let i = 0; i < Number(opt('--watch-s', '150')) && state === 'game'; i++) {
     await sleep(1000);
     state = await page.evaluate(() => (document.querySelector('[data-testid="login-username"]') ? 'login'
       : document.querySelector('[data-testid="kicked-dialog"]') ? 'kicked: ' + (document.querySelector('[data-testid="kicked-dialog-message"]')?.textContent ?? '')
         : document.querySelector('[data-testid="game-error"]') ? 'game-error' : 'game'));
   }
   ev.push(`${at()}s trạng thái cuối: ${state}`);
-  await page.screenshot({ path: join(SHOTS, 'refresh_slow_final.png') });
+  const text = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 400));
+  ev.push(`chữ trên màn: ${text}`);
+  ev.push(`"Phiên đăng nhập đã kết thúc": ${text.includes('Phiên đăng nhập đã kết thúc')}; "Máy chủ đang gặp sự cố": ${text.includes('Máy chủ đang gặp sự cố')}`);
+  await page.screenshot({ path: join(SHOTS, `refresh_${opt('--tag', 'slow')}_final.png`) });
 } finally { await browser.close(); }
 console.log(ev.join('\n'));
 writeFileSync(opt('--out', 'm4-refresh-ui.json'), JSON.stringify(ev, null, 2));

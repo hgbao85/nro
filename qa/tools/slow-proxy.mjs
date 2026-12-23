@@ -9,6 +9,9 @@ import net from 'node:net';
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
 const LISTEN = Number(opt('--listen', '13002')); const TARGET = Number(opt('--target', '13000')); const DELAY = Number(opt('--delay-ms', '17000'));
+// --drop-first N: N phản hồi refresh có cookie đầu tiên bị bỏ hẳn (đóng kết nối sau khi server đã xoay token, D-53);
+// các phản hồi sau đi thẳng, không giữ.
+const DROP_FIRST = Number(opt('--drop-first', '0')); let dropped = 0;
 const log = (m) => console.log(`${new Date().toISOString()} ${m}`);
 
 const server = http.createServer((req, res) => {
@@ -19,9 +22,10 @@ const server = http.createServer((req, res) => {
       const send = () => {
         if (res.destroyed || req.socket.destroyed) { log(`${req.method} ${req.url} → ${ur.statusCode}: client đã huỷ, phản hồi bị bỏ`); return; }
         res.writeHead(ur.statusCode, ur.headers); res.end(Buffer.concat(chunks));
-        log(`${req.method} ${req.url} → ${ur.statusCode} đã gửi${slow ? ` sau khi giữ ${DELAY} ms` : ''}`);
+        log(`${req.method} ${req.url} → ${ur.statusCode} đã gửi${slow && DROP_FIRST === 0 ? ` sau khi giữ ${DELAY} ms` : ''}`);
       };
-      if (slow) { log(`${req.method} ${req.url} → server trả ${ur.statusCode} ngay; giữ phản hồi ${DELAY} ms`); setTimeout(send, DELAY); } else send();
+      if (slow && dropped < DROP_FIRST) { dropped++; log(`${req.method} ${req.url} → server trả ${ur.statusCode}; BỎ phản hồi (${dropped}/${DROP_FIRST}), đóng kết nối`); req.socket.destroy(); }
+      else if (slow && DROP_FIRST === 0) { log(`${req.method} ${req.url} → server trả ${ur.statusCode} ngay; giữ phản hồi ${DELAY} ms`); setTimeout(send, DELAY); } else send();
     });
   });
   up.on('error', (e) => { res.writeHead(502); res.end(String(e)); });

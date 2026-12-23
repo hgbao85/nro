@@ -8,7 +8,8 @@ param(
   [string]$Extra = '',
   [string]$Script = 'test:e2e',
   [string]$Label = 'm3-e2e',
-  [string]$LogDir = 'D:\dw-qa'
+  [string]$LogDir = 'D:\dw-qa',
+  [string]$SaveFile = ''  # file cần giữ lại sau mỗi lượt, ví dụ test-results/perf-summary.json
 )
 Set-Location $Repo
 $env:DATABASE_URL_TEST = 'postgresql://dw:dw_dev_password@127.0.0.1:15432/dragonworld_test?schema=public&connection_limit=10'
@@ -26,12 +27,14 @@ try {
   for ($i = 1; $i -le $Runs; $i++) {
     $log = Join-Path $LogDir "$Label-run$i.log"
     $start = (Get-Date).ToUniversalTime().ToString('o')
-    $cmdline = "pnpm $Script --workers=$Workers $Extra > `"$log`" 2>&1"
+    $w = if ($Workers -gt 0) { "--workers=$Workers" } else { '' }  # 0 = giữ số worker của cấu hình (gate A-383)
+    $cmdline = "pnpm $Script $w $Extra > `"$log`" 2>&1"
     cmd /c $cmdline
     $code = $LASTEXITCODE
     $end = (Get-Date).ToUniversalTime().ToString('o')
     $c = node qa/tools/cpu-log.mjs --summary $cpu --from $start --to $end
     "$i;$start;$end;$code;$c" | Out-File -Append -Encoding utf8 $summary
+    if ($SaveFile -and (Test-Path $SaveFile)) { Copy-Item $SaveFile (Join-Path $LogDir ("$Label-run$i-" + (Split-Path $SaveFile -Leaf))) -Force }
     Write-Host "lượt $i xong, exit $code, CPU $c"
   }
 } finally {
