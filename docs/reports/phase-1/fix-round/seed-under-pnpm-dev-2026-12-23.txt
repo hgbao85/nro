@@ -1,0 +1,32 @@
+QA-P1-17: pnpm db:seed và pnpm bootstrap khi pnpm dev đang chạy trên D:\nro, 2026-12-23 15:39 (UTC+7). Bản sao log của script kiểm.
+
+[prove] pnpm dev shell pid 19544
+[prove] server.listening pids before seed: 17940
+[prove] pnpm db:seed (pnpm dev running): exit 0 in 10051 ms
+    > @dw/workspace@0.1.0 db:seed D:\nro
+    > pnpm build:shared && pnpm --filter @dw/server db:seed
+    > @dw/server@0.1.0 db:seed D:\nro\apps\server
+    > node ../../tools/prisma-generate/index.mjs && prisma db seed
+    Prisma Client đã khớp prisma/schema.prisma và prisma 6.19.3: bỏ qua prisma generate.
+    Running seed command `tsx prisma/seed.ts` ...
+    [seed] Tài khoản admin đã có, không đổi.
+    [seed] Xong: điều khoản, 3 thông báo.
+    The seed command has been executed.
+[prove] server.listening pids after seed: 17940,19792,2484 → restarted true
+[prove] pnpm bootstrap (pnpm dev running): exit 0 in 16108 ms
+    > @dw/workspace@0.1.0 bootstrap D:\nro
+    > node tools/bootstrap/index.mjs
+    Dragon World: pnpm bootstrap
+    [5/5] Seed dữ liệu (prisma db seed)
+          > pnpm --filter @dw/server db:seed
+    > @dw/server@0.1.0 db:seed D:\nro\apps\server
+    > node ../../tools/prisma-generate/index.mjs && prisma db seed
+    Prisma Client đã khớp prisma/schema.prisma và prisma 6.19.3: bỏ qua prisma generate.
+    Running seed command `tsx prisma/seed.ts` ...
+    [seed] Tài khoản admin đã có, không đổi.
+    [seed] Xong: điều khoản, 3 thông báo.
+    The seed command has been executed.
+    Xong. Chạy pnpm dev để bật server (http://localhost:3000) và client (http://localhost:5173).
+[prove] server.listening pids after bootstrap: 17940,19792,2484,25924 → restarted true
+[prove] health at end true
+[prove] ports free after stop: true true

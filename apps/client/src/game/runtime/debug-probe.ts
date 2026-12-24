@@ -13,7 +13,7 @@ export type ProbeFrameInput = Omit<
   DebugFrameInput,
   'frame' | 'session' | 'smoothness' | 'lastDelayMs' | 'prediction'
 > & {
-  readonly prediction: DebugFrameInput['prediction'] & Pick<PredictionSystem, 'serverFlags'>;
+  readonly prediction: DebugFrameInput['prediction'] & Pick<PredictionSystem, 'serverFlags' | 'lastSnapErrPx'>;
 };
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -24,6 +24,8 @@ export class DebugProbe {
   private resumed: boolean | null = null;
   private enters = 0;
   private enter: DwDebugSessionEnter | null = null;
+  /** `snapCount` của PredictionSystem ở frame trước (để ghi mỗi lần đặt thẳng vào `violationLog.snap`). */
+  private snapsSeen = 0;
   private readonly meter: SmoothnessMeter;
   private readonly selfIn: Mutable<MeterSelf> = {
     x: 0,
@@ -39,7 +41,7 @@ export class DebugProbe {
 
   constructor(
     private readonly sink: DebugSink,
-    clock: Pick<ClockReadout, 'renderTick'>,
+    clock: Pick<ClockReadout, 'renderTick' | 'targetTick'>,
   ) {
     this.meter = new SmoothnessMeter(clock);
   }
@@ -61,7 +63,10 @@ export class DebugProbe {
     this.meter.reset(now);
   }
 
-  /** `WorldFeedTargets.onSnapshotApplied`: chỉ snapshot không bị giữ lại mới vào số đo độ trễ (A-303). */
+  /**
+   * `WorldFeedTargets.onSnapshotApplied` (sau `noteSnapshot`, cùng `now`): chỉ snapshot không bị giữ lại mới vào số đo
+   * độ trễ (A-303).
+   */
   onSnapshotApplied(tick: number, buffered: boolean, now: number): void {
     if (!buffered) this.meter.onSnapshotApplied(tick, now);
   }
@@ -79,6 +84,9 @@ export class DebugProbe {
       self: this.selfInput(i.prediction, i.self.render),
       others: interpolation,
     });
+    const snaps = i.prediction.snapCount;
+    if (snaps > this.snapsSeen) this.noteSnap(snaps, i.prediction.lastSnapErrPx, i.now);
+    this.snapsSeen = snaps;
     this.sink.record(
       buildDebugFrame({
         ...i,
@@ -92,6 +100,12 @@ export class DebugProbe {
 
   detach(): void {
     this.sink.detach();
+  }
+
+  /** Reconcile của mình đã đặt thẳng (`count` = `self.snaps` mới), thấy ở frame vừa đo: chỉ ghi `violationLog.snap`. */
+  private noteSnap(count: number, errPx: number | null, now: number): void {
+    const measuring = this.meter.snapshot().measuring; // = đã qua 2 s khởi động ở `now` (frame vừa đo)
+    this.meter.log.addSnap({ count, errPx, measuring, frame: this.frameNo, at: now });
   }
 
   private selfInput(

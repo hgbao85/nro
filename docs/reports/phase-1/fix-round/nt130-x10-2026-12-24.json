@@ -1,0 +1,684 @@
+[
+ {
+  "group": "chromium | NT1-30 cắt mạng thật 5 s: mọi lần thử trong lúc cắt bị từ chối ngay → resumed, giữ đúng vị trí; lớp phủ",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "resumed": "10/10",
+  "welcome": "5849–6322",
+  "success": "5598–6047",
+  "successAttempt": "3",
+  "refused": "2",
+  "off": "0–0",
+  "cpu": "87.6–93.5",
+  "handshake": "206–275",
+  "attempts": "1099–1586 ; 3157–3617 ; 5598–6047 ; — ; —",
+  "each": [
+   {
+    "w": 6026,
+    "r": true,
+    "s": 5766,
+    "off": 0
+   },
+   {
+    "w": 6037,
+    "r": true,
+    "s": 5770,
+    "off": 0
+   },
+   {
+    "w": 5866,
+    "r": true,
+    "s": 5627,
+    "off": 0
+   },
+   {
+    "w": 5915,
+    "r": true,
+    "s": 5652,
+    "off": 0
+   },
+   {
+    "w": 5849,
+    "r": true,
+    "s": 5598,
+    "off": 0
+   },
+   {
+    "w": 5895,
+    "r": true,
+    "s": 5625,
+    "off": 0
+   },
+   {
+    "w": 5892,
+    "r": true,
+    "s": 5637,
+    "off": 0
+   },
+   {
+    "w": 6322,
+    "r": true,
+    "s": 6047,
+    "off": 0
+   },
+   {
+    "w": 5944,
+    "r": true,
+    "s": 5738,
+    "off": 0
+   },
+   {
+    "w": 5927,
+    "r": true,
+    "s": 5679,
+    "off": 0
+   }
+  ],
+  "errors": []
+ },
+ {
+  "group": "chromium | NT1-30 mạng treo: lần nối lại bị giữ ở CONNECTING 5 s → resumed, giữ đúng vị trí; lớp phủ; B thấy LINKDEAD",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "resumed": "10/10",
+  "welcome": "5466–6234",
+  "off": "0–0",
+  "cpu": "93.4–96.2",
+  "errors": []
+ },
+ {
+  "group": "chromium | NT1-51 (c): mất kết nối quá grace (giữ 14 s, nối lại ở lần thử sau các mốc) → nạp từ DB, lệch ≤ 32 px",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "chromium | Server khởi động lại: kicked SERVER_SHUTDOWN rồi mất transport → lớp phủ \"máy chủ khởi động lại\", tự nối lại",
+  "passed": 1,
+  "skipped": 0,
+  "total": 1,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "chromium | Refresh 503 khi nối lại: lớp phủ còn ≥ 6 s, vẫn ở màn Game, không CONNECT nào tới server, không đăng xuất",
+  "passed": 1,
+  "skipped": 0,
+  "total": 1,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "chromium | QA-P1-14: refresh khi nối lại trả lời sau 20 s → đúng 1 POST, không game-error, vào lại game; nối lại lần nữa vẫn được",
+  "passed": 1,
+  "skipped": 0,
+  "total": 1,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "chromium | QA-P1-14: phản hồi refresh mất sau khi server đã xoay → lần sau là dùng lại (D-43) → về Đăng nhập \"phiên đã kết thúc\"",
+  "passed": 1,
+  "skipped": 0,
+  "total": 1,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "chromium | NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "firefox | NT1-30 cắt mạng thật 5 s: mọi lần thử trong lúc cắt bị từ chối ngay → resumed, giữ đúng vị trí; lớp phủ",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "resumed": "10/10",
+  "welcome": "5554–6009",
+  "success": "5515–5965",
+  "successAttempt": "3",
+  "refused": "2",
+  "off": "0–0",
+  "cpu": "31.1–44.8",
+  "handshake": "27–205",
+  "attempts": "1016–1475 ; 3022–3422 ; 5515–5965 ; — ; —",
+  "each": [
+   {
+    "w": 5554,
+    "r": true,
+    "s": 5515,
+    "off": 0
+   },
+   {
+    "w": 5695,
+    "r": true,
+    "s": 5656,
+    "off": 0
+   },
+   {
+    "w": 5852,
+    "r": true,
+    "s": 5810,
+    "off": 0
+   },
+   {
+    "w": 5693,
+    "r": true,
+    "s": 5654,
+    "off": 0
+   },
+   {
+    "w": 5593,
+    "r": true,
+    "s": 5531,
+    "off": 0
+   },
+   {
+    "w": 5758,
+    "r": true,
+    "s": 5553,
+    "off": 0
+   },
+   {
+    "w": 5761,
+    "r": true,
+    "s": 5734,
+    "off": 0
+   },
+   {
+    "w": 5797,
+    "r": true,
+    "s": 5760,
+    "off": 0
+   },
+   {
+    "w": 6009,
+    "r": true,
+    "s": 5965,
+    "off": 0
+   },
+   {
+    "w": 5882,
+    "r": true,
+    "s": 5832,
+    "off": 0
+   }
+  ],
+  "errors": []
+ },
+ {
+  "group": "firefox | NT1-30 mạng treo: lần nối lại bị giữ ở CONNECTING 5 s → resumed, giữ đúng vị trí; lớp phủ; B thấy LINKDEAD",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "resumed": "10/10",
+  "welcome": "5140–5202",
+  "off": "0–0",
+  "cpu": "53.1–67.7",
+  "errors": []
+ },
+ {
+  "group": "firefox | NT1-51 (c): mất kết nối quá grace (giữ 14 s, nối lại ở lần thử sau các mốc) → nạp từ DB, lệch ≤ 32 px",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "firefox | Server khởi động lại: kicked SERVER_SHUTDOWN rồi mất transport → lớp phủ \"máy chủ khởi động lại\", tự nối lại",
+  "passed": 1,
+  "skipped": 0,
+  "total": 1,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "firefox | Refresh 503 khi nối lại: lớp phủ còn ≥ 6 s, vẫn ở màn Game, không CONNECT nào tới server, không đăng xuất",
+  "passed": 1,
+  "skipped": 0,
+  "total": 1,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "firefox | QA-P1-14: refresh khi nối lại trả lời sau 20 s → đúng 1 POST, không game-error, vào lại game; nối lại lần nữa vẫn được",
+  "passed": 1,
+  "skipped": 0,
+  "total": 1,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "firefox | QA-P1-14: phản hồi refresh mất sau khi server đã xoay → lần sau là dùng lại (D-43) → về Đăng nhập \"phiên đã kết thúc\"",
+  "passed": 1,
+  "skipped": 0,
+  "total": 1,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "firefox | NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "webkit | NT1-30 cắt mạng thật 5 s: mọi lần thử trong lúc cắt bị từ chối ngay → resumed, giữ đúng vị trí; lớp phủ",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "resumed": "10/10",
+  "welcome": "5656–6103",
+  "success": "5549–6011",
+  "successAttempt": "3",
+  "refused": "2",
+  "off": "0–0",
+  "cpu": "24.9–37",
+  "handshake": "76–109",
+  "attempts": "1058–1515 ; 3082–3509 ; 5549–6011 ; — ; —",
+  "each": [
+   {
+    "w": 6094,
+    "r": true,
+    "s": 6008,
+    "off": 0
+   },
+   {
+    "w": 6103,
+    "r": true,
+    "s": 5996,
+    "off": 0
+   },
+   {
+    "w": 5681,
+    "r": true,
+    "s": 5572,
+    "off": 0
+   },
+   {
+    "w": 5673,
+    "r": true,
+    "s": 5565,
+    "off": 0
+   },
+   {
+    "w": 5656,
+    "r": true,
+    "s": 5549,
+    "off": 0
+   },
+   {
+    "w": 5719,
+    "r": true,
+    "s": 5642,
+    "off": 0
+   },
+   {
+    "w": 5723,
+    "r": true,
+    "s": 5647,
+    "off": 0
+   },
+   {
+    "w": 5906,
+    "r": true,
+    "s": 5828,
+    "off": 0
+   },
+   {
+    "w": 5982,
+    "r": true,
+    "s": 5894,
+    "off": 0
+   },
+   {
+    "w": 6088,
+    "r": true,
+    "s": 6011,
+    "off": 0
+   }
+  ],
+  "errors": []
+ },
+ {
+  "group": "webkit | NT1-30 mạng treo: lần nối lại bị giữ ở CONNECTING 5 s → resumed, giữ đúng vị trí; lớp phủ; B thấy LINKDEAD",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "resumed": "10/10",
+  "welcome": "5133–5199",
+  "off": "0–0",
+  "cpu": "52.3–62.4",
+  "errors": []
+ },
+ {
+  "group": "webkit | NT1-51 (c): mất kết nối quá grace (giữ 14 s, nối lại ở lần thử sau các mốc) → nạp từ DB, lệch ≤ 32 px",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "webkit | Server khởi động lại: kicked SERVER_SHUTDOWN rồi mất transport → lớp phủ \"máy chủ khởi động lại\", tự nối lại",
+  "passed": 1,
+  "skipped": 0,
+  "total": 1,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "webkit | Refresh 503 khi nối lại: lớp phủ còn ≥ 6 s, vẫn ở màn Game, không CONNECT nào tới server, không đăng xuất",
+  "passed": 1,
+  "skipped": 0,
+  "total": 1,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "webkit | QA-P1-14: refresh khi nối lại trả lời sau 20 s → đúng 1 POST, không game-error, vào lại game; nối lại lần nữa vẫn được",
+  "passed": 1,
+  "skipped": 0,
+  "total": 1,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "webkit | QA-P1-14: phản hồi refresh mất sau khi server đã xoay → lần sau là dùng lại (D-43) → về Đăng nhập \"phiên đã kết thúc\"",
+  "passed": 1,
+  "skipped": 0,
+  "total": 1,
+  "redo": 0,
+  "busy": 0,
+  "errors": []
+ },
+ {
+  "group": "webkit | NT1-51 (b): đóng tab → 41/game, B thấy biến mất (≤ 1 s ở perf); mở lại → lệch ≤ 32 px",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "closeFallback": 4,
+  "errors": []
+ },
+ {
+  "group": "matrix | NT1-30 ma trận cắt mạng 3000 ms (mong đợi resume)",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "resumed": "10/10",
+  "welcome": "3391–4065",
+  "success": "3146–3592",
+  "successAttempt": "2",
+  "refused": "1",
+  "off": "0–0",
+  "cpu": "88.5–97.7",
+  "handshake": "208–567",
+  "attempts": "1071–1512 ; 3146–3592 ; — ; — ; —",
+  "each": [
+   {
+    "w": 3563,
+    "r": true,
+    "s": 3355,
+    "off": 0
+   },
+   {
+    "w": 3737,
+    "r": true,
+    "s": 3523,
+    "off": 0
+   },
+   {
+    "w": 3818,
+    "r": true,
+    "s": 3592,
+    "off": 0
+   },
+   {
+    "w": 3436,
+    "r": true,
+    "s": 3207,
+    "off": 0
+   },
+   {
+    "w": 3430,
+    "r": true,
+    "s": 3215,
+    "off": 0
+   },
+   {
+    "w": 4065,
+    "r": true,
+    "s": 3498,
+    "off": 0
+   },
+   {
+    "w": 3584,
+    "r": true,
+    "s": 3351,
+    "off": 0
+   },
+   {
+    "w": 3660,
+    "r": true,
+    "s": 3381,
+    "off": 0
+   },
+   {
+    "w": 3391,
+    "r": true,
+    "s": 3146,
+    "off": 0
+   },
+   {
+    "w": 3490,
+    "r": true,
+    "s": 3233,
+    "off": 0
+   }
+  ],
+  "errors": []
+ },
+ {
+  "group": "matrix | NT1-30 ma trận cắt mạng 7000 ms (mong đợi record)",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "resumed": "10/10",
+  "welcome": "8367–8807",
+  "success": "8094–8564",
+  "successAttempt": "4",
+  "refused": "3",
+  "off": "0–0",
+  "cpu": "88–92.2",
+  "handshake": "172–273",
+  "attempts": "1096–1512 ; 3091–3549 ; 5593–6046 ; 8094–8564 ; —",
+  "each": [
+   {
+    "w": 8597,
+    "r": true,
+    "s": 8425,
+    "off": 0
+   },
+   {
+    "w": 8777,
+    "r": true,
+    "s": 8564,
+    "off": 0
+   },
+   {
+    "w": 8395,
+    "r": true,
+    "s": 8182,
+    "off": 0
+   },
+   {
+    "w": 8442,
+    "r": true,
+    "s": 8225,
+    "off": 0
+   },
+   {
+    "w": 8367,
+    "r": true,
+    "s": 8094,
+    "off": 0
+   },
+   {
+    "w": 8807,
+    "r": true,
+    "s": 8560,
+    "off": 0
+   },
+   {
+    "w": 8585,
+    "r": true,
+    "s": 8377,
+    "off": 0
+   },
+   {
+    "w": 8411,
+    "r": true,
+    "s": 8141,
+    "off": 0
+   },
+   {
+    "w": 8510,
+    "r": true,
+    "s": 8250,
+    "off": 0
+   },
+   {
+    "w": 8620,
+    "r": true,
+    "s": 8350,
+    "off": 0
+   }
+  ],
+  "errors": []
+ },
+ {
+  "group": "matrix | NT1-30 ma trận cắt mạng 9000 ms (mong đợi reload)",
+  "passed": 10,
+  "skipped": 0,
+  "total": 10,
+  "redo": 0,
+  "busy": 0,
+  "resumed": "0/10",
+  "welcome": "21731–23299",
+  "success": "21463–23089",
+  "successAttempt": "5",
+  "refused": "4",
+  "off": "0–0",
+  "cpu": "88–92",
+  "handshake": "210–281",
+  "attempts": "1120–1501 ; 3077–3620 ; 5601–6098 ; 8110–8579 ; 21463–23089",
+  "each": [
+   {
+    "w": 22144,
+    "r": false,
+    "s": 21925,
+    "off": 0
+   },
+   {
+    "w": 21926,
+    "r": false,
+    "s": 21690,
+    "off": 0
+   },
+   {
+    "w": 22898,
+    "r": false,
+    "s": 22628,
+    "off": 0
+   },
+   {
+    "w": 23005,
+    "r": false,
+    "s": 22749,
+    "off": 0
+   },
+   {
+    "w": 21731,
+    "r": false,
+    "s": 21463,
+    "off": 0
+   },
+   {
+    "w": 22057,
+    "r": false,
+    "s": 21797,
+    "off": 0
+   },
+   {
+    "w": 21826,
+    "r": false,
+    "s": 21545,
+    "off": 0
+   },
+   {
+    "w": 23299,
+    "r": false,
+    "s": 23089,
+    "off": 0
+   },
+   {
+    "w": 23022,
+    "r": false,
+    "s": 22742,
+    "off": 0
+   },
+   {
+    "w": 22059,
+    "r": false,
+    "s": 21801,
+    "off": 0
+   }
+  ],
+  "errors": []
+ }
+]

@@ -1,13 +1,14 @@
-// buildDebugFrame (C4.1, A-315): trường mới của `__DW_DEBUG__` — frame, now, views, interp, session, smoothness;
-// self.render/nameplate/nameplateVisible/snaps; entities[].x/y là vị trí ĐÃ NỘI SUY, serverX/Y là mẫu server mới nhất,
-// cùng level/mode/textureKey/nameplate/nameplateVisible.
+// buildDebugFrame (C4.1, A-315): trường mới của `__DW_DEBUG__` — frame, now, views, interp (kèm bộ đếm của đồng hồ vẽ,
+// D-54), session, smoothness; self.render/nameplate/nameplateVisible/snaps; entities[].x/y là vị trí ĐÃ NỘI SUY,
+// serverX/Y là mẫu server mới nhất, cùng level/mode/textureKey/nameplate/nameplateVisible; renderTick đọc từ đồng hồ.
 import { AnimId, createPlayerState, EntityFlags, type Appearance, type EntitySpawn } from '@dw/shared';
 import { describe, expect, it } from 'vitest';
 import { characterTextureKey, type CharacterTextureKey } from '../assets/texture-keys';
-import type { DwDebugSmoothness } from '../debug/debug-types';
+import type { DwDebugRenderClock, DwDebugSmoothness } from '../debug/debug-types';
 import { buildDebugFrame, type DebugFrameInput, type SceneFrameInfo } from './debug-recorder';
 import { RemotePresenter } from './remote-presenter';
 import { EMPTY_SMOOTH_EXTRAS } from './smoothness-extras';
+import { EMPTY_VIOLATION_LOG } from './violation-log';
 
 const G = EntityFlags.GROUNDED;
 const spawnOf = (eid: number, hairStyle: number, x: number): EntitySpawn => ({
@@ -33,6 +34,7 @@ const SCENE: SceneFrameInfo = {
   views: { active: 2, pooled: 30 },
 };
 
+const RENDER_CLOCK: DwDebugRenderClock = { jumps: 2, jumpMaxTicks: 1, holds: 3, holdMs: 40, brakeMs: 60, anchors: 1 };
 const EMPTY_DIST = { count: 0, min: null, max: null, mean: null, p05: null, p50: null, p95: null, over: 0 };
 const SMOOTH: DwDebugSmoothness = {
   sinceMs: 5,
@@ -46,12 +48,13 @@ const SMOOTH: DwDebugSmoothness = {
   excluded: { spawn: 0, teleport: 0, welcome: 1, mapEnter: 1 },
   modes: { interp: 0, hold: 0, extrap: 0, snap: 0 },
   violations: [],
+  violationLog: EMPTY_VIOLATION_LOG,
   extras: EMPTY_SMOOTH_EXTRAS,
 };
 
 function presenterWith3(): RemotePresenter {
   const presenter = new RemotePresenter({
-    clock: { renderTick: (_now, latest) => latest - 0.5 },
+    clock: { renderTick: () => 10.5, renderJumps: () => 0 },
     textures: {
       has: () => false,
       acquire: (race: EntitySpawn['race'], a: Appearance): CharacterTextureKey => characterTextureKey(race, a),
@@ -83,7 +86,13 @@ function input(over: Partial<DebugFrameInput> = {}): DebugFrameInput {
     },
     mapBuilt: true,
     latestSnapshotTick: 11,
-    clock: { serverTickNow: () => 12.4, arrivalTick: () => 12.3, renderTick: () => 10.5, pingMs: () => 9 },
+    clock: {
+      serverTickNow: () => 12.4,
+      arrivalTick: () => 12.3,
+      renderTick: () => 10.5,
+      renderClockStats: () => RENDER_CLOCK,
+      pingMs: () => 9,
+    },
     prediction: {
       predicted,
       server: { x: 398, y: 512 },
@@ -182,6 +191,8 @@ describe('buildDebugFrame', () => {
     expect(f.views).toEqual({ active: 2, pooled: 30, pendingTextures: 1 });
     expect(f.interp.bufferMs).toBeCloseTo((12.3 - 10.5) * 50, 9);
     expect(f.interp.lastDelayMs).toBe(96);
+    expect(f.interp.renderClock).toEqual(RENDER_CLOCK);
+    expect(f.renderTick).toBe(10.5);
     expect(f.session).toEqual({ welcomes: 1, resumed: false, enter: null });
     expect(f.smoothness).toBe(SMOOTH);
     expect(f.audio).toMatchObject({ musicGain: 0.5, sfxGain: 0.8 });

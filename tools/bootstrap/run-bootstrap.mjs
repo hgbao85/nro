@@ -1,7 +1,8 @@
 // Quy trình `pnpm bootstrap` (P1-04; D-03, D-33; ARCHITECTURE.md mục 15.2; DATABASE.md mục 8.1):
 //   1. tạo apps/server/.env từ .env.example nếu chưa có; .env đã có thì chỉ điền SEED_ADMIN_PASSWORD,
 //      SEED_BOT_PASSWORD đang trống hoặc thiếu, không đổi giá trị nào đã có (QA-P1-06, ./env-file.mjs),
-//   2. build @dw/shared, 3. chờ PostgreSQL ≤ 60 s, 4. prisma migrate deploy, 5. prisma db seed.
+//   2. build @dw/shared, 3. chờ PostgreSQL ≤ 60 s, 4. prisma migrate deploy, 5. `db:seed` của @dw/server: chỉ chạy
+//      `prisma generate` khi Prisma Client cũ hoặc chưa có (QA-P1-17, tools/prisma-generate), rồi prisma db seed.
 // Chạy lại nhiều lần vẫn an toàn: lần sau không còn khoá trống nên .env giữ nguyên từng byte, migrate deploy không
 // làm gì khi đã cập nhật, seed idempotent.
 // Không bao giờ chạy `prisma migrate reset` / `pnpm db:reset`.
@@ -31,6 +32,13 @@ export const COMMANDS = {
 const DOCKER_HINT =
   'Chưa bật Docker? Mở Docker Desktop, chạy docker compose up -d, đợi postgres "healthy" (docker compose ps) ' +
   'rồi chạy lại pnpm bootstrap.';
+
+// Bước seed chỉ chạy `prisma generate` khi Prisma Client cũ hoặc chưa có (QA-P1-17); khi phải generate, server đang
+// chạy giữ file engine của Prisma nên lỗi EPERM/EBUSY (Windows).
+export const SEED_HINT =
+  'Xem lỗi phía trên, sửa rồi chạy lại pnpm bootstrap (seed chạy lại nhiều lần không nhân đôi dữ liệu). ' +
+  'Nếu lỗi là EPERM hoặc EBUSY ở file query_engine của Prisma: server đang chạy (pnpm dev) giữ file engine; ' +
+  'dừng pnpm dev (Ctrl+C) rồi chạy lại pnpm bootstrap.';
 
 /**
  * @typedef {{
@@ -104,7 +112,7 @@ export async function runBootstrap(deps) {
   await runOrThrow(deps, COMMANDS.seed, {
     env: childEnv,
     message: 'Seed thất bại.',
-    hint: 'Xem lỗi phía trên, sửa rồi chạy lại pnpm bootstrap (seed chạy lại nhiều lần không nhân đôi dữ liệu).',
+    hint: SEED_HINT,
   });
 
   for (const line of describeDevUrls(deps.processEnv, fileVars)) log(line);

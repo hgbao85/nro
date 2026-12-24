@@ -2,6 +2,8 @@
 // Đó là phản hồi "máy chủ bận" đúng thiết kế, không phải hành vi đang kiểm. Người chơi sẽ bấm "Thử lại" hoặc bấm lại;
 // test cũng làm vậy (có giới hạn số lần) và ghi chú thích `busy-retry`. Kịch bản mà kết quả phụ thuộc việc server xử lý
 // kịp (ví dụ resume trong grace 10 s) thì lượt có handshake bị từ chối vì bận là lượt chưa đủ điều kiện, phải làm lại.
+// "Bận" chỉ là khi server từ chối RÕ (mã ở `BUSY_CODES`) hoặc ping trước lượt chưa lần nào ổn: welcome tới muộn mà không
+// resume khi ping trước lượt bình thường là LỖI, không được làm lại (QA-P1-16; quy tắc ở support/reconnect-round.ts).
 import { errors, expect, test, type Page } from '@playwright/test';
 import { vi } from '../../apps/client/src/i18n/vi';
 import type { DwDebugSnapshot } from '../../apps/client/src/game/debug/debug-types';
@@ -63,7 +65,8 @@ export async function waitReconnected(
 /**
  * Chờ một lúc server trả lời nhanh trước kịch bản mà kết quả phụ thuộc việc server xử lý kịp (NT1-30: resume trong
  * grace 10 s): `__DW_DEBUG__.pingMs` (trung vị 5 lần `time:ping` gần nhất, mỗi 2 s) ≤ `maxPingMs`. Là điều kiện trước,
- * không phải phép kiểm: hết `timeoutMs` thì trả `null` và kịch bản vẫn chạy (lượt có thể thành chưa đủ điều kiện).
+ * không phải phép kiểm: hết `timeoutMs` thì trả `null` và kịch bản vẫn chạy; chỉ khi đó lượt không resume kịp mới được
+ * làm lại (support/reconnect-round.ts). Có số ping thì kết quả của lượt là kết quả của test (QA-P1-16).
  */
 export async function waitServerResponsive(page: Page, maxPingMs: number, timeoutMs: number): Promise<number | null> {
   try {

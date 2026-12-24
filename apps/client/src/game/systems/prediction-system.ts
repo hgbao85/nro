@@ -63,6 +63,7 @@ export class PredictionSystem {
   private correctionCount = 0;
   private correctionOver2Count = 0;
   private snapTotal = 0;
+  private lastSnapErr: number | null = null;
   private readonly renderOut: Vec2 = { x: 0, y: 0 };
   private readonly offsetOut: Vec2 = { x: 0, y: 0 };
 
@@ -172,6 +173,7 @@ export class PredictionSystem {
     else {
       this.offset.reset();
       this.snapTotal++;
+      this.lastSnapErr = err;
     }
     this.prev = { ...this.prev, x: this.prev.x - ex, y: this.prev.y - ey };
     this.current = replayed;
@@ -219,6 +221,11 @@ export class PredictionSystem {
   /** Số lần reconcile phải đặt thẳng (sai lệch ≥ RECONCILE_SNAP_PX); D-01 đòi 0 khi mạng ổn định (A-304). */
   get snapCount(): number {
     return this.snapTotal;
+  }
+
+  /** Sai lệch (px) của lần reconcile đặt thẳng gần nhất; null khi chưa có (chỉ báo cáo, `violationLog.snap`). */
+  get lastSnapErrPx(): number | null {
+    return this.lastSnapErr;
   }
 
   get nextSeq(): number {

@@ -79,6 +79,15 @@ test('NT1-40: bản dev có window.__DW_DEBUG__ đủ trường D-18 (map, tick,
   await attachJson(testInfo, 'dw-debug-d18', { problems, keys: Object.keys(frame), d18: d18Excerpt(frame, partner) });
   expect(problems).toEqual([]);
 
+  // Ngoài D-18, chỉ để báo cáo: bộ đếm của đồng hồ vẽ và độ trễ theo đích (D-54, ARCHITECTURE.md mục 16.3) có mặt, đúng
+  // kiểu; đã có snapshot nên đồng hồ vẽ đã neo ít nhất một lần.
+  const renderClock = frame.interp.renderClock;
+  const targetDelay = frame.smoothness.extras.targetDelay;
+  await attachJson(testInfo, 'dw-debug-render-clock', { renderClock, targetDelay });
+  expect(Object.values(renderClock).every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0)).toBe(true);
+  expect(renderClock.anchors).toBeGreaterThanOrEqual(1);
+  expect(typeof targetDelay.outside70_130).toBe('number');
+
   // Chỉ đọc: thuộc tính là getter không có setter; Reflect.set trả false và không thay được khung; khung đã đóng băng sâu.
   const access = await page.evaluate(() => {
     const key = '__DW_DEBUG__';

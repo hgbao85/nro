@@ -1,0 +1,84 @@
+Trích trace của test đỏ ở gate2 ([webkit] e2e/world-portal.spec.ts:149). Chỉ các bước và sự kiện page; thời gian ms theo đồng hồ của trace.
+
+== test.trace
+{"type":"before","callId":"oxwq@17234","startTime":1528206.57,"title":"Before Hooks"}
+{"type":"before","callId":"oxwq@17257","parentId":"oxwq@17234","startTime":1528212.535,"title":"Fixture \"context\""}
+{"type":"before","callId":"oxwq@17258","parentId":"oxwq@17257","startTime":1528213.037,"title":"Create context"}
+{"type":"after","callId":"oxwq@17258","endTime":1528229.353}
+{"type":"after","callId":"oxwq@17257","endTime":1528233.172}
+{"type":"before","callId":"oxwq@17265","parentId":"oxwq@17234","startTime":1528233.281,"title":"Fixture \"cleanLeave\""}
+{"type":"after","callId":"oxwq@17265","endTime":1528233.354}
+{"type":"before","callId":"oxwq@17266","parentId":"oxwq@17234","startTime":1528233.734,"title":"Fixture \"page\""}
+{"type":"before","callId":"oxwq@17267","parentId":"oxwq@17266","startTime":1528234.37,"title":"Create page"}
+{"type":"after","callId":"oxwq@17267","endTime":1530283.741,"error":"Error: browserContext.newPage: Target page, context or browser has been closed"}
+{"type":"after","callId":"oxwq@17266","endTime":1530284.208,"error":"Error: browserContext.newPage: Target page, context or browser has been closed"}
+{"type":"after","callId":"oxwq@17234","endTime":1530284.301,"error":"Error: browserContext.newPage: Target page, context or browser has been closed"}
+{"type":"before","callId":"oxwq@17269","startTime":1530284.51,"title":"After Hooks"}
+{"type":"before","callId":"oxwq@17270","parentId":"oxwq@17269","startTime":1530284.845,"title":"Fixture \"page\""}
+{"type":"after","callId":"oxwq@17270","endTime":1530284.885}
+{"type":"before","callId":"oxwq@17271","parentId":"oxwq@17269","startTime":1530284.914,"title":"Fixture \"cleanLeave\""}
+{"type":"after","callId":"oxwq@17271","endTime":1530284.95}
+{"type":"before","callId":"oxwq@17272","parentId":"oxwq@17269","startTime":1530285.093,"title":"Fixture \"context\""}
+{"type":"before","callId":"oxwq@17278","parentId":"oxwq@17272","startTime":1530299.326,"title":"Close context"}
+{"type":"after","callId":"oxwq@17278","endTime":1530300.398}
+{"type":"after","callId":"oxwq@17272","endTime":1530300.445}
+{"type":"before","callId":"oxwq@17282","parentId":"oxwq@17269","startTime":1530301.322,"title":"Fixture \"navigationTimeout\""}
+{"type":"after","callId":"oxwq@17282","endTime":1530301.341}
+{"type":"before","callId":"oxwq@17283","parentId":"oxwq@17269","startTime":1530301.351,"title":"Fixture \"actionTimeout\""}
+{"type":"after","callId":"oxwq@17283","endTime":1530301.364}
+{"type":"before","callId":"oxwq@17285","startTime":1530303.586,"title":"Attach \"error-context\""}
+{"type":"after","callId":"oxwq@17285","endTime":1530303.608}
+{"type":"before","callId":"oxwq@17288","parentId":"oxwq@17269","startTime":1530304.372,"title":"Fixture \"baseURL\""}
+{"type":"after","callId":"oxwq@17288","endTime":1530304.39}
+{"type":"before","callId":"oxwq@17289","parentId":"oxwq@17269","startTime":1530304.398,"title":"Fixture \"userAgent\""}
+{"type":"after","callId":"oxwq@17289","endTime":1530304.409}
+{"type":"before","callId":"oxwq@17291","parentId":"oxwq@17269","startTime":1530304.62,"title":"Fixture \"viewport\""}
+{"type":"after","callId":"oxwq@17291","endTime":1530304.633}
+{"type":"before","callId":"oxwq@17293","parentId":"oxwq@17269","startTime":1530304.846,"title":"Fixture \"screen\""}
+{"type":"after","callId":"oxwq@17293","endTime":1530304.858}
+{"type":"before","callId":"oxwq@17298","parentId":"oxwq@17269","startTime":1530305.647,"title":"Fixture \"locale\""}
+{"type":"after","callId":"oxwq@17298","endTime":1530305.661}
+{"type":"before","callId":"oxwq@17300","parentId":"oxwq@17269","startTime":1530305.873,"title":"Fixture \"isMobile\""}
+{"type":"after","callId":"oxwq@17300","endTime":1530305.886}
+{"type":"before","callId":"oxwq@17304","parentId":"oxwq@17269","startTime":1530306.475,"title":"Fixture \"hasTouch\""}
+{"type":"after","callId":"oxwq@17304","endTime":1530306.491}
+{"type":"before","callId":"oxwq@17307","parentId":"oxwq@17269","startTime":1530306.952,"title":"Fixture \"deviceScaleFactor\""}
+{"type":"after","callId":"oxwq@17307","endTime":1530306.964}
+{"type":"before","callId":"oxwq@17314","parentId":"oxwq@17269","startTime":1530307.851,"title":"afterAll hook"}
+{"type":"before","callId":"oxwq@17338","parentId":"oxwq@17314","startTime":1530316.605,"title":"Fixture \"navigationTimeout\""}
+{"type":"after","callId":"oxwq@17338","endTime":1530316.638}
+{"type":"before","callId":"oxwq@17339","parentId":"oxwq@17314","startTime":1530316.645,"title":"Fixture \"actionTimeout\""}
+{"type":"after","callId":"oxwq@17339","endTime":1530316.653}
+{"type":"before","callId":"oxwq@17341","startTime":1530317.769,"title":"Attach \"error-context\""}
+{"type":"after","callId":"oxwq@17341","endTime":1530317.774}
+{"type":"before","callId":"oxwq@17344","parentId":"oxwq@17314","startTime":1530318.673,"title":"Fixture \"baseURL\""}
+{"type":"after","callId":"oxwq@17344","endTime":1530318.692}
+{"type":"before","callId":"oxwq@17345","parentId":"oxwq@17314","startTime":1530318.703,"title":"Fixture \"userAgent\""}
+{"type":"after","callId":"oxwq@17345","endTime":1530318.718}
+{"type":"before","callId":"oxwq@17347","parentId":"oxwq@17314","startTime":1530319.046,"title":"Fixture \"viewport\""}
+{"type":"after","callId":"oxwq@17347","endTime":1530319.061}
+{"type":"before","callId":"oxwq@17349","parentId":"oxwq@17314","startTime":1530319.421,"title":"Fixture \"screen\""}
+{"type":"after","callId":"oxwq@17349","endTime":1530319.438}
+{"type":"before","callId":"oxwq@17354","parentId":"oxwq@17314","startTime":1530320.682,"title":"Fixture \"locale\""}
+{"type":"after","callId":"oxwq@17354","endTime":1530320.696}
+{"type":"before","callId":"oxwq@17356","parentId":"oxwq@17314","startTime":1530321.004,"title":"Fixture \"isMobile\""}
+{"type":"after","callId":"oxwq@17356","endTime":1530321.018}
+{"type":"before","callId":"oxwq@17360","parentId":"oxwq@17314","startTime":1530321.954,"title":"Fixture \"hasTouch\""}
+{"type":"after","callId":"oxwq@17360","endTime":1530321.968}
+{"type":"before","callId":"oxwq@17363","parentId":"oxwq@17314","startTime":1530322.559,"title":"Fixture \"deviceScaleFactor\""}
+{"type":"after","callId":"oxwq@17363","endTime":1530322.597}
+{"type":"after","callId":"oxwq@17314","endTime":1530324.407}
+{"type":"after","callId":"oxwq@17269","endTime":1530324.438}
+{"type":"before","callId":"oxwq@17370","startTime":1530324.676,"title":"Worker Cleanup"}
+{"type":"before","callId":"oxwq@17375","parentId":"oxwq@17370","startTime":1530326.07,"title":"Fixture \"browser\""}
+{"type":"after","callId":"oxwq@17375","endTime":1530732.721}
+{"type":"after","callId":"oxwq@17380","endTime":1530733.662}
+{"type":"before","callId":"oxwq@17381","parentId":"oxwq@17370","startTime":1530733.669,"title":"Fixture \"screenshot\""}
+{"type":"after","callId":"oxwq@17381","endTime":1530733.68}
+{"type":"after","callId":"oxwq@17370","endTime":1530734.878}
+
+== trace của browser context
+{"file":"0-trace.trace","browserName":"","monotonicTime":1528231.833,"wallTime":"2026-12-24T02:29:45.323Z"}
+{"file":"1-trace.trace","browserName":"webkit","monotonicTime":1528230.271,"wallTime":"2026-12-24T02:29:45.321Z"}
+{"file":"1-trace.trace","type":"event","method":"page","time":1530281.065}
+{"file":"1-trace.trace","type":"event","method":"pageClosed","time":1530282.402}

@@ -1,7 +1,9 @@
 // Mô phỏng tất định cho test nội suy (T4.1, P1-43): server tick mỗi 50 ms, snapshot gửi lúc đầu tick + 2 ms, trễ một
 // chiều 3 ± 2 ms, client xử lý gói trễ thêm 0–8 ms (chờ luồng JS), ping/pong vào `ClockSync` thật (3 ping dồn sau
 // welcome rồi mỗi 2 s), frame mỗi 16,67 ± 2 ms. Gói socket giữ thứ tự (TCP). Tuỳ chọn: TCP nghẽn (mọi gói trong một
-// khoảng tới dồn cùng lúc), một pong lệch tick (đồng hồ sai để ép neo lại renderTick). Chỉ test import file này.
+// khoảng tới dồn cùng lúc), server khựng (snapshot gửi trong một khoảng dồn tới cùng lúc ở cuối khoảng), snapshot tới
+// muộn, một pong lệch tick (đồng hồ sai). Mỗi snapshot được ghi nhận vào đồng hồ vẽ (`noteSnapshot`, D-54) rồi mới đo
+// mẫu D-49 cùng `now`, đúng thứ tự của WorldFeed. Chỉ test import file này.
 import { TICK_MS, type AnimId, type EntityTuple } from '@dw/shared';
 import { ClockSync } from '../../../net/clock-sync';
 import { createRng, type Rng } from '../../assets/procedural/prng';
@@ -29,6 +31,10 @@ export interface SimOptions {
   readonly entities: readonly SimEntity[];
   /** TCP nghẽn: mọi gói tới trong [atMs, atMs + forMs) được giao cùng lúc ở atMs + forMs (thời gian client). */
   readonly stall?: { readonly atMs: number; readonly forMs: number };
+  /** Server khựng: snapshot có lúc gửi trong [atMs, atMs + forMs) tới client cùng lúc, liền nhau, ở atMs + forMs. */
+  readonly serverStall?: { readonly atMs: number; readonly forMs: number };
+  /** Thêm ms vào lúc tới của snapshot `tick` (0 = đúng giờ); TCP giữ thứ tự nên gói sau tới không sớm hơn. */
+  readonly lateSnapshots?: (tick: number) => number;
   /** Pong rtt 1 ms có tick lệch `tickShift` (thành mẫu tốt nhất của ClockSync) tới lúc `atMs`. */
   readonly skewedPong?: { readonly atMs: number; readonly tickShift: number };
 }
@@ -46,14 +52,20 @@ export interface SimRender {
 export interface SimFrame {
   readonly now: number;
   readonly renderTick: number;
+  /** Đích của đồng hồ vẽ (`ClockSync.targetTick`, công thức cũ) tại `now`. */
+  readonly targetTick: number;
   readonly latestSnapshotTick: number;
   readonly renders: ReadonlyMap<number, SimRender>;
 }
 
 export interface SimResult {
   readonly frames: SimFrame[];
-  /** (tick − renderTick lúc áp dụng) × 50 ms của mỗi snapshot (A-303). */
+  /** (tick − renderTick lúc áp dụng, ngay sau `noteSnapshot`) × 50 ms của mỗi snapshot (A-303, D-49). */
   readonly arrivalDelaysMs: number[];
+  /** Cùng mẫu nhưng theo đích (`targetTick`): điều công thức cũ đã đo (chỉ để so sánh, D-54). */
+  readonly targetDelaysMs: number[];
+  /** Số lần đồng hồ vẽ nhảy tới trần cả lượt. */
+  readonly renderJumps: number;
   /** Tick server đầu tiên (spawn). */
   readonly spawnTick: number;
 }
@@ -66,6 +78,14 @@ const KEYFRAME_TICKS = 20;
 const tickFloatAt = (serverTime: number): number => (serverTime - EPOCH) / TICK_MS;
 const round2 = (v: number): number => Math.round(v * 100) / 100;
 const uniform = (rng: Rng, lo: number, hi: number): number => lo + (hi - lo) * rng();
+
+/** Lúc (giờ client) server gửi snapshot `tick`: đầu tick + 2 ms; hạn theo đích lệch −1…+11 ms (chiều về của pong). */
+export const simSendAt = (tick: number): number => EPOCH + tick * TICK_MS + 2 - D;
+
+/** Lúc tới của snapshot gửi lúc `sent` nếu server khựng giữ nó lại; null nếu không bị giữ. */
+function heldUntil(s: SimOptions['serverStall'], sent: number): number | null {
+  return s !== undefined && sent >= s.atMs && sent < s.atMs + s.forMs ? s.atMs + s.forMs : null;
+}
 
 type SimEvent =
   | { at: number; order: number; kind: 'snapshot'; tick: number; tuples: EntityTuple[] }
@@ -125,8 +145,10 @@ export function runInterpolationSim(o: SimOptions): SimResult {
       lastSent.set(e.eid, { tick: k, pose: p });
       tuples.push([e.eid, p.x, p.y, p.anim, p.flags]);
     }
-    const sent = EPOCH + k * TICK_MS + 2 - D;
-    prevArrival = Math.max(prevArrival, sent + uniform(rng, 1, 5) + uniform(rng, 0, 8));
+    const sent = simSendAt(k);
+    const jitter = uniform(rng, 1, 5) + uniform(rng, 0, 8); // luôn rút để chuỗi ngẫu nhiên không đổi theo tuỳ chọn
+    const arrival = heldUntil(o.serverStall, sent) ?? sent + jitter + (o.lateSnapshots?.(k) ?? 0);
+    prevArrival = Math.max(prevArrival, arrival);
     events.push({ at: deliver(prevArrival), order: order++, kind: 'snapshot', tick: k, tuples });
   }
   const pingAt = [SIM_CLIENT_START, SIM_CLIENT_START + 300, SIM_CLIENT_START + 600];
@@ -159,18 +181,27 @@ export function runInterpolationSim(o: SimOptions): SimResult {
 
   const frames: SimFrame[] = [];
   const arrivalDelaysMs: number[] = [];
+  const targetDelaysMs: number[] = [];
   for (const ev of events) {
     if (ev.kind === 'snapshot') {
       store.applySnapshot(ev.tick, ev.tuples);
-      arrivalDelaysMs.push((ev.tick - clock.renderTick(ev.at, ev.tick)) * TICK_MS);
+      clock.noteSnapshot(ev.tick, ev.at);
+      arrivalDelaysMs.push((ev.tick - clock.renderTick(ev.at)) * TICK_MS);
+      targetDelaysMs.push((ev.tick - clock.targetTick(ev.at)) * TICK_MS);
     } else if (ev.kind === 'pong') {
       clock.onPong({ clientTime: ev.clientTime, serverTime: ev.serverTime, tick: ev.tick }, ev.at);
     } else {
       interp.update(ev.at, store, store.latestSnapshotTick);
       const renders = new Map<number, SimRender>();
       interp.forEach((r) => renders.set(r.eid, { ...r, ref: r }));
-      frames.push({ now: ev.at, renderTick: interp.renderTick, latestSnapshotTick: store.latestSnapshotTick, renders });
+      frames.push({
+        now: ev.at,
+        renderTick: interp.renderTick,
+        targetTick: clock.targetTick(ev.at),
+        latestSnapshotTick: store.latestSnapshotTick,
+        renders,
+      });
     }
   }
-  return { frames, arrivalDelaysMs, spawnTick };
+  return { frames, arrivalDelaysMs, targetDelaysMs, renderJumps: clock.renderJumps(), spawnTick };
 }

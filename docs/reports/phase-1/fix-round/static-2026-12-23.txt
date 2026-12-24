@@ -1,0 +1,9 @@
+test:unit exit=0 secs=105
+typecheck exit=0 secs=31
+lint exit=0 secs=17
+format:check exit=1 secs=14
+build exit=0 secs=24
+scan:bundle exit=0 secs=12
+DONE
+
+format:check lần đầu báo 1 file (apps/client/src/net/render-clock.spec.ts); đã chạy Prettier trên file đó lúc 16:03, kiểm lại đạt.

@@ -1,11 +1,13 @@
 // InterpolationSystem (P1-43, cổng của ROADMAP): mô phỏng tất định server 20 tick/s, trễ 3 ± 2 ms, client xử lý gói
-// trễ 0–8 ms, ping/pong vào ClockSync thật, frame 16,67 ± 2 ms (systems/testing/interpolation-sim.ts). Tám trường hợp
-// bắt buộc của cổng P1-43 (T4.1) cộng các luật cờ/anim/pool đọc trực tiếp.
-import { AnimId, EntityFlags, MAX_FALL_SPEED, RUN_SPEED, TICK_SEC, type EntitySpawn } from '@dw/shared';
+// trễ 0–8 ms, ping/pong vào ClockSync thật (đồng hồ vẽ RenderClock, D-54), frame 16,67 ± 2 ms
+// (systems/testing/interpolation-sim.ts). Tám trường hợp bắt buộc của cổng P1-43 (T4.1; (3), (5), (7) viết lại theo
+// D-54: tick vẽ đã neo không vượt tick mới nhất − 0,5 nên không ngoại suy, đích không tin được bị bỏ qua) cộng các luật
+// cờ/anim/pool đọc trực tiếp. Snapshot dồn, tới muộn và làm mượt cú nhảy của đồng hồ vẽ: interpolation-bursts.spec.ts.
+import { AnimId, EntityFlags, MAX_FALL_SPEED, RUN_SPEED, TICK_MS, TICK_SEC, type EntitySpawn } from '@dw/shared';
 import { describe, expect, it } from 'vitest';
 import { RemoteEntityStore } from '../entities/remote-entity-store';
-import { INTERP_EXTRAPOLATE_MAX_TICKS, INTERP_TELEPORT_PX } from '../game-constants';
 import { InterpolationSystem } from './interpolation-system';
+import { FakeRenderClock } from './testing/fake-render-clock';
 import { runInterpolationSim, SIM_CLIENT_START, type SimEntity, type SimFrame } from './testing/interpolation-sim';
 
 const RUN_PX = RUN_SPEED * TICK_SEC; // 11 px/tick
@@ -13,6 +15,7 @@ const FALL_PX = MAX_FALL_SPEED * TICK_SEC; // 45 px/tick
 const G = EntityFlags.GROUNDED;
 const STEP_MAX = 32; // D-01: không có bước > 1 tile giữa 2 frame
 const DRIFT_MAX = 33; // D-01: 220 px/s × 150 ms
+const EPS = 1e-9;
 
 const runner = (eid: number, x0 = 100): SimEntity => ({
   eid,
@@ -67,26 +70,24 @@ describe('InterpolationSystem — mô phỏng tất định', () => {
     expect(maxOf(steps)).toBeLessThanOrEqual(STEP_MAX);
   });
 
-  it('(3) bộ đệm cạn: ngoại suy tối đa 100 ms rồi đứng yên; có dữ liệu lại thì bước ≤ 32 px nhờ offset', () => {
+  it('(3) TCP nghẽn 500 ms: đồng hồ vẽ hãm rồi đứng ở L − 0,5 chậm nhất 35 ms sau hạn, không ngoại suy', () => {
     const stall = { atMs: SIM_CLIENT_START + 3_000, forMs: 500 };
     const sim = runInterpolationSim({ seed: 13, durationMs: 6_000, entities: [runner(3)], stall });
     const during = sim.frames.filter((f) => f.now >= stall.atMs && f.now < stall.atMs + stall.forMs);
-    const lastTick = during[0]?.latestSnapshotTick ?? 0;
-    const lastX = 100 + RUN_PX * lastTick;
-    const cap = lastX + RUN_PX * INTERP_EXTRAPOLATE_MAX_TICKS;
+    const first = during[0];
+    if (first === undefined) throw new Error('không có frame trong quãng nghẽn');
+    const lastTick = first.latestSnapshotTick;
     expect(during.every((f) => f.latestSnapshotTick === lastTick)).toBe(true);
-    const xs = during.map((f) => f.renders.get(3)?.x ?? Number.NaN);
-    expect(during.some((f) => f.renders.get(3)?.mode === 'extrap')).toBe(true);
-    expect(maxOf(xs)).toBeCloseTo(cap, 6); // 100 ms vận tốc rồi đứng yên
-    expect(xs.at(-1)).toBeCloseTo(cap, 6);
-    const resumeAt = sim.frames.findIndex((f) => f.now >= stall.atMs + stall.forMs);
-    const resumed = sim.frames[resumeAt];
-    const targetJump = 100 + RUN_PX * (resumed?.renderTick ?? 0) - cap; // đích nhảy khi dữ liệu dồn tới
-    expect(targetJump).toBeGreaterThan(STEP_MAX); // không có offset thì đã vi phạm D-01
-    expect(targetJump).toBeLessThanOrEqual(INTERP_TELEPORT_PX);
-    expect(resumed?.renders.get(3)?.mode).toBe('interp');
-    expect(Math.abs((resumed?.renders.get(3)?.x ?? 0) - (xs.at(-1) ?? 0))).toBeLessThan(1); // hình giữ chỗ cũ
-    expect(maxOf(stepsOf(sim.frames, 3).map((s) => s.step))).toBeLessThanOrEqual(STEP_MAX);
+    // Hạn của snapshot lastTick + 1 = lúc đích bằng lastTick − 1; quãng nghẽn không có sự kiện nên đích tuyến tính.
+    const due = first.now + (lastTick - 1 - first.targetTick) * TICK_MS;
+    const holding = during.filter((f) => f.now >= due + 36);
+    expect(holding.length).toBeGreaterThan(10);
+    for (const f of holding) expect(f.renderTick).toBeCloseTo(lastTick - 0.5, 9);
+    for (const f of during) expect(f.renderTick).toBeLessThanOrEqual(lastTick - 0.5 + EPS);
+    const held = during.at(-1)?.renders.get(3); // đứng giữa hai mẫu cuối, vẫn là nội suy
+    expect(held?.mode).toBe('interp');
+    expect(held?.x).toBeCloseTo(100 + RUN_PX * (lastTick - 0.5), 6);
+    expect(sim.frames.some((f) => f.renders.get(3)?.mode === 'extrap')).toBe(false);
   });
 
   it('(4) dịch chuyển 200 px: đúng một frame `snap` có gián đoạn, không nội suy qua chỗ nhảy', () => {
@@ -107,7 +108,7 @@ describe('InterpolationSystem — mô phỏng tất định', () => {
     expect(maxOf(stepsOf(sim.frames, 4).map((s) => s.step))).toBeLessThanOrEqual(STEP_MAX);
   });
 
-  it('(5) entity đứng yên vắng trong snapshot: không bao giờ ngoại suy, kể cả khi bộ đệm cạn', () => {
+  it('(5) entity đứng yên vắng trong snapshot: không ngoại suy; tick vẽ không vượt L − 0,5 kể cả khi nghẽn', () => {
     const rest: SimEntity = { eid: 5, deltaOnly: true, pose: () => ({ x: 300, y: 500, anim: AnimId.IDLE, flags: G }) };
     const stall = { atMs: SIM_CLIENT_START + 2_000, forMs: 600 };
     const sim = runInterpolationSim({ seed: 15, durationMs: 5_000, entities: [rest, runner(6)], stall });
@@ -116,10 +117,12 @@ describe('InterpolationSystem — mô phỏng tất định', () => {
       expect(r?.mode).not.toBe('extrap');
       expect([r?.x, r?.y]).toEqual([300, 500]);
     }
-    const starved = sim.frames.filter((f) => f.renderTick > f.latestSnapshotTick);
-    expect(starved.length).toBeGreaterThan(10);
-    for (const f of starved) expect(f.renders.get(5)?.mode).toBe('hold');
-    expect(starved.some((f) => f.renders.get(6)?.mode === 'extrap')).toBe(true); // entity đang chạy thì có
+    const anchored = sim.frames.filter((f) => f.latestSnapshotTick > 0); // sau snapshot đầu tiên: đồng hồ vẽ đã neo
+    expect(anchored.length).toBeGreaterThan(250);
+    for (const f of anchored) expect(f.renderTick).toBeLessThanOrEqual(f.latestSnapshotTick - 0.5 + EPS);
+    const stalled = anchored.filter((f) => f.now >= stall.atMs && f.now < stall.atMs + stall.forMs);
+    expect(stalled.every((f) => f.renders.get(6)?.mode === 'interp')).toBe(true); // người chạy đứng chờ giữa 2 mẫu
+    expect(sim.frames.some((f) => f.renders.get(6)?.mode === 'extrap')).toBe(false);
   });
 
   it('(6) có lại sau quãng vắng: chuyển động bắt đầu đúng tick nhờ mẫu ngầm (A-305)', () => {
@@ -138,7 +141,7 @@ describe('InterpolationSystem — mô phỏng tất định', () => {
     expect(maxOf(stepsOf(sim.frames, 7).map((s) => s.step))).toBeLessThanOrEqual(STEP_MAX);
   });
 
-  it('(7) neo lại renderTick (đồng hồ sai rồi đúng lại): không NaN, bước có giới hạn, renderTick về đúng khung', () => {
+  it('(7) pong lệch −8 tick: đích không tin được bị bỏ qua — đồng hồ vẽ không nhảy, không snap, bước ≤ 32 px', () => {
     const skewAt = SIM_CLIENT_START + 4_000;
     const sim = runInterpolationSim({
       seed: 17,
@@ -146,20 +149,21 @@ describe('InterpolationSystem — mô phỏng tất định', () => {
       entities: [runner(8)],
       skewedPong: { atMs: skewAt, tickShift: -8 },
     });
+    const skewed = sim.frames.filter((f) => f.now > skewAt && f.targetTick < f.latestSnapshotTick - 4);
+    expect(skewed.length).toBeGreaterThan(10); // mẫu lệch đang định nghĩa đích (tới pong kế tiếp)
     for (const f of sim.frames) {
-      const r = f.renders.get(8);
       expect(Number.isFinite(f.renderTick)).toBe(true);
-      expect(Number.isFinite(r?.x) && Number.isFinite(r?.y)).toBe(true);
+      expect(Number.isFinite(f.renders.get(8)?.x) && Number.isFinite(f.renders.get(8)?.y)).toBe(true);
+      if (f.latestSnapshotTick === 0) continue;
+      expect(f.renderTick).toBeGreaterThanOrEqual(f.latestSnapshotTick - 2.5 - EPS);
+      expect(f.renderTick).toBeLessThanOrEqual(f.latestSnapshotTick - 0.5 + EPS);
     }
-    const behind = sim.frames.filter((f) => f.now > skewAt && f.renderTick < f.latestSnapshotTick - 4);
-    expect(behind.length).toBeGreaterThan(10); // mẫu lệch đang có hiệu lực (kẹp vẫn neo theo mẫu mới nhất = mẫu lệch)
-    const fixedAt = (behind.at(-1)?.now ?? 0) + 100;
-    for (const f of sim.frames.filter((x) => x.now > fixedAt)) {
-      expect(f.renderTick).toBeGreaterThanOrEqual(f.latestSnapshotTick - 4);
-      expect(f.renderTick).toBeLessThanOrEqual(f.latestSnapshotTick + 2);
+    expect(sim.renderJumps).toBe(0);
+    for (const d of sim.arrivalDelaysMs) {
+      expect(d).toBeGreaterThanOrEqual(75 - 1e-6);
+      expect(d).toBeLessThanOrEqual(125 + 1e-6);
     }
-    const steps = stepsOf(sim.frames, 8).map((s) => s.step);
-    expect(maxOf(steps)).toBeLessThanOrEqual(INTERP_TELEPORT_PX);
+    expect(maxOf(stepsOf(sim.frames, 8).map((s) => s.step))).toBeLessThanOrEqual(STEP_MAX);
     expect(sim.frames.some((f) => f.renders.get(8)?.mode === 'snap')).toBe(false);
   });
 
@@ -188,10 +192,9 @@ const spawnOf = (eid: number, x: number, flags: number): EntitySpawn => ({
 });
 
 describe('InterpolationSystem — luật trực tiếp', () => {
-  const clock = { renderTick: (_now: number, latest: number) => latest - 1 };
-
   it('cờ: FACING_LEFT, LINKDEAD; anim lạ → IDLE; serverX/Y/flags là mẫu mới nhất; gián đoạn chỉ ở frame đầu', () => {
     const store = new RemoteEntityStore();
+    const clock = new FakeRenderClock(1);
     const sys = new InterpolationSystem(clock);
     store.spawn({ tick: 1, entities: [spawnOf(1, 100, EntityFlags.FACING_LEFT | EntityFlags.LINKDEAD | G)] });
     store.applySnapshot(2, [[1, 111, 500, 99, G]]);
@@ -200,40 +203,41 @@ describe('InterpolationSystem — luật trực tiếp', () => {
     expect(sys.get(1)).toMatchObject({ x: 100, anim: AnimId.IDLE, facingLeft: true, linkdead: true, mode: 'interp' });
     expect(sys.get(1)).toMatchObject({ serverX: 111, serverY: 500, serverFlags: G, discontinuity: true });
     store.applySnapshot(3, [[1, 122, 500, AnimId.RUN, G]]);
+    clock.rt = 2;
     sys.update(16, store, store.latestSnapshotTick);
     expect(sys.get(1)).toMatchObject({ x: 111, anim: AnimId.IDLE, facingLeft: false, linkdead: false });
     expect(sys.get(1)?.discontinuity).toBe(false);
   });
 
   it('snap do client (frame giật khi rơi 45 px/tick) không là gián đoạn; snap qua hai mẫu server lệch > 96 px thì là (A-304)', () => {
-    let rt = 1;
-    const sys = new InterpolationSystem({ renderTick: () => rt });
+    const clock = new FakeRenderClock(1);
+    const sys = new InterpolationSystem(clock);
     const store = new RemoteEntityStore();
     store.spawn({ tick: 1, entities: [spawnOf(1, 100, 0)] });
     for (let k = 2; k <= 8; k++) store.applySnapshot(k, [[1, 100, 500 + FALL_PX * (k - 1), AnimId.IDLE, 0]]);
     sys.update(0, store, 8);
     expect(sys.get(1)?.discontinuity).toBe(true); // spawn
-    rt = 1.2;
+    clock.rt = 1.2;
     sys.update(10, store, 8);
     expect(sys.get(1)).toMatchObject({ mode: 'interp', discontinuity: false });
-    rt = 3.4; // frame 110 ms: đích đi 99 px giữa hai frame, mọi cặp mẫu server chỉ lệch 45 px
+    clock.rt = 3.4; // frame 110 ms: đích đi 99 px giữa hai frame, mọi cặp mẫu server chỉ lệch 45 px
     sys.update(120, store, 8);
     expect(sys.get(1)).toMatchObject({ mode: 'snap', discontinuity: false, y: 500 + FALL_PX * 2.4 });
-    rt = 7.9; // đồng hồ nhảy 4,5 tick: vẫn do client
+    clock.rt = 7.9; // tick vẽ đổi 4,5 tick (không phải cú nhảy tới trần): vẫn do client
     sys.update(136, store, 8);
     expect(sys.get(1)).toMatchObject({ mode: 'snap', discontinuity: false });
     store.applySnapshot(9, [[1, 400, 500 + FALL_PX * 7, AnimId.IDLE, 0]]); // server đặt thẳng 300 px
-    rt = 8;
+    clock.rt = 8;
     sys.update(152, store, 9);
     expect(sys.get(1)).toMatchObject({ x: 100, mode: 'hold', discontinuity: false });
-    rt = 9;
+    clock.rt = 9;
     sys.update(168, store, 9);
     expect(sys.get(1)).toMatchObject({ x: 400, mode: 'snap', discontinuity: true });
   });
 
   it('frame trễ ~1 s: cặp mẫu đặt thẳng đã bị đẩy khỏi vòng 20 mẫu vẫn tính là gián đoạn do server (A-305)', () => {
-    let rt = 13.2;
-    const sys = new InterpolationSystem({ renderTick: () => rt });
+    const clock = new FakeRenderClock(13.2);
+    const sys = new InterpolationSystem(clock);
     const store = new RemoteEntityStore();
     store.spawn({ tick: 5, entities: [spawnOf(1, 100, G)] });
     for (let k = 6; k <= 15; k++) store.applySnapshot(k, []);
@@ -244,14 +248,14 @@ describe('InterpolationSystem — luật trực tiếp', () => {
     // Server đặt thẳng 800 px ở tick 16 (ví dụ LINKDEAD đặt lại chỗ); mỗi tick một mẫu (cờ đổi) nên tới tick 45 vòng
     // chỉ còn mẫu 26..45, cặp 15→16 đã mất.
     for (let k = 16; k <= 45; k++) store.applySnapshot(k, [[1, 900, 500, AnimId.IDLE, k % 2 === 0 ? G : 0]]);
-    rt = 43;
+    clock.rt = 43;
     sys.update(1_016, store, 45);
     expect(sys.get(1)).toMatchObject({ x: 900, mode: 'snap', discontinuity: true });
   });
 
   it('forget/reset trả slot về pool; eid mới dùng lại đúng object cũ; eid không còn trong kho tự bị gỡ', () => {
     const store = new RemoteEntityStore();
-    const sys = new InterpolationSystem(clock);
+    const sys = new InterpolationSystem(new FakeRenderClock(0));
     store.spawn({ tick: 1, entities: [spawnOf(1, 100, G), spawnOf(2, 200, G)] });
     sys.update(0, store, 1);
     const a = sys.get(1);

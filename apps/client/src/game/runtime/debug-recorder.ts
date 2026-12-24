@@ -1,12 +1,14 @@
 // Dựng khung debug của dev (D-18) mỗi frame (chỉ khi có DebugSink, tức chỉ ở dev; ARCHITECTURE.md mục 16.3, A-229,
 // A-315). Hàm thuần: nhận trạng thái runtime + thông tin của scene, trả object mới (sink giữ tham chiếu, getter sao chép).
 // `entities[].x/y` là vị trí ĐÃ NỘI SUY đang vẽ (đọc từ hệ nội suy + roster), `serverX/Y` là mẫu server mới nhất.
+// `renderTick` đọc thuần từ đồng hồ vẽ tại `now` của frame (D-54), bằng đúng giá trị nội suy đã dùng ở frame đó.
 import { deriveAnim, physicsFlags, TICK_MS, type MapEnterPayload } from '@dw/shared';
 import type { ConnectionState, GameSocketPort } from '../../net/game-socket-types';
 import type { Vec2 } from '../bridge/game-events';
 import type {
   DwDebugAudio,
   DwDebugEntity,
+  DwDebugRenderClock,
   DwDebugSession,
   DwDebugSmoothness,
   DwDebugSnapshot,
@@ -41,7 +43,9 @@ export interface DebugFrameInput {
   readonly clock: {
     serverTickNow(now: number): number;
     arrivalTick(now: number): number;
-    renderTick(now: number, t: number): number;
+    renderTick(now: number): number;
+    /** Bộ đếm chỉ báo cáo của đồng hồ vẽ (`ClockReadout.renderClockStats`). */
+    renderClockStats(): DwDebugRenderClock;
     pingMs(): number | null;
   };
   readonly prediction: Pick<
@@ -139,7 +143,11 @@ function entitiesOf(i: DebugFrameInput): DwDebugEntity[] {
 function interpOf(i: DebugFrameInput): DwDebugSnapshot['interp'] {
   const r = i.remote.interpolation.renderTick;
   const buffer = i.mapBuilt ? (i.clock.arrivalTick(i.now) - r) * TICK_MS : Number.NaN;
-  return { bufferMs: Number.isFinite(buffer) ? buffer : null, lastDelayMs: i.lastDelayMs };
+  return {
+    bufferMs: Number.isFinite(buffer) ? buffer : null,
+    lastDelayMs: i.lastDelayMs,
+    renderClock: i.clock.renderClockStats(),
+  };
 }
 
 export function buildDebugFrame(i: DebugFrameInput): DwDebugSnapshot {
@@ -150,7 +158,7 @@ export function buildDebugFrame(i: DebugFrameInput): DwDebugSnapshot {
   return {
     map: i.enter !== null && i.mapBuilt ? { mapId: i.enter.mapId, instanceId: i.enter.instanceId } : null,
     tick: finite(i.clock.serverTickNow(i.now)),
-    renderTick: finite(i.clock.renderTick(i.now, i.latestSnapshotTick)),
+    renderTick: finite(i.clock.renderTick(i.now)),
     latestSnapshotTick: i.latestSnapshotTick,
     self: selfOf(i),
     entities: entitiesOf(i),

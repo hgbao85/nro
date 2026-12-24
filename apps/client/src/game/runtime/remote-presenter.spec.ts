@@ -39,11 +39,14 @@ const spawnOf = (eid: number, hairStyle: number, flags: number = G): EntitySpawn
 
 function setup() {
   const textures = new Textures();
+  // Đồng hồ giả (D-54: `renderTick` một tham số): một tick trước snapshot mới nhất của chính kho.
+  let store: { readonly latestSnapshotTick: number } | null = null;
   const presenter = new RemotePresenter({
-    clock: { renderTick: (_now, latest) => latest - 1 },
+    clock: { renderTick: () => (store?.latestSnapshotTick ?? 0) - 1, renderJumps: () => 0 },
     textures,
     text: { nameplate: (n, l) => `${n} · Cấp ${l}` },
   });
+  store = presenter.store;
   return { textures, presenter };
 }
 

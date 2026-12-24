@@ -6,6 +6,8 @@ Log đầy đủ của từng lượt `pnpm test` (khoảng 160 KB mỗi lượt
 
 Giờ trong tên file là giờ máy (UTC+7), trừ các file `load-*` giữ tên gốc theo UTC của công cụ (`Z`).
 
+Bằng chứng của vòng sửa 23–24/12 (báo cáo mục 12) ở thư mục riêng: [fix-round/README.md](fix-round/README.md).
+
 ## Gate `pnpm test` (NT1-04, NT1-05, NT1-06)
 
 | File | Nội dung | Chứng minh |

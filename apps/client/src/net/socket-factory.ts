@@ -1,15 +1,14 @@
 // Tạo socket Socket.IO của namespace game (PROTOCOL.md mục 1.4, ARCHITECTURE.md mục 13.2, A-216). Chỉ nạp trong
 // chunk của màn Game (app/game-session.ts dùng import động), nên socket.io-client không nằm trong bundle đăng nhập.
-// `reconnection: false`: mọi lần nối lại do `GameSocket` tự hẹn (một bộ đếm, lệch ngẫu nhiên chỉ lên trên).
+// `reconnection: false`: mọi lần nối lại do `GameSocket` tự hẹn (một bộ hẹn giờ, lịch D-55 ở reconnect-backoff.ts).
+// Hạn mở kết nối của Manager (engine.io) đặt lại ở MỖI lần thử (`connect(openTimeoutMs)`): socket.io-client 4.8 đọc
+// `Manager._timeout` ở mỗi lần `open()` và xoá hẹn ngay khi engine mở. Watchdog 12 s của GameSocket chỉ chạy sau khi
+// gửi gói CONNECT, nên engine không mở được thì chính hạn này báo `connect_error` không mã (backoff, không tính
+// `INTERNAL`).
 import { SOCKET_NAMESPACE, SOCKET_PATH, type ClientToServerEvents } from '@dw/shared';
 import { io, type Socket } from 'socket.io-client';
+import { SOCKET_CONNECT_TIMEOUT_MS } from './connect-attempt';
 import type { AckEvent, AuthProvider, GameIoSocket } from './game-socket-types';
-
-/**
- * Hết hạn mở kết nối của Manager (engine.io). Watchdog 12 s của GameSocket chỉ chạy sau khi gửi gói CONNECT, nên engine
- * không mở được thì chính hạn này báo `connect_error` không mã (backoff, không tính `INTERNAL`).
- */
-export const SOCKET_CONNECT_TIMEOUT_MS = 10_000;
 
 export function createGameIo(auth: AuthProvider): GameIoSocket {
   // Socket không định kiểu event: GameSocket tự kiểm payload (DEV) và tự phân phối theo tên event.
@@ -30,7 +29,8 @@ export function createGameIo(auth: AuthProvider): GameIoSocket {
     get sendBuffer() {
       return socket.sendBuffer;
     },
-    connect: () => {
+    connect: (openTimeoutMs) => {
+      socket.io.timeout(openTimeoutMs); // hạn mở engine của riêng lần thử này (D-55)
       socket.connect();
     },
     disconnect: () => {

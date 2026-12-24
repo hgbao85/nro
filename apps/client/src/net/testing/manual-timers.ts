@@ -27,6 +27,13 @@ export class ManualTimers implements Timers {
     return this.tasks.size;
   }
 
+  /** Thời điểm của hẹn sớm nhất còn chờ; `null` khi không còn hẹn nào. */
+  get nextAt(): number | null {
+    let at: number | null = null;
+    for (const task of this.tasks.values()) if (at === null || task.at < at) at = task.at;
+    return at;
+  }
+
   advance(ms: number): void {
     const end = this.now + ms;
     for (;;) {

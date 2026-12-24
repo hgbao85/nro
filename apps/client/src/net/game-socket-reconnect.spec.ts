@@ -2,7 +2,8 @@
 // mất transport → reconnecting + backoff; refresh lỗi tạm thời giữ reconnecting, không gửi CONNECT, không xoá token;
 // refresh lỗi mất phiên/khoá/bảo trì/đổi tài khoản đổi màn đúng nhánh (net/refresh-failure.ts thật); kick
 // SERVER_SHUTDOWN báo app một lần rồi nối lại theo backoff; `connect_error` không có mã (HTTP 403 lúc server tắt) →
-// backoff, không tính vào bộ đếm INTERNAL.
+// backoff, không tính vào bộ đếm INTERNAL. Lịch D-55 chi tiết: game-socket-reconnect-schedule.spec.ts.
+import { RECONNECT_DELAY_MAX_MS } from '@dw/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { characterStore } from '../state/character-store';
 import { screenStore } from '../state/screen-store';
@@ -77,7 +78,7 @@ describe('GameSocket — nối lại sau khi mất transport', () => {
     expect(h.auth.clearAccessToken).not.toHaveBeenCalled();
     expect(sessionStore.getState().tabAccountId).toBe(ACCOUNT_A.id);
     expect(screenStore.getState().screen).toBe('game');
-    h.timers.advance(2_000); // lần hẹn 2: 2 s (random = 0)
+    h.timers.advance(2_000); // lần hẹn 2: mốc 3 s tính từ lúc mất kết nối = 2 s sau lần hỏng (random = 0, D-55)
     await flushMicrotasks();
     expect(h.io.connectCalls).toBe(3);
     expect(h.io.authSent.map((a) => a.token)).toEqual(['tok-cached', 'tok-cached']);
@@ -195,7 +196,7 @@ describe('GameSocket — server tắt (SERVER_SHUTDOWN, A-255, A-296)', () => {
     h.io.fire('kicked', { reason: 'SERVER_SHUTDOWN', message: 'x' });
     h.io.fire('disconnect', 'io server disconnect');
     for (let i = 0; i < INTERNAL_MAX_ATTEMPTS + 3; i += 1) {
-      h.timers.advance(10_000);
+      h.timers.advance(RECONNECT_DELAY_MAX_MS); // sau 4 mốc: 12 s sau lần hỏng (random = 0, D-55)
       await flushMicrotasks();
       expect(h.socket.connection).toBe('connecting');
       h.io.rejectConnect(undefined);
@@ -203,7 +204,7 @@ describe('GameSocket — server tắt (SERVER_SHUTDOWN, A-255, A-296)', () => {
     }
     expect(h.exits).toEqual([]);
     expect(h.io.connectCalls).toBe(INTERNAL_MAX_ATTEMPTS + 4);
-    h.timers.advance(10_000);
+    h.timers.advance(RECONNECT_DELAY_MAX_MS);
     await flushMicrotasks();
     h.io.acceptConnect();
     h.io.fire('session:welcome', WELCOME);

@@ -1,0 +1,58 @@
+=== gate2: pnpm test
+start 2026-12-24T08:53:56+07:00
+end 2026-12-24T09:30:11+07:00 exit=1 secs=2176
+db-dev unchanged
+HEAD, số file thay đổi, sha256 của git diff (trừ docs/ và *.md):
+0a6eab4d3691ae416734aec5d9cf2be8a7369f5d
+87
+0b976c4a0625bb65b633510c880b757a9014f2f150c9cc3111b499b590ba91f6 *-
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  524 passed | 1 skipped (525)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/client test:unit:  Test Files  115 passed (115)
+apps/client test:unit:       Tests  1020 passed (1020)
+apps/server test:unit:  Test Files  88 passed (88)
+apps/server test:unit:       Tests  613 passed (613)
+ Test Files  21 passed (21)
+      Tests  256 passed (256)
+ Test Files  30 passed (30)
+      Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Lines        : 96.66% ( 1219/1261 )
+  x  196 [webkit] › e2e\world-portal.spec.ts:149:1 › (b) 10 vòng qua lại: textureCount không tăng, không 4xx/5xx, không kicked/error @sla (2.1s)
+    Error: browserContext.newPage: Target page, context or browser has been closed
+  1 failed
+  7 skipped
+  190 passed (25.9m)
+
+=== gate3: pnpm test
+start 2026-12-24T09:31:05+07:00
+end 2026-12-24T10:10:20+07:00 exit=0 secs=2355
+db-dev unchanged
+HEAD, số file thay đổi, sha256 của git diff (trừ docs/ và *.md):
+0a6eab4d3691ae416734aec5d9cf2be8a7369f5d
+87
+0b976c4a0625bb65b633510c880b757a9014f2f150c9cc3111b499b590ba91f6 *-
+packages/shared test:unit:  Test Files  30 passed | 1 skipped (31)
+packages/shared test:unit:       Tests  524 passed | 1 skipped (525)
+packages/shared test:unit: Statements   : 100% ( 314/314 )
+packages/shared test:unit: Lines        : 100% ( 314/314 )
+tools/load-bot test:unit:  Test Files  18 passed (18)
+tools/load-bot test:unit:       Tests  115 passed (115)
+apps/server test:unit:  Test Files  88 passed (88)
+apps/server test:unit:       Tests  613 passed (613)
+apps/client test:unit:  Test Files  115 passed (115)
+apps/client test:unit:       Tests  1020 passed (1020)
+ Test Files  21 passed (21)
+      Tests  256 passed (256)
+ Test Files  30 passed (30)
+      Tests  265 passed (265)
+Statements   : 96.66% ( 1219/1261 )
+Lines        : 96.66% ( 1219/1261 )
+  7 skipped
+  191 passed (30.3m)
+
+=== lượt bị dừng, không tính: bắt đầu 2026-12-23 16:04, log dừng 16:25 ở phần Playwright (test 96), unit và integration đã đạt, chưa có test nào hỏng, không có dòng tổng kết

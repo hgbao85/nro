@@ -152,9 +152,9 @@ describe('PredictionSystem — reconcile', () => {
     expect(h.prediction.snapCount).toBe(0);
     expect(h.prediction.serverFlags).toBe(physicsFlags(h.prediction.predicted)); // cờ của spawn trước snapshot đầu
     h.prediction.reconcile(snapshotOf(h.prediction.predicted, 3, 63));
-    expect(h.prediction.snapCount).toBe(0);
+    expect([h.prediction.snapCount, h.prediction.lastSnapErrPx]).toEqual([0, null]);
     h.prediction.reconcile(snapshotOf(h.prediction.predicted, 3, 64));
-    expect(h.prediction.snapCount).toBe(1);
+    expect([h.prediction.snapCount, Math.round(h.prediction.lastSnapErrPx ?? 0)]).toEqual([1, 64]); // + sai lệch
     const p = h.prediction.predicted;
     h.prediction.reconcile([101, 3, [p.x, p.y, p.vx, p.vy, EntityFlags.FACING_LEFT], []]);
     expect(h.prediction.serverFlags).toBe(EntityFlags.FACING_LEFT);

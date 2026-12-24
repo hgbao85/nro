@@ -69,7 +69,7 @@ export function createHarness(over: Partial<GameSocketDeps> = {}): Harness {
     characterId: CHARACTER_ID,
     clientVersion: '0.1.0',
     createSocket: (provider) => {
-      created = new FakeGameIo(provider);
+      created = new FakeGameIo(provider, () => timers.now);
       return created;
     },
     auth,

@@ -1,9 +1,16 @@
 // E2E mất kết nối và nối lại (P1-34, P1-49; NT1-30, NT1-51 (b)(c); D-10, D-26; AR-16; A-311, A-314), cả ba trình
-// duyệt. Cắt transport bằng `ws-control` (server thấy `transport close`); lần nối lại được GIỮ tới hết thời gian cần đo
-// (backoff không đẩy quá grace). Lớp phủ và cờ LINKDEAD ghi NGAY TRONG TRANG từ trước lúc cắt (support/page-watch.ts).
-// - NT1-30 (`DW_REPEAT`): giữ + cắt + `setOffline` 5 s → `resumed: true`, `map:enter` 'resume', spawn = `self.server`
-//   (≤ 1 px); lớp phủ `reconnecting` → `reconnected` → ẩn; B thấy cờ LINKDEAD trên A.
-// - NT1-51 (c) (`DW_REPEAT`): giữ 14 s theo đồng hồ trang (quá grace 10 s) → `resumed === false`, lệch ≤ 32 px.
+// duyệt. Cắt transport bằng `ws-control` (server thấy `transport close`); các lần nối lại bị GIỮ (engine không mở) tới
+// lúc thả; theo D-55 mỗi lần theo mốc bị client bỏ sau hạn mở 3 s và lần kế bắt đầu ngay, cũng bị giữ. Lớp phủ và cờ
+// LINKDEAD ghi NGAY TRONG TRANG từ trước lúc cắt (support/page-watch.ts).
+// - NT1-30 mạng treo (`DW_REPEAT`): giữ + cắt + `setOffline` 5 s → `resumed: true`, `map:enter` 'resume', spawn =
+//   `self.server` (≤ 1 px); lớp phủ `reconnecting` → `reconnected` → ẩn; B thấy cờ LINKDEAD trên A. Ca mạng rớt hẳn
+//   (mọi lần thử bị từ chối ngay, đi qua lịch D-55 thật) ở network-cut.spec.ts (QA-P1-16). Làm lại lượt theo quy tắc
+//   ở support/reconnect-round.ts: welcome muộn mà không resume, hay mất kết nối lần nữa trước khi lớp phủ ẩn, khi ping
+//   trước lượt bình thường là lỗi; lượt bị làm lại đính kèm JSON `resume-5s-redo-<lượt>`. Ở gate test này chạy riêng 1
+//   worker sau pha song song (playwright.gate.config.ts, A-387).
+// - NT1-51 (c) (`DW_REPEAT`): giữ 14 s theo đồng hồ trang (quá grace 10 s) → `resumed === false`, lệch ≤ 32 px. Cả 4
+//   lần theo mốc đã bị bỏ trước lúc thả (lần cuối lúc 13–13,5 s), nên lần nối được là lần đầu sau các mốc, 25–28,5 s
+//   sau khi cắt (khoảng 11–14,5 s sau khi thả), không phải lúc thả.
 // - Server khởi động lại: chèn `kicked SERVER_SHUTDOWN` rồi cắt → lớp phủ `server-restart`, tự nối lại.
 // - Refresh 503: lần nối lại nhận `AUTH_EXPIRED` giả, refresh 503 → lớp phủ giữ ≥ 6 s, không CONNECT, không đăng xuất.
 // - QA-P1-14 (support/slow-refresh.ts): refresh trả lời sau 20 s → đúng 1 POST, không `game-error`, vào lại game,
@@ -27,7 +34,7 @@ import {
   waitStanding,
 } from './support/game';
 import { attachJson, startLoadProbe } from './support/machine-load';
-import { busyRejectionsAfter, noteBusyRetry, waitReconnected, waitServerResponsive } from './support/busy';
+import { noteBusyRetry, waitReconnected, waitServerResponsive } from './support/busy';
 import { CLOSE_DESPAWN_MS, closeTab, expectCloseTabDespawn, readCloseTab, watchCloseTab } from './support/close-tab';
 import { watchAttribute } from './support/page-watch';
 import {
@@ -38,6 +45,7 @@ import {
   waitConnectionSettled,
   watchEntityFlag,
 } from './support/reconnect-support';
+import { redoReason, redropRedoReason, roundFacts } from './support/reconnect-round';
 import { repeatSuffixes } from './support/repeat';
 import { sharedGame, sharedNet } from './support/shared';
 import { SLA_TAG, WAIT } from './support/sla';
@@ -55,10 +63,11 @@ const PLACE_B = { mapId: MAP, x: 2700, y: 640 } as const;
 const OUTAGE_MS = 5_000; // NT1-30: cắt mạng 5 s (độ dài kịch bản, không phải ngưỡng đo)
 // NT1-51 (c): giữ quá grace 10 s, tính từ lúc trang đóng socket (đồng hồ trang); thêm 4 s vì server bị bỏ đói CPU
 // nhận `transport close` và gỡ entity hết hạn muộn (tick bị bỏ), còn entity trong RAM thì lần nối lại vẫn resume.
+// Đây là thời gian giữ, không phải độ dài mất kết nối: theo D-55 lần nối được bắt đầu 25–28,5 s sau khi cắt.
 const BEYOND_GRACE_MS = 14_000;
 const OVERLAY_HOLD_MS = 6_000;
 const RESUME_EXACT_PX = 1;
-const NT1_30_ATTEMPTS = 5; // NT1-30: số lượt tối đa khi lượt trước chưa đủ điều kiện kết luận (server bận, A-349)
+const NT1_30_ATTEMPTS = 5; // NT1-30: số lượt tối đa khi được làm lại (support/reconnect-round.ts, A-349)
 const CALM_PING_MS = 500; // trước mỗi lượt NT1-30 chờ một lúc ping ≤ 500 ms (tối đa WAIT.travelMs)
 const RELOAD_MAX_PX = 32; // NT1-51: ≤ 1 tile
 const SLOW_REFRESH_MS = 20_000; // QA-P1-14: > REQUEST_TIMEOUT_MS 15 s mà client cũ dùng để huỷ refresh
@@ -68,7 +77,7 @@ test.afterAll(disconnectPlacementClient);
 const overlay = (page: Page) => page.getByTestId(TID.reconnectOverlay);
 
 for (const suffix of repeatSuffixes()) {
-  test(`NT1-30: mất mạng 5 s → resumed, giữ đúng vị trí; lớp phủ; B thấy LINKDEAD${suffix}`, async ({
+  test(`NT1-30 mạng treo: lần nối lại bị giữ ở CONNECTING 5 s → resumed, giữ đúng vị trí; lớp phủ; B thấy LINKDEAD${suffix}`, async ({
     page,
     context,
     browser,
@@ -81,8 +90,7 @@ for (const suffix of repeatSuffixes()) {
     const a = await enterWorld(page, request, { place: PLACE_A, namePrefix: 'RcA' });
     await enterWorld(pageB, request, { place: PLACE_B, namePrefix: 'RcB' });
     await waitForPartner(pageB, labelOf(a));
-    // Lượt mà server từ chối handshake nối lại vì bận (máy bị bỏ đói CPU, A-196) chưa đủ điều kiện để kết luận về
-    // resume trong grace: làm lại kịch bản, tối đa NT1_30_ATTEMPTS lượt.
+    // Làm lại kịch bản (tối đa NT1_30_ATTEMPTS lượt) chỉ theo quy tắc của support/reconnect-round.ts (QA-P1-16).
     for (let attempt = 1; ; attempt += 1) {
       const pre = (await waitStanding(page)).server;
       const calmPingMs = await waitServerResponsive(page, CALM_PING_MS, WAIT.travelMs);
@@ -103,51 +111,42 @@ for (const suffix of repeatSuffixes()) {
       await context.setOffline(false);
       ws.release();
       const { frame: d, busyRetries } = await waitReconnected(page, welcomes, WAIT.enterMs);
-      const pageFrames = await ws.pageFrames();
-      const busy = busyRetries + busyRejectionsAfter(pageFrames, cut.pageAt);
-      // Server quyết resume lúc xử lý handshake (không muộn hơn lúc gửi welcome): welcome tới sau grace tính từ lúc cắt
-      // (đồng hồ trang) mà không resume thì không biết server có xử lý kịp không → lượt chưa đủ điều kiện.
-      const welcome = pageFrames.find(
-        (f) => f.dir === 'received' && f.event === 'session:welcome' && f.at > cut.pageAt,
-      );
-      const welcomeAfterMs = welcome === undefined ? Number.POSITIVE_INFINITY : welcome.at - cut.pageAt;
-      const late = !d.session.resumed && welcomeAfterMs >= RECONNECT_GRACE_MS;
-      if ((busy > 0 || late) && attempt < NT1_30_ATTEMPTS) {
-        noteBusyRetry(
-          `NT1-30 lượt ${attempt}: server bận (ping trước lượt ${calmPingMs ?? `> ${CALM_PING_MS}`} ms, từ chối ` +
-            `${busy} lần, welcome sau ${Math.round(welcomeAfterMs)} ms), làm lại`,
-        );
+      const facts = roundFacts(await ws.pageFrames(), cut.pageAt, busyRetries);
+      const calm = { pingMs: calmPingMs, limitMs: CALM_PING_MS };
+      const base = { attempt, calmPingMs, facts, pre, session: d.session, linkdeadSeen, cut, polling: ws.polling };
+      const redo = redoReason(facts, calm, true);
+      if (redo !== null && attempt < NT1_30_ATTEMPTS) {
+        noteBusyRetry(`NT1-30 mạng treo, lượt ${attempt}: ${redo}, làm lại`);
+        await attachJson(testInfo, `resume-5s-redo-${attempt}`, { ...base, redo, load: probe.stop() });
         continue;
       }
       await expectOverlayHidden(page, TID.reconnectOverlay, states, WAIT.stateMs);
       const load = probe.stop();
       const sequence = sequenceOf(await states.read());
-      // Mất kết nối thêm một lần trong pha `reconnected` 1,5 s (máy bị bỏ đói CPU, server ngắt vì trễ nhịp ping) không
-      // thuộc kịch bản: lượt chưa đủ điều kiện kết luận về chuỗi lớp phủ, làm lại.
-      const redropped = sequence.length > 3 && sequence[3] !== null;
-      if (redropped && attempt < NT1_30_ATTEMPTS) {
-        noteBusyRetry(
-          `NT1-30 lượt ${attempt}: mất kết nối lần nữa trước khi lớp phủ ẩn (${sequence.join(' → ')}), làm lại`,
-        );
+      const offPx = spawnOffset(d, pre);
+      // Mất kết nối thêm một lần trước khi lớp phủ ẩn: chỉ làm lại khi ping trước lượt chưa lần nào ổn
+      // (support/reconnect-round.ts `redropRedoReason`); ping bình thường thì phép kiểm chuỗi lớp phủ quyết định.
+      const redrop = redropRedoReason(facts, calm, sequence);
+      if (redrop !== null && attempt < NT1_30_ATTEMPTS) {
+        noteBusyRetry(`NT1-30 mạng treo, lượt ${attempt}: ${redrop}, làm lại`);
+        await attachJson(testInfo, `resume-5s-redo-${attempt}`, {
+          ...base,
+          redo: redrop,
+          offPx,
+          overlaySequence: sequence,
+          load,
+        });
         continue;
       }
-      const offPx = spawnOffset(d, pre);
-      await attachJson(testInfo, 'resume-5s', {
-        attempt,
-        calmPingMs,
-        busy,
-        welcomeAfterMs,
-        pre,
-        session: d.session,
-        offPx,
-        linkdeadSeen,
-        overlaySequence: sequence,
-        cut,
-        polling: ws.polling,
-        load,
-      });
-      expect(busy, 'server từ chối mọi lượt nối lại vì bận').toBe(0);
-      expect(late, `welcome tới sau grace ở mọi lượt (${Math.round(welcomeAfterMs)} ms)`).toBe(false);
+      await attachJson(testInfo, 'resume-5s', { ...base, offPx, overlaySequence: sequence, load });
+      expect(facts.busy, 'server từ chối mọi lượt nối lại vì bận').toBe(0);
+      expect(
+        facts.resumed,
+        `welcome đầu tiên sau lúc cắt resume (tới sau ${Math.round(facts.welcomeAfterMs)} ms)`,
+      ).toBe(true);
+      expect(facts.welcomeAfterMs, 'welcome tới trước grace tính từ lúc cắt (đồng hồ trang)').toBeLessThan(
+        RECONNECT_GRACE_MS,
+      );
       expect(d.session.resumed).toBe(true);
       expect(d.session.enter?.reason).toBe('resume');
       expect(offPx).toBeLessThanOrEqual(RESUME_EXACT_PX);
@@ -163,7 +162,7 @@ for (const suffix of repeatSuffixes()) {
     }
   });
 
-  test(`NT1-51 (c): mất kết nối quá grace (14 s) → nạp từ DB, lệch ≤ 32 px${suffix}`, async ({
+  test(`NT1-51 (c): mất kết nối quá grace (giữ 14 s, nối lại ở lần thử sau các mốc) → nạp từ DB, lệch ≤ 32 px${suffix}`, async ({
     page,
     request,
   }, testInfo) => {
@@ -175,11 +174,13 @@ for (const suffix of repeatSuffixes()) {
     ws.hold();
     const cut = await ws.cut();
     await expect(overlay(page)).toHaveAttribute('data-state', 'reconnecting', { timeout: WAIT.stateMs });
-    await untilPageTime(page, cut.pageAt + BEYOND_GRACE_MS, BEYOND_GRACE_MS + WAIT.travelMs); // độ dài kịch bản (> grace), đồng hồ trang
+    await untilPageTime(page, cut.pageAt + BEYOND_GRACE_MS, BEYOND_GRACE_MS + WAIT.travelMs); // thời gian giữ (> grace), đồng hồ trang
     ws.release();
+    const releasedMs = Date.now() - cut.at; // mốc tính từ lúc cắt, Date.now() của tiến trình test
     const { frame: d } = await waitReconnected(page, welcomes, WAIT.enterMs);
+    const welcomeMs = Date.now() - cut.at; // theo D-55 khoảng 25–28,5 s (lần đầu sau các mốc), không phải lúc thả
     const offPx = spawnOffset(d, pre);
-    await attachJson(testInfo, 'resume-after-grace', { pre, session: d.session, offPx, heldMs: Date.now() - cut.at });
+    await attachJson(testInfo, 'resume-after-grace', { pre, session: d.session, offPx, releasedMs, welcomeMs });
     expect(d.session.resumed).toBe(false);
     expect(d.session.enter?.mapId).toBe(MAP);
     expect(offPx).toBeLessThanOrEqual(RELOAD_MAX_PX);

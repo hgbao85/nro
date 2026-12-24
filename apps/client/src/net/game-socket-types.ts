@@ -70,7 +70,8 @@ export interface GameIoSocket {
   readonly connected: boolean;
   /** Emit đệm trong lúc ngắt; `GameSocket` xoá khi mất kết nối (AR-08). */
   readonly sendBuffer: unknown[];
-  connect(): void;
+  /** Bắt đầu một lần thử; `openTimeoutMs` = hạn mở engine của riêng lần này (`timeout` của Manager, D-55). */
+  connect(openTimeoutMs: number): void;
   disconnect(): void;
   on(event: string, fn: (...args: never[]) => void): void;
   off(event?: string): void;

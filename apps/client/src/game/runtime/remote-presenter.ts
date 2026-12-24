@@ -23,7 +23,7 @@ export interface OtherFrame {
 }
 
 export interface RemotePresenterDeps {
-  readonly clock: Pick<ClockReadout, 'renderTick'>;
+  readonly clock: Pick<ClockReadout, 'renderTick' | 'renderJumps'>;
   readonly textures: RosterTextures;
   readonly text: GameText;
   readonly buildsPerFrame?: number;

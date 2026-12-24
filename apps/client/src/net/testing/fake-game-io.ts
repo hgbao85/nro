@@ -32,14 +32,24 @@ export class FakeGameIo implements GameIoSocket {
   readonly chatAcks: PendingAck[] = [];
   /** `auth` mà GameSocket gửi ở mỗi gói CONNECT (theo thứ tự). */
   readonly authSent: HandshakeAuth[] = [];
+  /** Hạn mở engine của từng lần `connect()` (D-55); bản giả không tự hết hạn: test tự gọi `rejectConnect`. */
+  readonly openTimeouts: number[] = [];
+  /** Mốc `clock()` của từng lần `connect()`. */
+  readonly connectTimes: number[] = [];
   connectCalls = 0;
   disconnectCalls = 0;
   private readonly listeners = new Map<string, Set<Listener>>();
 
-  constructor(readonly auth: AuthProvider) {}
+  constructor(
+    readonly auth: AuthProvider,
+    /** Đồng hồ của test (ví dụ `ManualTimers.now`) để ghi `connectTimes`. */
+    private readonly clock: () => number = () => 0,
+  ) {}
 
-  connect(): void {
+  connect(openTimeoutMs: number): void {
     this.connectCalls += 1;
+    this.openTimeouts.push(openTimeoutMs);
+    this.connectTimes.push(this.clock());
     this.auth((a) => {
       this.authSent.push(a);
     });

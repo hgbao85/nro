@@ -3,7 +3,7 @@
 // INTERNAL tối đa 5 lần, CONNECT watchdog 12 s, kick, close idempotent, pagehide/pageshow.
 import { PROTOCOL_VERSION } from '@dw/shared';
 import { describe, expect, it } from 'vitest';
-import { CONNECT_WATCHDOG_MS } from './game-socket';
+import { CONNECT_WATCHDOG_MS, SOCKET_CONNECT_TIMEOUT_MS } from './game-socket';
 import { CHARACTER_ID, connectActive, connectToMap, createHarness, WELCOME } from './testing/game-socket-harness';
 import { flushMicrotasks } from './testing/manual-timers';
 
@@ -17,6 +17,7 @@ describe('GameSocket — handshake', () => {
       { token: 'tok-cached', characterId: CHARACTER_ID, protocolVersion: PROTOCOL_VERSION, clientVersion: '0.1.0' },
     ]);
     expect(h.auth.getAccessToken).toHaveBeenCalledWith({ minValidityMs: 30_000 });
+    expect(h.io.openTimeouts).toEqual([SOCKET_CONNECT_TIMEOUT_MS]); // lần đầu: hạn mở engine mặc định 10 s (D-55)
   });
 
   it('refresh lỗi tạm thời: ngắt, không gửi CONNECT, thử lại theo backoff', async () => {

@@ -4,13 +4,16 @@
 // - đích đổi > 96 px giữa 2 frame → `snap` (đặt thẳng), offset về 0; chỉ là gián đoạn khi giữa hai frame vị trí vẽ đi
 //   qua hai mẫu server lệch > 96 px (server đặt thẳng); snap do client (frame giật, đồng hồ nhảy) không phải gián đoạn;
 // - frame trước ngoại suy, frame này không → sai lệch 0,5–96 px được làm mượt bằng `VisualOffset` (giảm tuyến tính
-//   trong RECONCILE_SMOOTH_MS), nên lúc có dữ liệu lại hình không nhảy.
+//   trong RECONCILE_SMOOTH_MS), nên lúc có dữ liệu lại hình không nhảy (chỉ xảy ra trước khi đồng hồ vẽ neo, D-54);
+// - đồng hồ vẽ vừa nhảy tới trần (`renderJumps` đổi so với frame trước, D-54) và đích đổi > 30 px
+//   (CLOCK_JUMP_SMOOTH_PX) → làm mượt như trên: hình giữ đúng chỗ vừa vẽ rồi trượt về đích; không phải gián đoạn nên
+//   bước vẫn được đo (D-01 b). Đích đổi ≤ 30 px thì vẽ thẳng.
 // Đối tượng `RemoteRender` và `VisualOffset` lấy từ pool: sau khi ấm máy không cấp phát mỗi frame.
 import { AnimId, EntityFlags, RECONCILE_IGNORE_PX } from '@dw/shared';
 import type { ClockReadout } from '../../net/clock-sync';
 import type { Vec2 } from '../bridge/game-events';
 import type { RemoteEntity, RemoteEntityStore } from '../entities/remote-entity-store';
-import { INTERP_TELEPORT_PX } from '../game-constants';
+import { CLOCK_JUMP_SMOOTH_PX, INTERP_TELEPORT_PX } from '../game-constants';
 import { crossesServerJump, drawnSampleTick, sampleAt, type InterpMode, type SamplePoint } from './interpolate-samples';
 import { VisualOffset } from './visual-offset';
 
@@ -61,19 +64,25 @@ export class InterpolationSystem {
   private latest = 0;
   private stamp = 0;
   private nowMs = 0;
+  /** `renderJumps()` của frame trước (bộ đếm tăng đơn điệu, không đặt lại). */
+  private lastJumps = 0;
+  private clockJumped = false;
   private readonly visit = (e: RemoteEntity): void => this.updateOne(e);
   private readonly sweep = (slot: Slot, eid: number): void => {
     if (slot.stamp !== this.stamp) this.forget(eid);
   };
 
-  constructor(private readonly clock: Pick<ClockReadout, 'renderTick'>) {}
+  constructor(private readonly clock: Pick<ClockReadout, 'renderTick' | 'renderJumps'>) {}
 
-  /** Bước 2, mỗi frame. */
+  /** Bước 2, mỗi frame. `latestSnapshotTick` chỉ dùng để chọn mẫu; tick vẽ đọc thuần từ đồng hồ (D-54). */
   update(nowMs: number, store: Pick<RemoteEntityStore, 'forEach'>, latestSnapshotTick: number): void {
     this.stamp += 1;
     this.nowMs = nowMs;
     this.latest = latestSnapshotTick;
-    this.tick = this.clock.renderTick(nowMs, latestSnapshotTick);
+    this.tick = this.clock.renderTick(nowMs);
+    const jumps = this.clock.renderJumps();
+    this.clockJumped = jumps !== this.lastJumps;
+    this.lastJumps = jumps;
     store.forEach(this.visit);
     this.slots.forEach(this.sweep);
   }
@@ -139,6 +148,10 @@ export class InterpolationSystem {
         const rest = slot.offset.current(now, this.off);
         slot.offset.add(ex - rest.x, ey - rest.y, now);
       }
+    } else if (this.clockJumped && Math.hypot(t.x - slot.targetX, t.y - slot.targetY) > CLOCK_JUMP_SMOOTH_PX) {
+      // Đồng hồ vẽ vừa nhảy tới trần: hình giữ đúng chỗ vừa vẽ rồi trượt về đích trong RECONCILE_SMOOTH_MS.
+      const rest = slot.offset.current(now, this.off);
+      slot.offset.add(slot.x - t.x - rest.x, slot.y - t.y - rest.y, now);
     }
     const o = slot.offset.current(now, this.off);
     slot.targetX = t.x;

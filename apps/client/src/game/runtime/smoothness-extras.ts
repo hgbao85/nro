@@ -7,7 +7,10 @@
 //   IDLE/WALK/RUN), của mình và của người khác, kèm anim lúc đó; cách lấy mẫu như (d): chỉ khi đang đo, bỏ frame gián
 //   đoạn và 500 ms sau gián đoạn;
 // - mẫu `interpDelayMs` âm (đo lúc áp dụng snapshot): đếm mọi mẫu và mẫu lúc đang đo, giá trị nhỏ nhất, thời gian từ
-//   lần đặt lại gần nhất (session:welcome, map:enter) tới mẫu đó.
+//   lần đặt lại gần nhất (session:welcome, map:enter) tới mẫu đó;
+// - độ trễ theo đích của đồng hồ vẽ (`targetTick`, công thức cũ, D-54) lúc áp dụng snapshot đang đo: nhỏ nhất và số mẫu
+//   ngoài [70, 130] ms, để các lần tới muộn mà đồng hồ vẽ đã hấp thụ vẫn hiện trong báo cáo.
+// Từ D-54 frame cạn và mẫu âm bình thường bằng 0 (tick vẽ đã neo không vượt tick mới nhất − 0,5).
 import type { DwDebugAirDrift, DwDebugSmoothExtras } from '../debug/debug-types';
 
 type Subject = DwDebugAirDrift['subject'];
@@ -20,6 +23,7 @@ export const EMPTY_SMOOTH_EXTRAS: DwDebugSmoothExtras = {
     others: { count: 0, maxPx: null, dyPx: null, anim: null, subject: null, at: null },
   },
   negativeDelay: { count: 0, measuring: 0, minMs: null, minSinceResetMs: null, minAt: null },
+  targetDelay: { min: null, outside70_130: 0 },
 };
 
 class AirPeak {
@@ -59,6 +63,8 @@ export class SmoothnessExtras {
   private negMin: number | null = null;
   private negMinSinceReset: number | null = null;
   private negMinAt: number | null = null;
+  private targetMin: number | null = null;
+  private targetOutside = 0;
   private readonly airSelf = new AirPeak();
   private readonly airOthers = new AirPeak();
   /** Bản tóm tắt giữ lại tới lần đổi kế tiếp (đọc mỗi frame không cấp phát lại). */
@@ -82,6 +88,25 @@ export class SmoothnessExtras {
       this.negMinSinceReset = this.resetAt === null ? null : now - this.resetAt;
     }
     this.cached = null;
+  }
+
+  /**
+   * Độ trễ theo đích (`targetTick`, ms) của cùng snapshot vừa áp dụng; `outside` = ngoài [70, 130] theo ngưỡng của
+   * SmoothnessMeter. Chỉ ghi lúc đang đo (như cổng của công thức cũ); giá trị không hữu hạn bị bỏ. Chỉ bỏ bản tóm tắt
+   * khi min hoặc bộ đếm đổi (mẫu đều ~20 lần/s, frame đọc lại không cấp phát).
+   */
+  targetDelaySample(ms: number, outside: boolean, measuring: boolean): void {
+    if (!measuring || !Number.isFinite(ms)) return;
+    let changed = false;
+    if (outside) {
+      this.targetOutside += 1;
+      changed = true;
+    }
+    if (this.targetMin === null || ms < this.targetMin) {
+      this.targetMin = ms;
+      changed = true;
+    }
+    if (changed) this.cached = null;
   }
 
   /** Một lần mỗi frame vẽ, sau khi biết frame có đang đo không. */
@@ -124,6 +149,7 @@ export class SmoothnessExtras {
         minSinceResetMs: this.negMinSinceReset,
         minAt: this.negMinAt,
       },
+      targetDelay: { min: this.targetMin, outside70_130: this.targetOutside },
     };
     return this.cached;
   }

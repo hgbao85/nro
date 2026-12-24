@@ -1,6 +1,7 @@
 // SmoothnessMeter (C4.2, A-303, A-304): đúng định nghĩa nghiêm của hợp đồng — khoảng trống 150 ms sinh bước 33 px LÀ
 // vi phạm; chỉ frame spawn/snap/welcome/map:enter được bỏ; snap reconcile của mình vẫn tính; lọc trạng thái ổn định cho
-// độ lệch; 2 s khởi động; đặt lại khi welcome/map:enter; giữ 50 vi phạm đầu; độ trễ đo lúc áp dụng snapshot.
+// độ lệch; 2 s khởi động; đặt lại khi welcome/map:enter; giữ 50 vi phạm đầu. Độ trễ đo lúc áp dụng snapshot (đồng hồ
+// vẽ, D-54): smoothness-meter-clock.spec.ts.
 import { AnimId, EntityFlags, RUN_SPEED } from '@dw/shared';
 import { describe, expect, it } from 'vitest';
 import type { RemoteRender } from '../systems/interpolation-system';
@@ -47,11 +48,7 @@ class Driver {
     anim: 2,
   };
   others: Mut<RemoteRender>[] = [];
-  readonly meter: SmoothnessMeter;
-
-  constructor(renderTick: (now: number, latest: number) => number = () => Number.NaN) {
-    this.meter = new SmoothnessMeter({ renderTick });
-  }
+  readonly meter = new SmoothnessMeter({ renderTick: () => Number.NaN, targetTick: () => Number.NaN });
 
   /** Bắt đầu như màn Game: welcome rồi map:enter tại now, rồi chạy hết 2 s khởi động. */
   start(): this {
@@ -242,23 +239,6 @@ describe('SmoothnessMeter', () => {
     const s = d.meter.snapshot();
     expect(s.fps.over).toBeGreaterThanOrEqual(1);
     expect(s.violations.some((v) => v.metric === 'fps' && v.subject === 'self' && v.value < 55)).toBe(true);
-  });
-
-  it('độ trễ: đo lúc áp dụng snapshot, [70, 130] ms; trước khởi động chỉ cập nhật lastDelayMs', () => {
-    let lag = 2;
-    const d = new Driver((_now, latest) => latest - lag);
-    d.meter.onSnapshotApplied(10, 0);
-    expect(d.meter.lastDelayMs).toBe(100);
-    d.start();
-    d.meter.onSnapshotApplied(11, d.now);
-    lag = 2.7; // 135 ms
-    d.meter.onSnapshotApplied(12, d.now);
-    lag = 1.3; // 65 ms
-    d.meter.onSnapshotApplied(13, d.now);
-    const s = d.meter.snapshot();
-    expect(s.interpDelayMs).toMatchObject({ count: 3, over: 2 });
-    expect(d.meter.lastDelayMs).toBeCloseTo(65, 6);
-    expect(s.violations.map((v) => v.metric)).toEqual(['delay', 'delay']);
   });
 
   it('chuỗi độ trễ theo frame chỉ tham khảo: ghi phân phối, không sinh vi phạm', () => {

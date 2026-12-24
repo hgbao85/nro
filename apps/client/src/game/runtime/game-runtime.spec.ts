@@ -1,6 +1,6 @@
 // GameRuntime (C5.4, C3.8): đăng ký mọi event trước khi app gọi connect(); snapshot/spawn tới trước khi dựng map được
 // giữ và áp dụng ngay sau khi dựng (A-234); người chơi khác ra `frame().others` (đã nội suy, có texture), "hiện tên" áp
-// cho cả mình lẫn người khác; khung debug có frame, views, session; bảng event bridge; dispose() dọn hết.
+// cho cả mình lẫn người khác; khung debug có frame, views, session; bảng event bridge; dispose() dọn hết; đồng hồ vẽ.
 import dawnVillageRaw from '@dw/shared/content/maps/dawn_village.tmj?raw';
 import type { EntitySpawn, MapEnterPayload, SessionWelcomeYou } from '@dw/shared';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,7 @@ import type { DwDebugSnapshot } from '../debug/debug-types';
 import { GameRuntime } from './game-runtime';
 import { MapDataLoader } from './map-data-loader';
 import { flush } from './testing/map-transition-harness';
+import { FAKE_RENDER_CLOCK_STATS, FakeGameClock } from './testing/fake-game-clock';
 import { FakeGameSocket } from './testing/fake-game-socket';
 
 const TINY: GeneratedTexture = {
@@ -65,8 +66,9 @@ class Sink implements TextureSink {
   remove = (k: string): void => void this.keys.delete(k);
 }
 
-function setup() {
+function setup(opts: { debug?: boolean } = {}) {
   const socket = new FakeGameSocket();
+  const clock = new FakeGameClock();
   const events = new TypedEventBus<GameEventMap>();
   const sink = new Sink();
   const characters = new CharacterTextureCache(sink, new CharacterSheetFactory(), () => () => undefined);
@@ -86,13 +88,7 @@ function setup() {
   });
   const runtime = new GameRuntime({
     socket,
-    // renderTick nửa tick sau tick snapshot mới nhất: nội suy giữa hai mẫu cuối.
-    clock: {
-      serverTickNow: () => 100,
-      arrivalTick: (now) => now,
-      renderTick: (_now, l) => l - 0.5,
-      pingMs: () => null,
-    },
+    clock, // tick vẽ nửa tick sau snapshot đã ghi nhận mới nhất: nội suy giữa hai mẫu cuối
     input,
     text: { nameplate: (name, level) => `${name} · ${level}` },
     hooks: { onFatal: (f) => world.log.push(`fatal:${f.kind}`) },
@@ -115,13 +111,13 @@ function setup() {
     },
     audio,
     textures: { maps: new MapTextureLoader(sink, () => TINY), characters },
-    debug: { record: (f) => frames.push(f), detach },
+    debug: opts.debug === false ? null : { record: (f) => frames.push(f), detach },
     tilemaps: { add: (k) => world.log.push(`tilemap+${k}`), remove: (k) => world.log.push(`tilemap-${k}`) },
     events,
     loader,
-    now: () => 0,
+    now: () => clock.now,
   });
-  return { socket, events, sink, characters, audio, input, world, frames, detach, runtime };
+  return { socket, clock, events, sink, characters, audio, input, world, frames, detach, runtime };
 }
 
 describe('GameRuntime', () => {
@@ -195,7 +191,7 @@ describe('GameRuntime', () => {
       sfxGain: null,
     });
     expect(dbg?.views).toEqual({ active: 1, pooled: 31, pendingTextures: 0 });
-    expect(dbg?.interp).toEqual({ bufferMs: (16 - 5.5) * 50, lastDelayMs: null }); // snapshot giữ lại: không đo
+    expect(dbg?.interp).toEqual({ bufferMs: (16 - 5.5) * 50, lastDelayMs: null, renderClock: FAKE_RENDER_CLOCK_STATS });
   });
 
   it('snapshot cũ bị bỏ; entity:update của mình đổi nameplate; map:enter mới xoá thực thể khác', async () => {
@@ -217,6 +213,16 @@ describe('GameRuntime', () => {
     expect(s.runtime.frame(32).others).toEqual([]);
     s.runtime.endFrame(32, SCENE);
     expect(s.frames.at(-1)?.entities).toEqual([]);
+  });
+
+  it('production (không có debug): welcome, map:enter bỏ neo; snapshot ghi nhận với `now` của runtime', async () => {
+    const s = setup({ debug: false });
+    s.socket.fire('session:welcome', WELCOME);
+    s.socket.fire('map:enter', ENTER);
+    await flush();
+    s.clock.now = 40;
+    s.socket.fire('world:snapshot', [7, 0, [400, 512, 0, 0, 2], []]);
+    expect(s.clock.log).toEqual(['reset', 'reset', 'note:7@40']);
   });
 
   it('event bridge: khoá phím, âm lượng + hiện tên, viewport, tiếng bấm nút', async () => {

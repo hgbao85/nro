@@ -1,5 +1,6 @@
 // Socket game phía client (P1-41; PROTOCOL.md mục 2–5, 8; ARCHITECTURE.md mục 13). Giữ:
-// - máy trạng thái `ConnectionState` (mục 13.1) và MỘT bộ hẹn nối lại (A-216, Socket.IO đặt `reconnection: false`);
+// - máy trạng thái `ConnectionState` (mục 13.1) và MỘT bộ hẹn nối lại (A-216, Socket.IO đặt `reconnection: false`)
+//   theo lịch D-55 (reconnect-backoff.ts), mỗi lần thử mang hạn mở engine riêng (3 s ở lần theo mốc, còn lại 10 s);
 // - cổng gameplay D-29: `move:input` chỉ đi sau ack `{ ok: true }` của `map:ready` cho `map:enter` mới nhất (A-231);
 // - phản ứng theo `connect_error` (connect-error-policy.ts) và `kicked` (kick-policy.ts); `kicked`/`error` không tới game;
 // - CONNECT watchdog 12 s tính từ lúc gửi gói CONNECT (connect-attempt.ts), xoá `sendBuffer` khi mất kết nối (AR-08),
@@ -15,7 +16,7 @@ import {
   type SessionWelcomePayload,
 } from '@dw/shared';
 import { sendChatWithAck } from './chat-ack';
-import { ConnectAttempt } from './connect-attempt';
+import { ConnectAttempt, SOCKET_CONNECT_TIMEOUT_MS } from './connect-attempt';
 import { ConnectFailureState } from './connect-error-policy';
 import { GAME_SERVER_EVENTS, GameSocketChannels, readPayloadString } from './game-socket-channels';
 import type { GameSocketDeps } from './game-socket-deps';
@@ -34,7 +35,7 @@ import { MapReadyTracker } from './map-ready-tracker';
 import { ReconnectScheduler } from './reconnect-backoff';
 import { validateServerPayload } from './s2c-validation';
 
-export { CONNECT_WATCHDOG_MS } from './connect-attempt';
+export { CONNECT_WATCHDOG_MS, SOCKET_CONNECT_TIMEOUT_MS } from './connect-attempt';
 export type { GameSocketDeps } from './game-socket-deps';
 export { MAP_READY_RETRY_MS } from './map-ready-tracker';
 
@@ -72,7 +73,7 @@ export class GameSocket implements GameSocketPort {
       },
       onTimeout: () => this.applyConnectError({ code: 'INTERNAL' }),
     });
-    this.scheduler = new ReconnectScheduler(deps.timers, deps.random, () => this.startAttempt());
+    this.scheduler = new ReconnectScheduler(deps.timers, deps.random, deps.now, (ms) => this.startAttempt(ms));
     this.ready = new MapReadyTracker({
       io: this.io,
       timers: deps.timers,
@@ -192,11 +193,16 @@ export class GameSocket implements GameSocketPort {
     return auth;
   }
 
-  private startAttempt(): void {
+  /**
+   * Mọi lần thử đi qua đây; chỉ lần do lịch hẹn theo mốc mới có hạn mở engine ngắn (D-55). Ghi lúc bắt đầu cho lịch, để
+   * lần theo mốc kế không chạy dồn ngay sau một lần thử không do lịch hẹn (connect/pageshow, refresh rồi nối lại).
+   */
+  private startAttempt(openTimeoutMs: number = SOCKET_CONNECT_TIMEOUT_MS): void {
     this.closedBy = null;
     this.scheduler.cancel();
+    this.scheduler.noteStart();
     this.setState('connecting');
-    this.attempt.start();
+    this.attempt.start(openTimeoutMs);
   }
 
   private onConnectError(err: unknown): void {

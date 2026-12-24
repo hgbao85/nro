@@ -5,11 +5,19 @@
 // thành `INTERNAL` hay khung "máy chủ gặp sự cố". Lúc chờ token, engine đóng (server hết `connectTimeout`, mất mạng)
 // thì GameSocket hẹn backoff như mất transport; lần thử sau dùng chung lần refresh đang chạy (single-flight).
 // Mỗi `start()`/`invalidate()` tăng thế hệ: kết quả auth hay watchdog của lần thử cũ bị bỏ.
+// Trước khi gửi CONNECT chỉ có hạn mở engine của Manager (`start(openTimeoutMs)`, D-55): hết hạn → `connect_error`
+// không mã (backoff như mất transport); hai hạn không chồng nhau vì Manager xoá hạn mở ngay khi engine mở.
 import type { HandshakeAuth } from '@dw/shared';
 import type { GameIoSocket, Timers } from './game-socket-types';
 
 /** > HANDSHAKE_DEADLINE_MS 8 s của server + thời gian mạng; tính từ lúc gửi gói CONNECT. */
 export const CONNECT_WATCHDOG_MS = 12_000;
+
+/**
+ * Hạn mở engine (TCP, WebSocket hoặc polling, tới gói open của engine.io) mặc định: lần đầu, Thử lại, refresh rồi nối
+ * lại, `RATE_LIMITED`, lần thử sau các mốc. Lần thử theo mốc của D-55 dùng `RECONNECT_OPEN_TIMEOUT_MS` (3 s).
+ */
+export const SOCKET_CONNECT_TIMEOUT_MS = 10_000;
 
 export interface ConnectAttemptDeps {
   readonly io: Pick<GameIoSocket, 'connect' | 'disconnect'>;
@@ -32,10 +40,13 @@ export class ConnectAttempt {
 
   constructor(private readonly deps: ConnectAttemptDeps) {}
 
-  /** Bắt đầu lần thử mới: `io.connect()` (Socket.IO gọi `provide` khi engine đã mở, trước khi gửi CONNECT). */
-  start(): void {
+  /**
+   * Bắt đầu lần thử mới: `io.connect(openTimeoutMs)` với hạn mở engine của riêng lần này (Socket.IO gọi `provide` khi
+   * engine đã mở, trước khi gửi CONNECT).
+   */
+  start(openTimeoutMs: number): void {
     this.invalidate();
-    this.deps.io.connect();
+    this.deps.io.connect(openTimeoutMs);
   }
 
   /** Hàm `auth` của Socket.IO: chờ token (không hạn), có token thì bật watchdog rồi gửi CONNECT. */

@@ -1,7 +1,8 @@
 // Reporter của `pnpm test:perf` (QA-P1-12, ROADMAP mục 6 "Số đo hiệu năng"): gom mọi attachment `perf:*` của các
 // test (support/sla.ts), lấy mẫu CPU cả máy mỗi 2 s trong suốt lượt chạy, rồi in một bảng số đo ra stdout và ghi
 // `test-results/perf-summary.json`. Attachment `perf-data:*` (dữ liệu chỉ để báo cáo, ví dụ `smoothness.extras` của
-// NT1-23) được chép nguyên vào mục `data` của bản tóm tắt. Chỉ in và ghi, không đổi kết quả test (ngưỡng do chính test
+// NT1-23) được chép nguyên vào mục `data` của bản tóm tắt; khối nào có `summaryLines` (mảng chuỗi, ví dụ chi tiết vi
+// phạm NT1-23, QA-P1-18) thì các dòng đó được in dưới bảng. Chỉ in và ghi, không đổi kết quả test (ngưỡng do chính test
 // kiểm).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
@@ -11,6 +12,8 @@ import { WEBGL_RENDERER_ANNOTATION } from './machine-load';
 import { PERF_ATTACHMENT_PREFIX, PERF_DATA_PREFIX, type PerfMetric } from './sla';
 
 const SAMPLE_EVERY_MS = 2_000;
+/** Số dòng `summaryLines` tối đa in cho mỗi khối dữ liệu báo cáo. */
+const SUMMARY_LINES_MAX = 80;
 const SUMMARY_FILE = path.join('test-results', 'perf-summary.json');
 
 interface CpuTotals {
@@ -50,6 +53,15 @@ function isPerfMetric(value: unknown): value is PerfMetric {
 function fmt(value: number | null): string {
   if (value === null) return '—';
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
+}
+
+/** `summaryLines` của một khối `perf-data:*` (chỉ giữ phần tử chuỗi); không có thì mảng rỗng. */
+function summaryLinesOf(data: unknown): string[] {
+  if (typeof data !== 'object' || data === null) return [];
+  const lines = (data as Record<string, unknown>).summaryLines;
+  return Array.isArray(lines)
+    ? lines.filter((l): l is string => typeof l === 'string').slice(0, SUMMARY_LINES_MAX)
+    : [];
 }
 
 function verdict(m: PerfMetric): string {
@@ -169,6 +181,11 @@ class PerfReporter implements Reporter {
           m.cpuBusyPercent === null ? '—' : String(m.cpuBusyPercent),
         ].join(' | '),
       );
+    }
+    for (const d of this.data) {
+      const extra = summaryLinesOf(d.data);
+      if (extra.length === 0) continue;
+      lines.push('', `--- ${d.name} — ${d.test} ---`, ...extra);
     }
     lines.push('');
     for (const t of this.tests) lines.push(`${pad(t.status, 9)} ${(t.durationMs / 1000).toFixed(1)} s  ${t.test}`);

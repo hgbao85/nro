@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DwDebugDistribution, DwDebugSnapshot } from './debug-types';
 import { EMPTY_SMOOTH_EXTRAS } from '../runtime/smoothness-extras';
+import { EMPTY_VIOLATION_LOG } from '../runtime/violation-log';
 import { installDwDebug } from './dw-debug';
 
 const KEY = '__DW_DEBUG__';
@@ -70,7 +71,11 @@ function frame(x: number): DwDebugSnapshot {
     frame: 3,
     now: 1_234,
     views: { active: 1, pooled: 31, pendingTextures: 0 },
-    interp: { bufferMs: 80, lastDelayMs: 95 },
+    interp: {
+      bufferMs: 80,
+      lastDelayMs: 95,
+      renderClock: { jumps: 1, jumpMaxTicks: 0.5, holds: 2, holdMs: 30, brakeMs: 45, anchors: 1 },
+    },
     session: { welcomes: 1, resumed: false, enter: null },
     smoothness: {
       sinceMs: 0,
@@ -84,6 +89,24 @@ function frame(x: number): DwDebugSnapshot {
       excluded: { spawn: 0, teleport: 0, welcome: 1, mapEnter: 1 },
       modes: { interp: 1, hold: 0, extrap: 0, snap: 0 },
       violations: [{ metric: 'step', subject: 'self', value: 40, frame: 3, now: 1_234 }],
+      violationLog: {
+        ...EMPTY_VIOLATION_LOG,
+        fps: [
+          {
+            fps: 6.5,
+            frames: 7,
+            startAt: 200,
+            endAt: 1_234,
+            startEpochMs: 1_000_200,
+            endEpochMs: 1_001_234,
+            longestGapMs: 900,
+            longestGapEndAt: 1_200,
+            before: { medianMs: 10, intervals: 199 },
+            after: null,
+            frame: 3,
+          },
+        ],
+      },
       extras: EMPTY_SMOOTH_EXTRAS,
     },
   };
@@ -115,6 +138,7 @@ describe('installDwDebug', () => {
     expect(Object.isFrozen(got.self?.predicted)).toBe(true);
     expect(Object.isFrozen(got.entities)).toBe(true);
     expect(Object.isFrozen(got.smoothness.violations[0])).toBe(true);
+    expect(Object.isFrozen(got.smoothness.violationLog.fps[0]?.before)).toBe(true);
     expect(Object.isFrozen(got.self?.recentStepY)).toBe(true);
     expect(() => {
       (got as { fps: number }).fps = 1;

@@ -10,19 +10,27 @@
 // - `cut()`: trang đóng mọi socket /game đang mở hoặc đang nối (gói DISCONNECT không được gửi, server thấy `transport
 //   close`, như mất mạng thật), rồi đóng các kết nối đang đi qua route.
 // - `hold()` / `release()`: kết nối mới của trang nằm ở CONNECTING (route chưa gọi `connectToServer()`), engine.io chờ
-//   gói open; `release()` mới nối tới server. Giữ lần nối lại ở trạng thái chờ giúp lịch backoff không đẩy lần nối lại
-//   quá 10 s.
+//   gói open; `release()` mới nối tới server. Lần thử bị giữ quá hạn mở engine (3 s ở 4 lần theo mốc của lịch D-55,
+//   10 s ở lần khác) thì client bỏ; trong các mốc, mốc kế đã qua nên lần kế bắt đầu ngay và cũng bị giữ (NT1-30: thả
+//   ở 5 s thì lần đang giữ nối được ngay, trong grace 10 s). Lần theo mốc cuối bị bỏ lúc 13–13,5 s sau khi mất kết
+//   nối, lần kế bắt đầu 12–15 s sau đó: giữ lâu hơn khoảng 13 s (NT1-51 (c), 14 s) thì lúc thả không còn lần nào bị
+//   giữ và lần nối được bắt đầu 25–28,5 s sau khi cắt.
+// - `refuse()` / `restoreAt(t)` / `restore()` (support/ws-refuse.ts; QA-P1-16): như mạng rớt hẳn (proxy cắt mạng của
+//   QA), mọi kết nối mới của trang hỏng ngay: WebSocket bị route đóng trước khi nối tới server, long-polling bị huỷ
+//   `connectionrefused`; client nhận `connect_error` không có `data` và chờ lần thử kế theo lịch D-55. Quyết định theo
+//   đồng hồ trang; mỗi lần thử ghi ở `refusals()`.
 // - `rejectNextConnect(code)`: kết nối kế tiếp do route tự phục vụ như một engine.io tối thiểu (gói open, rồi trả
 //   `44/game,{message,data}` cho gói CONNECT của trang); server không bao giờ thấy kết nối đó.
 // - `injectToPage(frame)` / `injectToServer(frame)`: trong trang, phát `message` lên socket đang mở / gửi frame thô qua
 //   socket đang mở.
-// `page.route` cho long-polling: chặn khi đang giữ hoặc đang chờ từ chối (client không lách qua transport khác). Gói
-// `pagehide` của trang (fixture dọn) đi qua bình thường vì trang vẫn sống.
+// `page.route` cho long-polling: chặn khi đang giữ, đang chờ từ chối hoặc XHR mang dấu từ chối (client không lách qua
+// transport khác). Gói `pagehide` của trang (fixture dọn) đi qua bình thường vì trang vẫn sống.
 import type { Page, WebSocketRoute } from '@playwright/test';
 import { beforeCleanLeave } from './fixtures';
 import { installPageSocketOrder, readPageSocketOrder } from './page-socket-log';
 import type { SocketFrame } from './socket-frames';
 import { installRouteMark, pageSockets, ROUTED_SOCKET_IO, setRouteFlag, waitOpenSocket } from './ws-page';
+import { createRefusal, installRefuseMark, type RefuseControl } from './ws-refuse';
 
 /** 'forwarded' đi qua route tới server thật; 'mock' do route tự phục vụ (`rejectNextConnect`); 'dropped' trang gửi khi
  * chân server đã đóng. */
@@ -49,7 +57,7 @@ export interface CutResult {
   legs: number;
 }
 
-export interface WsControl {
+export interface WsControl extends RefuseControl {
   /** Frame của các kết nối đi qua route (giữ / từ chối). */
   readonly routed: readonly WsLogEntry[];
   readonly polling: { readonly allowed: number; readonly aborted: number };
@@ -101,6 +109,7 @@ export async function installWsControl(page: Page): Promise<WsControl> {
   // TRƯỚC log trong trang để bộ bọc `send` của log nằm trên lớp giả (thấy cả frame của kết nối đi qua route).
   await page.routeWebSocket(NEVER_MATCH, () => undefined);
   await installRouteMark(page);
+  await installRefuseMark(page);
   await installPageSocketOrder(page);
   const routed: WsLogEntry[] = [];
   const legs = new Set<Leg>();
@@ -108,6 +117,7 @@ export async function installWsControl(page: Page): Promise<WsControl> {
   const pollingStats = { allowed: 0, aborted: 0 };
   let held = false;
   let seq = 0;
+  const refusal = createRefusal(page, () => ensureRoute());
 
   const record = (conn: number, dir: 'sent' | 'received', data: string, via: WsVia): void => {
     routed.push({ at: Date.now(), conn, dir, data, via });
@@ -151,6 +161,7 @@ export async function installWsControl(page: Page): Promise<WsControl> {
   const wantRoute = (): boolean => held || rejects.length > 0;
 
   const attach = async (ws: WebSocketRoute): Promise<void> => {
+    if (await refusal.closeIfRefused(ws)) return; // chế độ từ chối: không tiêu lần từ chối mã, không bị giữ
     seq += 1;
     const conn = seq;
     const reject = rejects.shift();
@@ -187,6 +198,7 @@ export async function installWsControl(page: Page): Promise<WsControl> {
     await page.routeWebSocket(ROUTED_SOCKET_IO, attach);
   };
   await page.route('**/socket.io/**', async (route) => {
+    if (await refusal.abortIfRefused(route)) return;
     const polling = new URL(route.request().url()).searchParams.get('transport') === 'polling';
     if (polling && wantRoute()) {
       pollingStats.aborted += 1;
@@ -200,6 +212,10 @@ export async function installWsControl(page: Page): Promise<WsControl> {
   const control: WsControl = {
     routed,
     polling: pollingStats,
+    refuse: refusal.refuse,
+    restoreAt: refusal.restoreAt,
+    restore: refusal.restore,
+    refusals: refusal.refusals,
     get isHeld() {
       return held;
     },
@@ -252,6 +268,7 @@ export async function installWsControl(page: Page): Promise<WsControl> {
     async dispose() {
       held = false;
       rejects.length = 0;
+      await refusal.dispose();
       await setRouteFlag(page, false);
       for (const leg of [...legs]) {
         if (leg.server !== null || leg.pageClosed) continue;

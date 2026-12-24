@@ -14,7 +14,7 @@
     "test:int": "prisma generate && tsc -p tsconfig.build.json && vitest run --config vitest.int.config.mts --coverage",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "prisma generate && prisma db seed",
+    "db:seed": "node ../../tools/prisma-generate/index.mjs && prisma db seed",
     "seed:bots": "tsx prisma/seed-bots.ts",
     "db:reset": "prisma migrate reset --force"
   },

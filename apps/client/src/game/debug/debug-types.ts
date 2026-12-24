@@ -1,6 +1,16 @@
 // Hình dạng `window.__DW_DEBUG__` (chỉ ở dev, D-18, ARCHITECTURE.md mục 16.3, A-229, A-315). E2E import bằng `import type`.
 import type { ConnectionState } from '../../net/game-socket-types';
 import type { Vec2 } from '../bridge/game-events';
+import type { DwDebugViolationLog } from './debug-violation-types';
+
+export type {
+  DwDebugDelayViolation,
+  DwDebugFpsViolation,
+  DwDebugFramePace,
+  DwDebugMotionViolation,
+  DwDebugSnapEvent,
+  DwDebugViolationLog,
+} from './debug-violation-types';
 
 export interface DwDebugSelf {
   eid: number;
@@ -87,11 +97,29 @@ export interface DwDebugViews {
   pendingTextures: number;
 }
 
+/** Bộ đếm của đồng hồ vẽ RenderClock (D-54), CHỈ ĐỂ BÁO CÁO: tăng đơn điệu suốt màn Game, không đặt lại khi neo lại. */
+export interface DwDebugRenderClock {
+  /** Số lần nhảy tới trần lúc ghi nhận snapshot (tick vẽ < tick − 2,5). */
+  jumps: number;
+  /** Cú nhảy lớn nhất (tick); 0 khi chưa nhảy. */
+  jumpMaxTicks: number;
+  /** Số lần chạm sàn (tick mới nhất − 0,5) rồi đứng chờ dữ liệu. */
+  holds: number;
+  /** Tổng ms đứng ở sàn. */
+  holdMs: number;
+  /** Tổng ms hãm (còn ≤ 0,7 tick dữ liệu). */
+  brakeMs: number;
+  /** Số lần neo (snapshot đầu sau welcome, map:enter). */
+  anchors: number;
+}
+
 export interface DwDebugInterp {
   /** (arrivalTick(now) − renderTick) × TICK_MS; null trước session:welcome. */
   bufferMs: number | null;
   /** Mẫu độ trễ nội suy gần nhất đo lúc áp dụng snapshot (A-303). */
   lastDelayMs: number | null;
+  /** Bộ đếm của đồng hồ vẽ (D-54), chỉ báo cáo. */
+  renderClock: DwDebugRenderClock;
 }
 
 export interface DwDebugSessionEnter {
@@ -147,13 +175,14 @@ export interface DwDebugAirDrift {
 export interface DwDebugSmoothExtras {
   /**
    * Frame đang đo có `renderTick` vượt tick snapshot mới nhất (bộ đệm cạn: ngoại suy hoặc đứng); quãng dài nhất tính
-   * từ frame cạn đầu tiên tới frame có dữ liệu lại; `longestAt` = `now` lúc quãng đó bắt đầu.
+   * từ frame cạn đầu tiên tới frame có dữ liệu lại; `longestAt` = `now` lúc quãng đó bắt đầu. Từ D-54 tick vẽ đã neo
+   * không vượt tick mới nhất − 0,5 nên bình thường bằng 0.
    */
   starved: { frames: number; stretches: number; longestMs: number; longestAt: number | null };
   driftAirPx: { self: DwDebugAirDrift; others: DwDebugAirDrift };
   /**
    * Mẫu `interpDelayMs` âm: mọi mẫu (`count`), mẫu lúc đang đo (`measuring`), giá trị nhỏ nhất, ms từ lần đặt lại
-   * gần nhất (session:welcome, map:enter) tới mẫu nhỏ nhất, `now` của mẫu đó.
+   * gần nhất (session:welcome, map:enter) tới mẫu nhỏ nhất, `now` của mẫu đó. Từ D-54 bình thường bằng 0.
    */
   negativeDelay: {
     count: number;
@@ -162,6 +191,12 @@ export interface DwDebugSmoothExtras {
     minSinceResetMs: number | null;
     minAt: number | null;
   };
+  /**
+   * Độ trễ theo đích của đồng hồ vẽ (`targetTick`: công thức cũ arrivalTick − 2, D-54) lúc áp dụng snapshot, cùng mẫu
+   * và cùng điều kiện đang đo với `interpDelayMs`, tức điều công thức cũ đã đo: giá trị nhỏ nhất (null khi chưa có mẫu)
+   * và số mẫu ngoài [70, 130] ms.
+   */
+  targetDelay: { min: number | null; outside70_130: number };
 }
 
 export interface DwDebugSmoothness {
@@ -184,6 +219,8 @@ export interface DwDebugSmoothness {
   modes: { interp: number; hold: number; extrap: number; snap: number };
   /** 50 vi phạm đầu tiên. */
   violations: readonly DwDebugViolation[];
+  /** Chi tiết vi phạm theo loại kèm mốc giờ, chỉ báo cáo (QA-P1-18). */
+  violationLog: DwDebugViolationLog;
   /** Chỉ báo cáo, không phải cổng. */
   extras: DwDebugSmoothExtras;
 }

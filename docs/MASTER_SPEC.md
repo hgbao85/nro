@@ -15,14 +15,14 @@ File này là **đặc tả chính thức** của Dragon World: giữ đủ mọ
 
 Ký hiệu dùng trong file:
 - **GĐx**: giai đoạn x trong [ROADMAP.md](ROADMAP.md) (GĐ0 tài liệu → GĐ9 tối ưu và vận hành).
-- **(D-xx)**: quyết định đã chốt trong [DECISIONS.md](DECISIONS.md). **(D-26..D-52)**: quyết định bổ sung đã được trưởng dự án duyệt, ghi ở mục 7 của DECISIONS.md.
+- **(D-xx)**: quyết định đã chốt trong [DECISIONS.md](DECISIONS.md). **(D-26..D-56)**: quyết định bổ sung đã được trưởng dự án duyệt, ghi ở mục 7 của DECISIONS.md.
 - **Nháp**: giá trị thiết kế sơ bộ, chốt lại ở giai đoạn ghi kèm; khi chốt phải cập nhật file này.
 
 Thứ tự ưu tiên khi các tài liệu mâu thuẫn: (1) [DECISIONS.md](DECISIONS.md); (2) [LEGAL.md](LEGAL.md) cho mọi vấn đề bản quyền; (3) file này (phạm vi) và các tài liệu chuyên đề (chi tiết). Mâu thuẫn giữa nhóm (3) phải báo trưởng dự án, không tự chọn một bên.
 
 | Tài liệu | Nội dung | Ai đọc trước khi làm |
 |---|---|---|
-| [DECISIONS.md](DECISIONS.md) | Toàn văn D-01..D-52 | Mọi người |
+| [DECISIONS.md](DECISIONS.md) | Toàn văn D-01..D-56 | Mọi người |
 | [LEGAL.md](LEGAL.md) | Quy tắc bản quyền, danh sách từ cấm (file duy nhất được ghi các từ đó) | Mọi người, nhất là họa sĩ và người viết nội dung |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Sơ đồ tổng thể, module FE/BE, game loop, room/AOI, Postgres/Redis, scale, reconnect, biến môi trường | Dev |
 | [PROTOCOL.md](PROTOCOL.md) | Toàn bộ event Socket.IO và REST, payload TypeScript, rate limit, snapshot, đồng bộ tick | Dev client/server, QA |
@@ -145,7 +145,7 @@ Ghim major đã biết rõ; các major mới hơn đã có nhưng chưa dùng. N
 2. Client chỉ gửi `move:input` dạng `[seq, buttons]` 20 lần/giây. Server **không bao giờ** nhận vị trí từ client và không có event nào cho client đặt toạ độ, map hay room; cổng chuyển map do server tự phát hiện.
 3. Vật lý `stepPlayer(state, buttons, grid, dtSec)` nằm ở `packages/shared/src/physics/`, là hàm thuần, deterministic (không `Math.random`, không `Date`), không phụ thuộc Phaser; server và client chạy cùng một code.
 4. Nhân vật mình: client dự đoán bằng `stepPlayer` cục bộ, khi nhận snapshot thì đặt lại theo server, bỏ input có seq ≤ ack và phát lại phần còn lại; sai số < 0.5 px bỏ qua, < 64 px làm mượt trong 100 ms, ≥ 64 px snap ngay.
-5. Thực thể khác: nội suy với độ trễ `INTERP_DELAY_MS=100` (= 2 tick); thiếu dữ liệu thì ngoại suy tối đa 100 ms rồi đứng yên. Tiêu chí "mượt" đo được theo D-01.
+5. Thực thể khác: nội suy với độ trễ đích `INTERP_DELAY_MS=100` (= 2 tick), theo một đồng hồ vẽ chạy đều, kéo dần về đích và luôn nằm trong phần dữ liệu đã nhận (D-54, [PROTOCOL.md](PROTOCOL.md) mục 7.4); snapshot tới chậm thì đồng hồ vẽ hãm rồi đứng chờ thay vì ngoại suy (ngoại suy tối đa 100 ms rồi đứng yên chỉ còn là lưới an toàn trước khi đồng hồ vẽ neo). Tiêu chí "mượt" đo được theo D-01.
 6. Snapshot `world:snapshot` gửi mỗi tick (`SNAPSHOT_EVERY_N_TICKS=1`, cấu hình được), kèm tick server và ack seq (D-09); chỉ gửi thực thể trong AOI đã thay đổi, mỗi thực thể gửi lại ít nhất 1 lần/giây.
 7. Room Socket.IO theo bản đồ và khu: `map:{mapId}:{instanceNo}` (ví dụ `map:dawn_village:1`), sức chứa `MAP_INSTANCE_CAPACITY=50`; chỉ gửi dữ liệu trong AOI (D-09).
 8. Chống spam và speedhack input theo D-35 (thay phần đếm input của D-08): token bucket mỗi socket nạp 30 token/giây, sức chứa `INPUT_BUCKET_CAPACITY=60` (hết token → `RATE_LIMITED`, tính vi phạm); mỗi input ứng với đúng 1 tick mô phỏng; hàng đợi `INPUT_QUEUE_MAX=20`, tràn thì bỏ input cũ nhất, không báo lỗi, không tính vi phạm; tối đa `MAX_INPUTS_PER_TICK=3`; ngân sách di chuyển mỗi tick +1, trần `INPUT_BUDGET_MAX=25`, vào map bắt đầu `INPUT_BUDGET_START=5`, mỗi bước mô phỏng −1; input vượt ngân sách bị bỏ nhưng vẫn được ack, chỉ tính vi phạm `INPUT_OVER_BUDGET` khi vượt liên tục trên 2 giây. Tick không có input thì không step tối đa `INPUT_STALL_MAX_TICKS=10` tick, sau đó chạy input trung tính (cũng tốn ngân sách); entity `LINKDEAD` hoặc chưa nhận `map:ready` (D-36) chạy input trung tính, không tính ngân sách; server bỏ tick thì được cộng ngân sách tương ứng (chi tiết [PROTOCOL.md](PROTOCOL.md) mục 7.2).

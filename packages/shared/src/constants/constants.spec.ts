@@ -193,3 +193,73 @@ describe('hằng rate limit, đồng bộ đồng hồ của M3 (PROTOCOL.md m�
     expect(net.RENDER_TICK_MAX_BEHIND).toBe(4);
   });
 });
+
+describe('lịch tự nối lại (D-55, PROTOCOL.md mục 1.4)', () => {
+  const SLOTS = net.RECONNECT_GRACE_SLOTS_MS;
+  const JITTER = net.RECONNECT_SLOT_JITTER_MS;
+  const FIRST = SLOTS[0] ?? Number.NaN;
+  const LAST = SLOTS.at(-1) ?? Number.NaN;
+
+  it('RECONNECT_GRACE_SLOTS_MS ở PROTOCOL.md mục 4 khớp giá trị (biểu thức mảng, kiểm riêng)', () => {
+    const doc = DOC.get('constants/net')?.get('RECONNECT_GRACE_SLOTS_MS')?.value;
+    expect(doc).toEqual({ expression: '[1_000, 3_000, 5_500, 8_000] as const' });
+    expect(SLOTS).toEqual([1_000, 3_000, 5_500, 8_000]);
+  });
+
+  it('mốc tăng dần, cách nhau hơn biên lệch; mốc cuối cộng lệch vẫn trước khi hết grace', () => {
+    SLOTS.forEach((slot, n) => {
+      const prev = SLOTS[n - 1];
+      if (prev !== undefined) expect(slot - prev).toBeGreaterThan(JITTER);
+    });
+    expect(FIRST).toBeGreaterThan(0);
+    expect(LAST + JITTER).toBeLessThan(net.RECONNECT_GRACE_MS);
+  });
+
+  it('lần thử treo tới hết hạn mở engine: lần 3 bắt đầu muộn nhất ở mốc đầu + lệch + 2 × hạn mở < grace', () => {
+    expect(net.RECONNECT_OPEN_TIMEOUT_MS).toBeGreaterThan(0);
+    expect(FIRST + JITTER + 2 * net.RECONNECT_OPEN_TIMEOUT_MS).toBeLessThan(net.RECONNECT_GRACE_MS);
+  });
+
+  it('sau các mốc 12–15 s; cửa sổ 60 s từ mốc đầu ≤ 8 lần, cộng kết nối trước khi rớt vẫn < 10/phút (D-28)', () => {
+    expect(net.RECONNECT_DELAY_MAX_MS * (1 + net.RECONNECT_RANDOMIZATION_FACTOR)).toBe(15_000);
+    // Lần đầu sau mốc ≥ mốc cuối + RECONNECT_DELAY_MAX_MS, các lần sau cách nhau ≥ chừng đó; cửa sổ nửa mở.
+    const afterSlots = Math.ceil((FIRST + 60_000 - LAST) / net.RECONNECT_DELAY_MAX_MS) - 1;
+    expect(SLOTS.length + afterSlots).toBeLessThanOrEqual(8);
+    expect(SLOTS.length + afterSlots + 1).toBeLessThan(10);
+  });
+});
+
+describe('đồng hồ vẽ RenderClock (D-54, PROTOCOL.md mục 7.4)', () => {
+  const ms = (ticks: number): number => ticks * game.TICK_MS;
+  const FLOOR = net.RENDER_CLOCK_FLOOR_TICKS;
+  const CEIL = net.RENDER_CLOCK_CEIL_TICKS;
+
+  it('dải [sàn, trần] giữ mẫu D-49 trong [75, 125] ms; cặp snapshot dồn đo đúng 75 và 125, không nhảy', () => {
+    expect(ms(1 + FLOOR)).toBeGreaterThanOrEqual(75);
+    expect(ms(CEIL)).toBeLessThanOrEqual(125);
+    expect(CEIL - FLOOR).toBeGreaterThanOrEqual(2);
+  });
+
+  it('hãm: sàn < điểm hãm < 1 tick; quãng nghẽn đi (1 − sàn) tick ∈ [20, 30] ms', () => {
+    expect(FLOOR).toBeLessThan(net.RENDER_CLOCK_BRAKE_TICKS);
+    expect(net.RENDER_CLOCK_BRAKE_TICKS).toBeLessThan(1);
+    expect(ms(1 - FLOOR)).toBeGreaterThanOrEqual(20);
+    expect(ms(1 - FLOOR)).toBeLessThanOrEqual(30);
+    expect(net.RENDER_CLOCK_BRAKE_RATE).toBeGreaterThan(0);
+    expect(net.RENDER_CLOCK_BRAKE_RATE).toBeLessThan(1);
+  });
+
+  it('tốc độ bám đích: chậm < 1 < nhanh; bước rơi tối đa mỗi frame 60 Hz khi bắt kịp ≤ TILE_SIZE − 5', () => {
+    expect(net.RENDER_CLOCK_SLOWDOWN_RATE).toBeGreaterThan(0);
+    expect(net.RENDER_CLOCK_SLOWDOWN_RATE).toBeLessThan(1);
+    expect(net.RENDER_CLOCK_CATCHUP_RATE).toBeGreaterThan(1);
+    expect((net.RENDER_CLOCK_CATCHUP_RATE * game.MAX_FALL_SPEED) / 60).toBeLessThanOrEqual(game.TILE_SIZE - 5);
+  });
+
+  it('neo lần đầu: khoảng [tick − (trần − lề), tick − 1 − sàn] không rỗng, nằm trong dải sàn–trần', () => {
+    const low = CEIL - net.RENDER_CLOCK_ANCHOR_MARGIN_TICKS;
+    expect(net.RENDER_CLOCK_ANCHOR_MARGIN_TICKS).toBeGreaterThan(0);
+    expect(low).toBeGreaterThanOrEqual(1 + FLOOR);
+    expect(low).toBeLessThanOrEqual(CEIL);
+  });
+});

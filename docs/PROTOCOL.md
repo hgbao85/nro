@@ -7,7 +7,7 @@
 | `PROTOCOL_VERSION` | `1` |
 | Phạm vi | Toàn bộ giao thức Giai đoạn 1 (Socket.IO + REST) và danh mục event dự kiến GĐ2–GĐ8 |
 | Mã nguồn tương ứng | `packages/shared/src/protocol/` (`events.ts`, `payloads.ts`, `schemas.ts`, `codes.ts`, `chat-text.ts`; kiểu và schema REST mục 10 tách riêng ở `rest-payloads.ts`, `rest-schemas.ts`), `packages/shared/src/constants/` (`game.ts`, `net.ts`); server `apps/server/src/modules/{session,movement,world,chat,auth,character,server-status,health}/`; client `apps/client/src/net/` |
-| Quyết định áp dụng | [DECISIONS.md](DECISIONS.md): D-01, D-02, D-03, D-05, D-06, D-08…D-20, D-22, D-25, D-26…D-32, D-35, D-36, D-37, D-38, D-39, D-40, D-42, D-43, D-44, D-49 |
+| Quyết định áp dụng | [DECISIONS.md](DECISIONS.md): D-01, D-02, D-03, D-05, D-06, D-08…D-20, D-22, D-25, D-26…D-32, D-35, D-36, D-37, D-38, D-39, D-40, D-42, D-43, D-44, D-49, D-54, D-55 |
 | Tài liệu liên quan | [ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE.md](DATABASE.md) · [MASTER_SPEC.md](MASTER_SPEC.md) · [ROADMAP.md](ROADMAP.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [ASSETS.md](ASSETS.md) · [LEGAL.md](LEGAL.md) |
 
 Tài liệu này là **hợp đồng** giữa `@dw/client` và `@dw/server`: tên event, tên trường, hằng số, mã lỗi và thứ tự xử lý ở đây phải khớp từng ký tự với code GĐ1. Khi mâu thuẫn với [DECISIONS.md](DECISIONS.md) thì DECISIONS.md đúng. Quy tắc bản quyền (tên gọi, nội dung, asset) xem [LEGAL.md](LEGAL.md) (D-22); nguồn gốc asset tải theo map chỉ ghi ở [ASSETS.md](ASSETS.md) (D-25).
@@ -74,13 +74,48 @@ const socket = io(SOCKET_NAMESPACE, {
   tryAllTransports: true,
   autoConnect: false,              // chỉ connect sau khi chọn nhân vật
   forceNew: true,                  // mỗi phiên màn Game một Manager riêng
-  reconnection: false,             // GameSocket tự hẹn mọi lần nối lại (A-216)
-  timeout: 10_000,
+  reconnection: false,             // GameSocket tự hẹn mọi lần nối lại (A-216, lịch D-55 bên dưới)
+  timeout: SOCKET_CONNECT_TIMEOUT_MS, // 10 000: hạn mở engine mặc định (hằng của client, net/connect-attempt.ts)
   auth: (cb) => auth(cb),          // §2.4; refresh lỗi thì KHÔNG gọi cb (không gửi CONNECT, không gửi token rỗng)
 });
+// GameIoSocket.connect(openTimeoutMs): mỗi lần thử một hạn mở engine riêng (D-55), 3 000 ở lần theo mốc, còn lại 10 000
+//   socket.io.timeout(openTimeoutMs); socket.connect();
 ```
 
-Backoff, phân nhánh khi refresh lỗi (§2.4) và CONNECT watchdog 12 s (tính từ lúc gửi gói CONNECT, `net/connect-attempt.ts`, A-356) nằm trong `GameSocket` (`apps/client/src/net/game-socket.ts`, `net/reconnect-backoff.ts`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-216): độ trễ lần thử n (từ 0) = min(`RECONNECT_DELAY_MS` × 2^n × (1 + r × `RECONNECT_RANDOMIZATION_FACTOR`), `RECONNECT_DELAY_MAX_MS`), r ∈ [0, 1), chỉ lệch lên (1–1,5 s, 2–3 s, 4–6 s, 8–10 s, rồi 10 s), một bộ đếm đặt lại ở `session:welcome`; tối đa 8 lần trong 60 s đầu, 6 lần/phút khi ổn định (TC-P1-NET-08, D-28).
+Backoff, phân nhánh khi refresh lỗi (§2.4) và CONNECT watchdog 12 s (tính từ lúc gửi gói CONNECT, `net/connect-attempt.ts`, A-356) nằm trong `GameSocket` (`apps/client/src/net/game-socket.ts`; lịch ở `net/reconnect-backoff.ts`; [DECISIONS.md](DECISIONS.md) D-55, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-216, A-386). Mọi lần tự nối lại đi qua một bộ hẹn giờ và một bộ đếm n (từ 0), đặt lại ở `session:welcome` và khi bấm Thử lại; r ∈ [0, 1) ngẫu nhiên ở mỗi lần hẹn, chỉ lệch lên:
+- **Mốc t0** của một đợt mất kết nối = lúc hẹn backoff đầu tiên sau lần đặt lại gần nhất (mất transport, hoặc lần kết nối đầu hỏng). Đồng hồ là `performance.now()`, cùng gốc với hẹn giờ.
+- **Lần theo mốc, n = 0..3:** chạy lúc max(bây giờ, t0 + `RECONNECT_GRACE_SLOTS_MS[n]` + r × `RECONNECT_SLOT_JITTER_MS`), tức 1–1,5 s; 3–3,5 s; 5,5–6 s; 8–8,5 s. Mốc tính từ t0 nên thời gian hỏng của từng lần không cộng dồn: lần trước hỏng chậm làm mốc đã qua thì thử ngay. Hạn mở engine của các lần này là `RECONNECT_OPEN_TIMEOUT_MS` = 3 000 ms.
+- **Khoảng cách tối thiểu:** lần theo mốc còn phải bắt đầu ≥ 1 s (`SLOT_MIN_SPACING_MS`, hằng của client ở `net/reconnect-backoff.ts`) sau lần bắt đầu thử gần nhất, tính mọi đường (theo mốc, `RATE_LIMITED`, `connect()`/`pageshow`, Thử lại, refresh rồi nối lại). Mốc tính từ t0 mà t0 chỉ đặt lại ở welcome và Thử lại, nên không có cận này thì sau một lần thử bắt đầu muộn mọi mốc đã qua chạy dồn trong cùng một ms. Với mọi chuỗi lần theo mốc hỏng ngay hay treo tới hết hạn 3 s, cận này không đẩy lần nào ra quá max(lúc lần trước hỏng, mốc + 500 ms) (lần theo mốc 2 bắt đầu muộn nhất 7,5 s, + 1 s = 8,5 s), nên bảng dưới và các bảo đảm giữ nguyên; chỉ lần bắt đầu muộn hơn mốc của nó (`RATE_LIMITED`, `pageshow`, refresh chậm, auth chậm sau khi mở engine) mới đẩy lần kế. Ví dụ: `RATE_LIMITED` ở mốc đầu với `retryAfterMs` 20 s rồi các lần sau hỏng ngay → 1; 21; 22; 23; 24 s (trước đây 4 lần ở 21 s); `pageshow` sau bfcache khi các mốc đã qua → nối ngay rồi +1 s, +2 s; refresh rồi nối lại chờ token 9 s → thử ngay một lần rồi các mốc sau cách nhau 1 s.
+- **Lần n ≥ 4:** bây giờ + `RECONNECT_DELAY_MAX_MS` × (1 + r × `RECONNECT_RANDOMIZATION_FACTOR`), tức 12–15 s sau lần hỏng trước; hạn mở engine 10 s.
+- **Hạn mở engine** (`timeout` của Manager: TCP, WebSocket hoặc polling, tới gói open của engine.io) đặt lại ở mỗi lần thử bằng `socket.io.timeout(ms)` ngay trước `socket.connect()`; socket.io-client 4.8 đọc giá trị này ở mỗi lần mở và xoá hẹn ngay khi engine mở. Lần thử theo mốc: 3 000 ms. Mọi lần khác (lần đầu, Thử lại, refresh rồi nối lại sau `AUTH_*`, `RATE_LIMITED`, `pageshow`, n ≥ 4): `SOCKET_CONNECT_TIMEOUT_MS` = 10 000 ms, hằng của client ở `net/connect-attempt.ts`, khác hằng cùng tên 12 000 của server dùng cho `connectTimeout` ở trên. Hết hạn → `connect_error` không có `data` → hẹn lần kế như mất transport, không tính `INTERNAL`. Thời gian hàm `auth` chờ refresh (không có hạn, §2.4) và thời gian sau khi gửi CONNECT (watchdog 12 s) không thuộc hạn này; hai hạn không chồng nhau.
+- `RATE_LIMITED`: chờ `retryAfterMs` + 0–500 ms (thiếu `retryAfterMs` thì `RECONNECT_DELAY_MS` = 1 000 ms + 0–500 ms), không tăng n, không tiêu mốc; lần backoff kế vẫn theo mốc tính từ t0, nhưng bắt đầu ít nhất 1 s sau lần thử sau `RATE_LIMITED` (khoảng cách tối thiểu ở trên).
+- `INTERNAL`, mã lạ và watchdog đi cùng lịch; lần thứ 5 liên tiếp → khung `game-error` (§2.3, A-249). Lần kết nối đầu nhận `INTERNAL` (t0 = lúc đó) và server tiếp tục trả `INTERNAL` ngay thì lần thứ 5 là lần ở mốc cuối, khoảng t0 + 8–8,5 s (lịch trước D-55: 15–20,5 s); sau khi rớt kết nối thì lần thứ 5 là lần đầu sau các mốc, 20–23,5 s (unit `net/game-socket-reconnect-schedule.spec.ts`). Client không có giới hạn số lần riêng: server giới hạn (D-28), lịch tự giữ dưới mức đó.
+
+Mốc bắt đầu lần thử khi mất kết nối lúc t0 = 0 (khoảng ứng với r từ 0 tới gần 1):
+
+| Trường hợp | Lần 1 | Lần 2 | Lần 3 | Lần 4 | Từ lần 5 |
+|---|---|---|---|---|---|
+| Mỗi lần hỏng ngay (mất mạng, bị từ chối kết nối, HTTP 403) | 1–1,5 s | 3–3,5 s | 5,5–6 s | 8–8,5 s | 12–15 s sau lần hỏng trước (lần 5: 20–23,5 s) |
+| Mỗi lần treo tới hết hạn mở 3 s (gói tin bị bỏ) | 1–1,5 s | 4–4,5 s (hết hạn lần 1, mốc 3 s đã qua) | 7–7,5 s | 10–10,5 s | 12–15 s sau lần hỏng trước (lần 5: 25–28,5 s) |
+
+Bảo đảm (unit test ở `net/reconnect-backoff.spec.ts`, `net/reconnect-backoff-spacing.spec.ts`, `net/game-socket-reconnect-schedule.spec.ts`, `net/socket-factory.spec.ts`; bất biến theo hằng ở `packages/shared/src/constants/constants.spec.ts`):
+- Cắt mạng 5 s, các lần thử hỏng ngay: lần thử đầu tiên bắt đầu sau khi có mạng là lần 3 ở 5,5–6 s, còn ≥ 4 s trước khi hết grace 10 s; lần 4 (8–8,5 s) là lần dự phòng. Các lần thử treo: lần 2 (4–4,5 s) treo tới 7–7,5 s, lần 3 bắt đầu ngay khi đó, vẫn trước grace.
+- Luôn có ít nhất 2 lần thử bắt đầu trước `RECONNECT_GRACE_MS` = 10 s: 4 lần khi hỏng ngay, 3 lần khi mỗi lần treo tới hết hạn 3 s.
+- Mọi cửa sổ trượt 60 s có ≤ 8 lần bắt đầu kết nối (đã qua các mốc: 4–5 lần/phút); cộng lần kết nối ngay trước khi rớt là 9, dưới giới hạn 10 kết nối/phút/tài khoản của D-28 (TC-P1-NET-08). Đặt lại (welcome, Thử lại) bắt đầu đợt mới với t0 mới.
+- Hai lần bắt đầu liên tiếp mà lần sau là lần theo mốc luôn cách nhau ≥ 1 s, kể cả sau `RATE_LIMITED` chờ lâu, `pageshow` hay refresh chậm.
+
+Độ dài cắt mạng → kết quả mong đợi, mô hình hỏng nhanh (proxy cắt mạng của QA, `e2e/network-cut.spec.ts`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-387): lúc cắt mọi kết nối bị đóng, server thấy `transport close` ngay và bắt đầu grace 10 s; trong lúc cắt mọi kết nối mới bị từ chối ngay, nên mỗi lần thử hỏng nhanh rồi chờ mốc kế. Client cũng thấy socket đóng gần như ngay nên t0 ≈ lúc cắt (độ trễ phát hiện cộng hẹn giờ trễ, e2e đo được tới khoảng 220 ms khi máy bận); các lần thử bắt đầu ở t0 + 1–1,5; 3–3,5; 5,5–6; 8–8,5 s, sau đó 12–15 s sau lần hỏng trước. Lần thử đầu tiên bắt đầu từ lúc hết cắt trở đi là lần nối được; handshake bình thường trên localhost ≤ 0,5 s. Mốc trong bảng tính từ lúc cắt:
+
+| Độ dài cắt | Lần bị từ chối | Lần nối được | `session:welcome` | Kết quả |
+|---|---|---|---|---|
+| 3 s | lần 1 | lần 2 (3–3,5 s) | khoảng 3–4 s | `resumed: true` |
+| 5 s | lần 1, 2 | lần 3 (5,5–6 s) | khoảng 5,5–6,5 s | `resumed: true`, còn ≥ 3,5 s trước grace |
+| 7 s | lần 1–3 | lần 4 (8–8,5 s) | khoảng 8,0–9,0 s | `resumed: true` nếu handshake < 1,5 s (handshake ≤ 0,5 s thì còn ≥ 1 s trước grace) |
+| 9 s | lần 1–4 | lần 5 (20–23,5 s) | khoảng 20–24 s | `resumed: false`: grace đã hết, entity đã bị gỡ và lưu; vào lại nạp vị trí từ DB, lệch ≤ 32 px (NT1-51) |
+
+Biên bảo đảm: hết cắt trước 8,0 s thì lần 4 (mốc n = 3, bắt đầu ≥ 8,0 s) luôn bắt đầu sau khi có mạng, nên cắt tới khoảng 7,9 s luôn resume (nếu handshake < 1,5 s); hết cắt trong 8,0–8,5 s thì tuỳ độ lệch ngẫu nhiên r của lần 4; cắt quá 8,5 s thì cả 4 lần theo mốc đều bắt đầu trong lúc cắt, không bao giờ resume. Các biên này tính từ t0: client phát hiện mất kết nối muộn hơn lúc cắt, cộng hẹn giờ trễ, tổng là độ trôi δ ms (e2e đo được tới khoảng 220 ms khi máy chạy 2 worker, A-387), thì cả ba biên dời muộn thêm δ, còn quỹ handshake trước grace bớt δ. Lần 2 của dòng 3 s bắt đầu ≥ t0 + 3 000 ms ≥ lúc hết cắt (hẹn giờ làm tròn ms chỉ có thể chạy sớm ≤ 0,5 ms), nên luôn nối được. E2E phân loại ma trận tuỳ chọn bằng biên thận trọng có lề 0,5 s cho δ (`e2e/support/cut-outcome.ts`, không phải ngưỡng của gate): cắt ≤ 5 000 ms kiểm `resumed: true` trước grace (lần 3 bắt đầu ≥ 5,5 s nên lần nối được là lần ≤ 3, còn khoảng 4 s − δ cho handshake); ≥ 9 000 ms kiểm nạp lại từ DB (`resumed: false`, cùng map, lệch ≤ 32 px; lần 4 bắt đầu chậm nhất 8,5 s + δ); ở giữa chỉ ghi lại: lần nối được có thể là lần 4, chỉ còn 1,5 s − δ cho handshake, nên trên máy bận (handshake từng đo tới 3,6 s, A-387) cắt 6–8 s có thể không resume dù client đúng lịch. Đo e2e ngày 2026-12-23 (A-387): cắt 3; 5; 7; 9 s → welcome ở 3,5; 5,9; 8,6; 23,6 s, ba ca đầu resume, ca 9 s nạp từ DB lệch 0 px; cắt 5 s, 8 lượt: welcome 5,6–8,6 s, luôn resume (8,6 s là lượt có handshake 2,6 s khi máy chạy 2 worker). Mô hình treo (gói tin bị bỏ im lặng, không có lỗi trả về): mỗi lần thử trong lúc cắt treo tới hết hạn mở 3 s, các lần thử bắt đầu ở 1–1,5; 4–4,5; 7–7,5 s (dòng thứ hai của bảng mốc ở trên), nên cắt tới khoảng 7 s vẫn còn lần 3 bắt đầu sau khi có mạng và trước grace; mất mạng im lặng thật thì t0 là lúc client phát hiện qua ping (giới hạn (3) của A-386); e2e NT1-30 "mạng treo" ở `e2e/reconnect.spec.ts` kiểm biến thể này (lần thử bị giữ ở CONNECTING, thả lúc hết 5 s).
+
+Giới hạn (A-386): lịch giả định grace mặc định 10 s, client không nhận giá trị `RECONNECT_GRACE_MS` thật của server (env, `session:welcome` không gửi); t0 là lúc client phát hiện mất kết nối, server có thể bắt đầu grace sớm hơn (mất mạng im lặng); hạn mở 3 s có thể quá ngắn trên mạng chậm, khi đó cả 4 lần theo mốc bị huỷ và lần nối được tới sau grace (`resumed: false`); mạng chập chờn (nối được rồi rớt liên tục) vẫn có thể chạm giới hạn D-28 vì mỗi lần nối được là một kết nối mới, khi đó client theo nhánh `RATE_LIMITED`.
 
 Gắn vào NestJS 11: option của `@WebSocketGateway()` được đọc lúc khai báo decorator, trước khi có config zod, nên mọi option engine (`path`, `cors`, `allowRequest`, heartbeat, `maxHttpBufferSize`...) đi qua adapter. `app.factory.ts` (`configureApp`, dùng chung cho `main.ts` và integration test) gọi `app.useWebSocketAdapter(new GameIoAdapter(app, config))`; `GameIoAdapter extends IoAdapter` ghi đè `createIOServer(port, options)` và tự dựng `new Server(this.httpServer, { ...options, ...gameSocketOptions(config, () => this.isClosing()) })` từ chính bản `socket.io` mà `@dw/server` phụ thuộc (không gọi `super.createIOServer`, vì `@nestjs/platform-socket.io` có thể phân giải sang một bản socket.io khác), rồi gắn middleware từ chối mọi CONNECT tới namespace mặc định `/` (`connect_error` `PROTOCOL_MISMATCH`; Socket.IO luôn tạo `/`, mà `/` không có handshake hay giới hạn kết nối D-28 nên nếu nhận thì socket ngồi lì không giới hạn, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-273); cổng khác 0 (gateway không dùng chung HTTP server của app) → lỗi cấu hình lúc khởi động. `@WebSocketGateway({ namespace: SOCKET_NAMESPACE })` không chứa option engine nào. Với namespace, NestJS truyền `Namespace` `/game` (không phải `Server`) vào `afterInit(nsp)` và `@WebSocketServer()`; gateway gọi `nsp.use(handshakeGuard)` (§2.2) và gắn `nsp` vào `WorldTransport` ([ARCHITECTURE.md](ARCHITECTURE.md) AR-07).
 
@@ -151,12 +186,12 @@ Lỗi do middleware từ chối thì Socket.IO client **không tự kết nối 
 | `PROTOCOL_MISMATCH` | "Đã có phiên bản mới, đang tải lại…" | `location.reload()` một lần (cờ `sessionStorage` `dw:reloaded-for-version` chống vòng lặp, giá trị cờ `handshake`; đã có cờ (kể cả cờ `boot` do Boot đặt) thì không tải lại nữa. Cờ `handshake` chỉ được xoá sau `session:welcome`; Boot chỉ xoá cờ `boot` của chính nó ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-183), nên lần lỗi thứ hai luôn tới được màn báo lỗi); lần sau vẫn lỗi → màn báo lỗi |
 | `AUTH_EXPIRED` | "Phiên đăng nhập hết hạn" | `POST /api/auth/refresh` rồi `socket.connect()`; refresh 401 → màn Login; refresh lỗi mã khác → phân nhánh như §2.4 |
 | `AUTH_INVALID` | "Phiên đăng nhập không hợp lệ" | thử refresh đúng 1 lần; refresh 401 hoặc kết nối lại vẫn `AUTH_INVALID` → xoá token trong RAM, màn Login; refresh lỗi mã khác → phân nhánh như §2.4 |
-| `RATE_LIMITED` | "Kết nối quá nhanh, thử lại sau ít giây" | chờ `retryAfterMs` + ngẫu nhiên 0–500 ms rồi `socket.connect()` |
+| `RATE_LIMITED` | "Kết nối quá nhanh, thử lại sau ít giây" | chờ `retryAfterMs` + ngẫu nhiên 0–500 ms rồi `socket.connect()` (thiếu `retryAfterMs` thì `RECONNECT_DELAY_MS` = 1 s); không tiêu mốc của lịch §1.4 (D-55) |
 | `ACCOUNT_BANNED` | "Tài khoản đã bị khoá" | đăng xuất cục bộ, màn Login kèm thông báo |
 | `MAINTENANCE` | nội dung thông báo bảo trì đang hiệu lực (`getPublicStatus().maintenance.message`; không có thì câu mặc định, A-210) | màn bảo trì, gọi `GET /api/public/status` mỗi 30 s; hết bảo trì → về CharacterSelect |
 | `CHARACTER_NOT_FOUND` | "Nhân vật không tồn tại" | về CharacterSelect và tải lại danh sách |
 | `SERVER_FULL` | "Máy chủ đã đầy, vui lòng thử lại sau" | về CharacterSelect, nút "Thử lại" |
-| `INTERNAL` | "Máy chủ đang gặp sự cố" | thử lại với backoff `RECONNECT_DELAY_MS` → `RECONNECT_DELAY_MAX_MS` (§1.4, A-216); lần `INTERNAL` thứ 5 liên tiếp (tính cả mã lạ và quá 12 s kể từ lúc gửi gói CONNECT mà chưa có `session:welcome`; thời gian hàm `auth` chờ refresh không tính, QA-P1-14, A-356) → màn báo lỗi (A-249) |
+| `INTERNAL` | "Máy chủ đang gặp sự cố" | thử lại theo lịch nối lại §1.4 (D-55, A-216); lần `INTERNAL` thứ 5 liên tiếp (tính cả mã lạ và quá 12 s kể từ lúc gửi gói CONNECT mà chưa có `session:welcome`; thời gian hàm `auth` chờ refresh không tính, QA-P1-14, A-356) → màn báo lỗi (A-249) |
 
 ### 2.4 `auth` là hàm (reconnect luôn có token mới)
 
@@ -198,7 +233,7 @@ function handleRefreshFailure(err: unknown): void {
     case 'MAINTENANCE':                           // 503: màn bảo trì (§2.3), cookie giữ nguyên (D-43)
       return showScreen('maintenance');
     default:                                      // 503 SERVICE_UNAVAILABLE, 429 RATE_LIMITED, 500, lỗi mạng: không đăng xuất
-      return scheduleReconnect();                 // overlay reconnecting, socket.connect() sau backoff §1.4 (1 s → 10 s, ±50 %)
+      return scheduleReconnect();                 // overlay reconnecting, socket.connect() theo lịch nối lại §1.4 (D-55)
   }
 }
 ```
@@ -431,9 +466,12 @@ export const RECONCILE_IGNORE_PX = 0.5;
 export const RECONCILE_SNAP_PX = 64;
 export const RECONCILE_SMOOTH_MS = 100;
 export const RECONNECT_GRACE_MS = 10_000;          // env (D-10)
-export const RECONNECT_DELAY_MS = 1_000;           // backoff tự kết nối lại của client (§1.4)
-export const RECONNECT_DELAY_MAX_MS = 10_000;      // trần backoff: ≈ 3 lần thử trong grace 10 s, ≤ 8 lần/phút < giới hạn 10/phút của D-28
-export const RECONNECT_RANDOMIZATION_FACTOR = 0.5; // ngẫu nhiên hoá backoff, chỉ lệch lên: × (1 + r × 0.5), r ∈ [0, 1) (§1.4, A-216)
+export const RECONNECT_DELAY_MS = 1_000;           // RATE_LIMITED không kèm retryAfterMs: chờ 1 s + 0–500 ms (§2.3)
+export const RECONNECT_GRACE_SLOTS_MS = [1_000, 3_000, 5_500, 8_000] as const; // D-55: lần n = 0..3 lúc max(bây giờ, t0 + mốc n + r × 500) (§1.4)
+export const RECONNECT_SLOT_JITTER_MS = 500;       // D-55: lệch chỉ lên trên của mỗi mốc: 1–1,5; 3–3,5; 5,5–6; 8–8,5 s
+export const RECONNECT_OPEN_TIMEOUT_MS = 3_000;    // D-55: hạn mở engine của lần thử theo mốc; lần khác 10 s (§1.4)
+export const RECONNECT_DELAY_MAX_MS = 12_000;      // D-55: lần n ≥ 4 chờ 12–15 s sau lần hỏng; ≤ 8 lần trong mọi cửa sổ 60 s (D-28)
+export const RECONNECT_RANDOMIZATION_FACTOR = 0.25; // D-55: lần n ≥ 4 × (1 + r × 0.25), r ∈ [0, 1), chỉ lệch lên (A-216)
 export const VIOLATION_KICK_COUNT = 10;            // env
 export const VIOLATION_WINDOW_MS = 10_000;         // env
 export const ERROR_EMIT_MIN_INTERVAL_MS = 1_000;
@@ -453,8 +491,16 @@ export const TIME_PING_PER_SEC = 1;                // số token nạp mỗi gi�
 export const PING_BURST_GAP_MS = 300;              // khoảng cách giữa TIME_PING_BURST ping đầu sau session:welcome (§5.6)
 export const PING_MEDIAN_SAMPLES = 5;              // pingMs = trung vị rtt của 5 mẫu thật gần nhất (§7.3)
 export const CLOCK_SAMPLE_MAX_RTT_MS = 10_000;     // rtt < 0 hoặc > 10 s → bỏ mẫu (§7.3)
-export const RENDER_TICK_MAX_AHEAD = 2;            // renderTick > tick snapshot mới nhất + 2 → neo lại theo mẫu mới nhất (§7.4)
-export const RENDER_TICK_MAX_BEHIND = 4;           // renderTick < tick snapshot mới nhất − 4 → neo lại (§7.4)
+export const RENDER_TICK_MAX_AHEAD = 2;            // chọn mẫu pong cho đích, xét lúc có sự kiện: đích > tick snapshot mới nhất + 2 → mẫu mới nhất (§7.4)
+export const RENDER_TICK_MAX_BEHIND = 4;           // chọn mẫu pong cho đích, xét lúc có sự kiện: đích < tick snapshot mới nhất − 4 → mẫu mới nhất (§7.4)
+export const RENDER_CLOCK_FLOOR_TICKS = 0.5;       // D-54: sàn, tick vẽ ≤ snapshot mới nhất − 0,5 → mẫu D-49 ≥ 1,5 × 50 = 75 ms (§7.4)
+export const RENDER_CLOCK_BRAKE_TICKS = 0.7;       // D-54: còn ≤ 0,7 tick dữ liệu (snapshot kế trễ 15 ms so với hạn) thì hãm
+export const RENDER_CLOCK_BRAKE_RATE = 0.5;        // D-54: tốc độ khi hãm; chạm sàn 35 ms sau hạn, nghẽn ≥ 35 ms thì tick vẽ đi đúng 25 ms
+export const RENDER_CLOCK_CEIL_TICKS = 2.5;        // D-54: trần áp lúc ghi nhận snapshot, tick vẽ ≥ tick − 2,5 → mẫu D-49 ≤ 125 ms
+export const RENDER_CLOCK_CATCHUP_RATE = 1.5;      // D-54: tốc độ khi tick vẽ chậm hơn đích; trễ λ ms bù xong trong 2λ ms
+export const RENDER_CLOCK_SLOWDOWN_RATE = 0.5;     // D-54: tốc độ khi tick vẽ nhanh hơn đích (đích lùi lúc đổi mẫu pong)
+export const RENDER_CLOCK_TRUST_TICKS = 4;         // D-54: |đích − tick vẽ| > 4 tick → bỏ qua đích, tốc độ 1 trong dải sàn–trần
+export const RENDER_CLOCK_ANCHOR_MARGIN_TICKS = 0.1; // D-54: neo lần đầu sau reset: kẹp đích vào [tick − 2,4; tick − 1,5]
 
 // packages/shared/src/protocol/payloads.ts — kiểu dùng chung
 export type Race = 'HUMAN' | 'SPIRIT' | 'BLOOD';
@@ -719,7 +765,7 @@ export interface KickedPayload { reason: KickReason; message: string }
 | `MAINTENANCE` | bật bảo trì lúc đang chạy (GĐ8; GĐ1 bảo trì cần restart, D-31) | lưu + gỡ | màn bảo trì |
 | `ACCOUNT_BANNED` | khoá tài khoản lúc đang chơi (GĐ8) | lưu + gỡ | đăng xuất cục bộ, màn Login |
 | `PROTOCOL_VIOLATION` | 10 vi phạm / 10 s (D-08) | lưu + gỡ ngay | `kicked-dialog`, nút "Về chọn nhân vật" (lý do lạ cũng vậy) |
-| `SERVER_SHUTDOWN` | SIGINT, SIGTERM, SIGHUP, SIGBREAK; gửi sau khi flush xong (A-297) | đã flush lưu (D-02) | `reconnect-overlay` "Máy chủ đang khởi động lại" (A-311), tự `socket.connect()` với backoff `RECONNECT_DELAY_MS` → `RECONNECT_DELAY_MAX_MS` (§1.4) |
+| `SERVER_SHUTDOWN` | SIGINT, SIGTERM, SIGHUP, SIGBREAK; gửi sau khi flush xong (A-297) | đã flush lưu (D-02) | `reconnect-overlay` "Máy chủ đang khởi động lại" (A-311), tự `socket.connect()` theo lịch nối lại §1.4 (D-55) |
 | `IDLE_TIMEOUT` | 30 phút (`IDLE_TIMEOUT_MS`) không có `move:input` nào với `buttons ≠ 0` và không chat | lưu + gỡ | `kicked-dialog` với nút "Vào lại" (dựng lại màn Game, cùng nhân vật) và "Về chọn nhân vật" |
 | `SESSION_REVOKED` | đăng xuất / đặt lại mật khẩu / phát hiện dùng lại refresh token (`TOKEN_REUSE`, D-43) thu hồi phiên (D-30) | lưu + gỡ | xoá token RAM, màn Login |
 | `CHARACTER_DELETED` | nhân vật đang online bị xoá ở tab khác | xoá mềm trước, rồi kick + gỡ (lần lưu cuối trả `'gone'`, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-152) | về CharacterSelect kèm `char-select-notice` |
@@ -970,11 +1016,14 @@ pingMs (HUD hud-ping, __DW_DEBUG__.pingMs) = trung vị rtt của PING_MEDIAN_SA
 interface ClockSample { rtt: number; offset: number; serverTime: number; tick: number }
 export class ClockSync {
   private samples: ClockSample[] = [];
+  private readonly render = new RenderClock();                             // đồng hồ vẽ, net/render-clock.ts (§7.4)
   onPong(p: TimePongPayload, now = performance.now()): void {
     const rtt = now - p.clientTime;
     if (rtt < 0 || rtt > CLOCK_SAMPLE_MAX_RTT_MS) return;                  // mẫu hỏng (10 000 ms)
+    this.render.commit(now, this.targetTick(now));                         // D-54: chốt đồng hồ vẽ theo đích cũ (§7.4)
     this.samples.push({ rtt, offset: p.serverTime - (p.clientTime + rtt / 2), serverTime: p.serverTime, tick: p.tick });
     if (this.samples.length > CLOCK_SYNC_SAMPLES) this.samples.shift();
+    this.select(now, this.render.notedTick);                               // chọn lại mẫu của đích (§7.4)
   }
   best(): ClockSample | undefined {
     return this.samples.reduce<ClockSample | undefined>((b, s) => (b === undefined || s.rtt < b.rtt ? s : b), undefined);
@@ -987,18 +1036,73 @@ export class ClockSync {
 }
 ```
 
-Trước pong đầu tiên, client dùng `session:welcome` làm mẫu tạm (`rtt` coi như 0); khi nhận `time:pong` đầu tiên, client xoá mẫu tạm (`samples = []`) rồi mới thêm mẫu pong, để mẫu tạm không thắng mọi mẫu thật trong `best()`. `session:welcome` luôn khởi tạo lại `ClockSync` vì server có thể vừa khởi động lại.
+Trước pong đầu tiên, client dùng `session:welcome` làm mẫu tạm (`rtt` coi như 0); khi nhận `time:pong` đầu tiên, client xoá mẫu tạm (`samples = []`) rồi mới thêm mẫu pong, để mẫu tạm không thắng mọi mẫu thật trong `best()`. `session:welcome` luôn khởi tạo lại `ClockSync` vì server có thể vừa khởi động lại (kể cả bỏ neo đồng hồ vẽ, §7.4).
 
-### 7.4 Ước lượng tick server
+Mẫu pong hợp lệ đổi đích của đồng hồ vẽ, nên `onPong` làm đúng thứ tự: kiểm mẫu (rtt âm, > 10 s hoặc dữ liệu không hữu hạn thì bỏ, không chạm đồng hồ vẽ) → **chốt** đồng hồ vẽ tới `now` theo đích cũ (`RenderClock.commit`) → thêm mẫu, bỏ mẫu tạm → chọn lại mẫu của đích (`sel`, §7.4). Nhờ vậy tick vẽ tại lúc pong bằng đúng giá trị đọc ngay trước pong; đích mới chỉ có tác dụng từ `now` trở đi (D-54, unit `net/clock-sync.spec.ts`).
+
+### 7.4 Ước lượng tick server và đồng hồ vẽ (D-54)
+
+Từ D-54, tick nội suy entity khác (`renderTick`) không còn gắn cứng `arrivalTick − 2`: công thức cũ trở thành **đích** của một đồng hồ vẽ chạy liên tục (`RenderClock`, `apps/client/src/net/render-clock.ts`) do `ClockSync` duy nhất của phiên giữ ([ARCHITECTURE.md](ARCHITECTURE.md) mục 9.3–9.5, [ASSUMPTIONS.md](ASSUMPTIONS.md) A-385). Mục này có sáu phần: đích, đồng hồ vẽ, bất biến, cách đo, giới hạn, hợp đồng gọi.
+
+**1. Đích** (công thức cũ, đổi tên thành `targetTick`):
 
 ```
 serverTickNow(t) = tick_b + (t + offset_b − serverTime_b) / TICK_MS         (b = mẫu rtt nhỏ nhất)
 arrivalTick(t)   = serverTickNow(t) − (rtt_b / 2) / TICK_MS                  ≈ tick của snapshot vừa tới lúc t
-renderTick(t)    = arrivalTick(t) − INTERP_DELAY_MS / TICK_MS                = arrivalTick(t) − 2
+targetTick(t)    = arrivalAt(sel, t) − INTERP_DELAY_MS / TICK_MS             = arrivalTick(t) − 2 khi sel = b; NaN trước welcome
 ```
 
-- Độ trễ nội suy đo được = `(tick snapshot mới nhất đã nhận − renderTick) × 50 ms`; mục tiêu 100 ± 30 ms (D-01). Tiêu chí D-01 (a) được đánh giá tại thời điểm áp dụng mỗi `world:snapshot` mới (bỏ 2 s đầu sau `session:welcome`/`map:enter`): đọc ở mỗi frame thì công thức này răng cưa khoảng 50–100 ms theo nhịp snapshot, nên chuỗi theo frame chỉ để tham khảo ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-303, [DECISIONS.md](DECISIONS.md) D-49).
-- Kẹp an toàn: nếu `renderTick` vượt tick mới nhất đã nhận quá `RENDER_TICK_MAX_AHEAD` = 2 tick, hoặc tụt sau quá `RENDER_TICK_MAX_BEHIND` = 4 tick (sau khi mạng nghẽn hoặc server tụt nhịp), client lấy lại mốc từ mẫu pong mới nhất thay vì mẫu rtt nhỏ nhất.
+- `sel` (mẫu pong định nghĩa đích) được giữ lại và **chỉ chọn lại lúc có sự kiện** (`time:pong` hợp lệ, ghi nhận snapshot, reset): `sel = best()`; nhưng nếu tick snapshot mới nhất đã ghi nhận L hữu hạn và đích theo `best()` lúc đó > L + `RENDER_TICK_MAX_AHEAD` (2) hoặc < L − `RENDER_TICK_MAX_BEHIND` (4) (sau khi mạng nghẽn hoặc server tụt nhịp) thì `sel = latest()` (mẫu pong mới nhất). Giữa hai sự kiện `targetTick` tuyến tính, tăng đúng 1 tick mỗi `TICK_MS`.
+- `serverTickNow` và `arrivalTick` (dùng cho `__DW_DEBUG__.tick`, `interp.bufferMs`) vẫn tính theo `best()` ở mỗi lần đọc.
+
+**2. Đồng hồ vẽ.** Trạng thái: đã neo hay chưa, tick vẽ R đã chốt tại mốc `at`, L = tick snapshot mới nhất đã ghi nhận. Với g = L − R (số tick dữ liệu còn trước tick vẽ) và λ = T − R (T = `targetTick`), R tăng theo tốc độ (tick vẽ / tick thật):
+
+| Vùng theo g | Tốc độ |
+|---|---|
+| g ≤ `RENDER_CLOCK_FLOOR_TICKS` = 0,5 (sàn) | 0: đứng ở R = L − 0,5 chờ dữ liệu |
+| 0,5 < g ≤ `RENDER_CLOCK_BRAKE_TICKS` = 0,7 (hãm) | min(tốc độ gốc, `RENDER_CLOCK_BRAKE_RATE` = 0,5) |
+| g > 0,7 (tự do) | tốc độ gốc |
+
+| λ | Tốc độ gốc |
+|---|---|
+| λ > 0 (R chậm hơn đích) | `RENDER_CLOCK_CATCHUP_RATE` = 1,5: trễ λ ms bù xong trong 2λ ms |
+| λ < 0 (R nhanh hơn đích, ví dụ đích lùi lúc đổi mẫu pong) | `RENDER_CLOCK_SLOWDOWN_RATE` = 0,5 |
+| λ = 0 | 1 |
+| \|λ\| > `RENDER_CLOCK_TRUST_TICKS` = 4, hoặc đích không hữu hạn | 1: đích sai, bỏ qua; R chạy theo đồng hồ của client, vẫn trong dải sàn–trần |
+
+- **Trần:** lúc ghi nhận snapshot `tick` mà tick − R > `RENDER_CLOCK_CEIL_TICKS` = 2,5 thì R nhảy tới tick − 2,5. Đây là cú nhảy duy nhất của đồng hồ vẽ: chỉ tiến, chỉ ở lúc ghi nhận snapshot, có đếm (`jumps`, `jumpMaxTicks`); nội suy làm mượt nó theo §7.5.
+- **Neo:** snapshot đầu tiên sau khởi tạo hoặc reset đặt R = T kẹp vào [tick − (2,5 − `RENDER_CLOCK_ANCHOR_MARGIN_TICKS`), tick − (1 + 0,5)] = [tick − 2,4; tick − 1,5]; T không hữu hạn (chưa có welcome) thì R = tick − 2. Cận trên bảo đảm snapshot đầu tới muộn vẫn đo ≥ 75 ms.
+- **Reset:** `session:welcome` (`resetWithWelcome`: bỏ mẫu cũ, L = NaN, bỏ neo) và `map:enter` (`resetRender`; `WorldFeed` gọi cả ở welcome, gọi lại vô hại). Chưa neo thì `renderTick(t)` = `targetTick(t)`.
+- **Đọc thuần:** `renderTick(now)` (một tham số) tích phân từ (R, `at`) đã chốt tới `now` vào biến cục bộ, không đổi trạng thái; trạng thái chỉ đổi ở sự kiện (ghi nhận snapshot, pong, reset). Vì vậy nội suy, `SmoothnessMeter` và `DebugRecorder` đọc cùng `now` được cùng một giá trị, và kết quả không phụ thuộc số lần đọc. `now` sớm hơn lần chốt cuối thì trả R đã chốt (không lùi).
+- **Tích phân chính xác từng đoạn tuyến tính** (không bước Euler): một đoạn dừng ở điểm sớm nhất trong các điểm λ về 0 (bám xong đích), g chạm 0,7 (vào vùng hãm), g chạm 0,5 (chạm sàn), `now`; ở biên gán thẳng R = L − 0,7 hoặc R = L − 0,5. Một lần đọc cần tối đa 4 đoạn (chặn an toàn 8; ngoại lệ ở giới hạn 8), không cấp phát.
+- Bộ đếm chỉ để báo cáo, tăng đơn điệu suốt màn Game, không đặt lại khi neo lại: `jumps`, `jumpMaxTicks`, `holds` (số lần chạm sàn), `holdMs`, `brakeMs`, `anchors` (`ClockReadout.renderClockStats()`, `__DW_DEBUG__.interp.renderClock`, [ARCHITECTURE.md](ARCHITECTURE.md) mục 16.3).
+
+**3. Bất biến** (unit `apps/client/src/net/render-clock.spec.ts`; ràng buộc giữa các hằng ở `packages/shared/src/constants/constants.spec.ts`):
+- **I1.** Khi đã neo, 0,5 ≤ g ≤ 2,5 mọi lúc; ngay sau khi ghi nhận một snapshot, 1,5 ≤ g ≤ 2,5.
+- **I2.** Mọi mẫu D-49 của snapshot áp dụng đúng thứ tự nằm trong [75, 125] ms **theo cấu trúc**. Vế (a) của NT1-23 (70–130 ms) vì thế được thoả bởi chính thiết kế của đồng hồ vẽ, không còn là một phép kiểm độc lập; vế (b), (c), (d) vẫn là các phép kiểm độc lập, và là nơi lộ ra cái giá của việc hấp thụ snapshot tới muộn.
+- **I3.** Khi đã neo, R không bao giờ giảm; cú nhảy chỉ có ở trần, chỉ tiến, có đếm.
+- **I4.** Mỗi frame R tiến ≤ 1,5 × Δt / 50 tick cộng các cú nhảy trần trong frame đó. Frame 16,7 ms: 5,5 px ở 220 px/s, 16,5 px ở 658 px/s (nhảy kèm chạy), 22,5 px ở 900 px/s.
+- **I5.** Nếu mọi snapshot được áp dụng ≤ 15 ms sau hạn và đích chính xác thì R ≡ T, giống hệt hành vi trước D-54 (độ trễ đo = 100 ms − độ muộn, lệch (d) không đổi).
+
+**4. Cách đo** (giữ nguyên ngưỡng D-01 và cách đo D-49): mẫu (a) = `(tick − renderTick(now)) × 50 ms`, đọc ngay sau `noteSnapshot(tick, now)` với cùng `now`, ở mỗi `world:snapshot` mới được áp dụng (không tính bản giữ lại trước khi dựng map), bỏ 2 s đầu sau `session:welcome`/`map:enter`; mọi mẫu phải trong 70–130 ms ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-303, [DECISIONS.md](DECISIONS.md) D-49). Chuỗi cùng công thức đọc mỗi frame (`interpDelayFrameMs`) nay nằm trong 25–125 ms (g ∈ [0,5; 2,5]) và vẫn chỉ để tham khảo. Chỉ để báo cáo, không phải cổng (D-56 (6)): `smoothness.extras.targetDelay { min, outside70_130 }` là cùng mẫu đó tính bằng `targetTick`, tức điều công thức cũ đã đo, để các lần snapshot tới muộn mà đồng hồ vẽ đã hấp thụ vẫn hiện trong báo cáo; cùng bộ đếm `interp.renderClock`.
+
+**5. Giới hạn** (điều D-54 không bảo đảm được, A-385):
+1. Đợt từ 4 snapshot dồn liền nhau trở lên (nghẽn khoảng ≥ 150 ms): (b) có thể trượt với entity đang trên không. Đợt từ 5 trở lên (khoảng ≥ 200 ms): (b) hoặc (d) trượt với người đang chạy. Đây là giới hạn hình học; (a) vẫn đạt.
+2. (d) ngay sau một cặp hay một đợt dồn: g ở 2,4–2,5 trong khoảng 14 ms (khoảng một frame); nếu tick mới nhất mang 2 input thì lệch có thể tới 22 + 11 × 1,5 = 38,5 px. Ước lượng thô 2–3 % mỗi lần có cặp dồn, giả định khoảng 3 % tick mang 2 input; tỉ lệ này chưa đo.
+3. Main thread của trang bị nghẽn vẫn làm trượt (b) và (c). Hãm chỉ giúp khi bộ đệm đã thấp lúc nghẽn bắt đầu; trong lúc bắt kịp, entity 658 px/s vượt 32 px từ frame khoảng 32 ms (48 ms ở tốc độ 1).
+4. (c) FPS không đổi.
+5. Lệch đồng hồ nằm trong ngưỡng tin 4 tick (mạng bất đối xứng thật; ở localhost lệch < 0,05 tick): chạy–dừng quanh 75 ms, hoặc nhảy trần ở mỗi snapshot (lệch −1,5 tick: mỗi snapshot nhảy 0,5 tick).
+6. Điều kiện: `SNAPSHOT_EVERY_N_TICKS` = 1.
+7. Cặp snapshot dồn sau quãng nghẽn s dài hơn khoảng 72 ms rồi một snapshot đúng hạn: trong cặp vẫn đo đúng 75 và 125 ms, không nhảy; nhưng ngay sau cặp R = L − 2,5 (R vừa đứng ở sàn của snapshot trước cặp) với λ = s/50 − 0,5 tick, snapshot kế tới sau Δ ms (Δ = 105 − s khi nó trễ 5 ms như thường lệ), R bắt kịp ở tốc độ 1,5 nhưng chưa tới (tick của snapshot đó) − 2,5 nên ở snapshot đó có một cú nhảy trần, chỉ tiến, có đếm, cỡ 1 − 0,03 × Δ tick khi Δ < 33,3 ms: s = 75 → 0,1 tick, tối đa khoảng 0,85 tick khi s gần 100 ms (cặp gần thành đợt 3). Người chạy 220 px/s: cú nhảy ≤ 9,4 px, vẽ thẳng; vật đi dọc nhanh (31 px/tick): bước của frame có cú nhảy tới khoảng (0,85 + 0,5) × 31 ≈ 42 px, vượt 30 px nên được làm mượt (§7.5), như đợt 3 snapshot. Unit RC3 (`render-clock.spec.ts`).
+8. Tick từ 2^25 (server chạy liên tục khoảng 19,4 ngày): sai số làm tròn làm vòng tính đoạn dùng hết chặn an toàn, mất đoạn hãm trước khi đứng ở sàn, và các bộ đếm `holds`, `holdMs`, `brakeMs` đếm thiếu; sàn 0,5 tick vẫn giữ. Chưa sửa (A-385).
+
+**6. Hợp đồng gọi:**
+- `WorldFeed` (`apps/client/src/game/runtime/world-feed.ts`) là đường áp dụng snapshot **duy nhất**; nó nhận `clock: Pick<RenderClockInput, 'noteSnapshot' | 'resetRender'>` và `now` (`performance.now()`); `GameRuntime` nối như vậy ở cả production và dev.
+- Mỗi snapshot áp dụng, kể cả bản giữ lại trước khi dựng map: lấy `t = now()` một lần rồi gọi đúng thứ tự `prediction.reconcile` → `remote.applySnapshot` → `clock.noteSnapshot(tick, t)` → `onSnapshotApplied(tick, buffered, t)` (SmoothnessMeter lấy mẫu D-49, bỏ bản giữ lại) → `transition.onSnapshot()`.
+- `noteSnapshot(tick, now)`: đã neo mà tick ≤ L thì bỏ qua; chốt R tới `now` theo L và `sel` cũ; đặt L = tick rồi chọn lại `sel`; chưa neo thì neo, đã neo thì áp trần.
+- `onPong` chốt trước khi đổi mẫu (§7.3). `WorldFeed.onWelcome` và `onMapEnter` gọi `clock.resetRender()`.
+- Mọi người đọc gọi `ClockSync.renderTick(now)`: `InterpolationSystem` mỗi frame (kèm `renderJumps()` để biết có cú nhảy, §7.5), `SmoothnessMeter` ở mỗi snapshot áp dụng, `DebugRecorder` mỗi frame.
+- Đường áp dụng snapshot mới nào quên `noteSnapshot` thì đồng hồ vẽ đứng ở sàn; thứ tự và cùng `now` được khoá bằng `world-feed.spec.ts` và `game-runtime.spec.ts`.
 
 ### 7.5 Dòng thời gian nội suy (entity khác)
 
@@ -1007,12 +1111,14 @@ tick server:     100      101      102      103      104   ← server đang mô 
                   |--------|--------|--------|--------|
 snapshot tới:          100      101      102      103       (trễ một chiều ≈ rtt/2)
 lúc arrivalTick ≈ 103.4 → renderTick ≈ 101.4 → nội suy giữa mẫu 101 và 102, alpha = 0.4
+                         (trạng thái ổn định: tick vẽ ≡ đích arrivalTick − 2, §7.4 I5)
 ```
 
 - Tìm `s0.tick ≤ renderTick < s1.tick`; `alpha = (renderTick − s0.tick) / (s1.tick − s0.tick)`; `x = s0.x + (s1.x − s0.x) × alpha` (y tương tự); `anim`, `flags` lấy theo `s0`.
 - Entity vắng trong snapshot đã nhận = giữ nguyên mẫu trước (không ngoại suy). Khi entity có lại trong snapshot sau một quãng vắng, client chèn một mẫu ngầm bằng mẫu cũ tại tick của snapshot liền trước rồi mới thêm mẫu mới, để chuyển động bắt đầu đúng tick ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-305).
-- Chưa có snapshot cho `renderTick` (bộ đệm cạn) và entity có mặt trong snapshot mới nhất → ngoại suy tuyến tính theo vận tốc của 2 mẫu cuối (cách nhau ≤ 2 tick), tối đa 100 ms, sau đó đứng yên; entity đang đứng yên không bao giờ bị ngoại suy. Khi có dữ liệu lại, sai lệch 0,5–96 px được làm mượt bằng offset giảm tuyến tính trong `RECONCILE_SMOOTH_MS`; vị trí vẽ đổi > 96 px giữa 2 frame thì đặt thẳng (`snap`). Frame `snap` chỉ là gián đoạn (bỏ khỏi D-01 (b)) khi giữa hai frame vị trí vẽ đi qua hai mẫu server liên tiếp lệch > 96 px (tick vẽ của frame trước đã ra khỏi bộ đệm 20 mẫu thì điểm vẽ của frame trước thay cho các mẫu đã mất); `snap` do client (frame giật, đồng hồ nhảy) vẫn tính bước cho D-01 (b) ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-304, A-305).
+- Chưa có snapshot cho `renderTick` (bộ đệm cạn) và entity có mặt trong snapshot mới nhất → ngoại suy tuyến tính theo vận tốc của 2 mẫu cuối (cách nhau ≤ 2 tick), tối đa 100 ms, sau đó đứng yên; entity đang đứng yên không bao giờ bị ngoại suy. Từ D-54 đây chỉ là lưới an toàn **trước khi đồng hồ vẽ neo**: khi đã neo, `renderTick` ≤ tick snapshot mới nhất − 0,5 (I1, §7.4) nên bộ đệm không cạn; thiếu dữ liệu thì đồng hồ vẽ đứng ở sàn chờ thay vì ngoại suy. Khi có dữ liệu lại sau ngoại suy, sai lệch 0,5–96 px được làm mượt bằng offset giảm tuyến tính trong `RECONCILE_SMOOTH_MS`; vị trí vẽ đổi > 96 px giữa 2 frame thì đặt thẳng (`snap`). Frame `snap` chỉ là gián đoạn (bỏ khỏi D-01 (b)) khi giữa hai frame vị trí vẽ đi qua hai mẫu server liên tiếp lệch > 96 px (tick vẽ của frame trước đã ra khỏi bộ đệm 20 mẫu thì điểm vẽ của frame trước thay cho các mẫu đã mất); `snap` do client (frame giật, đồng hồ nhảy) vẫn tính bước cho D-01 (b) ([ASSUMPTIONS.md](ASSUMPTIONS.md) A-304, A-305).
 - Hai mẫu liên tiếp lệch > 96 px (3 tile, lớn hơn gấp đôi quãng rơi tối đa 45 px/tick) → không nội suy, đặt thẳng vị trí mới.
+- Làm mượt cú nhảy của đồng hồ vẽ (D-54): `InterpolationSystem.update()` đọc `renderJumps()` một lần mỗi frame; số đó đổi so với frame trước nghĩa là đồng hồ vẽ vừa nhảy tới trần (§7.4). Sau nhánh `snap` (> 96 px) và nhánh thoát ngoại suy ở trên, nếu đồng hồ vừa nhảy và đích của entity đổi > `CLOCK_JUMP_SMOOTH_PX` = 30 px (`TILE_SIZE − 2`, hằng của client ở `apps/client/src/game/game-constants.ts`) giữa 2 frame thì hình giữ đúng chỗ vừa vẽ (offset = vị trí vẽ trước − đích mới, cùng cách của nhánh thoát ngoại suy) rồi trượt về đích trong `RECONCILE_SMOOTH_MS`. Frame đó không phải gián đoạn (`discontinuity` = false) nên bước vẫn tính cho D-01 (b). Đích đổi ≤ 30 px thì vẽ thẳng, nên với cú nhảy tới 2 tick người đang chạy vẫn giữ được (d); đích đổi > 96 px vẫn theo quy tắc `snap`.
 - Giữ mẫu của 1 s gần nhất (20 tick) mỗi entity; đối tượng mẫu lấy từ pool để không tạo rác mỗi frame.
 
 ### 7.6 Prediction và reconciliation (nhân vật mình)
@@ -1146,7 +1252,7 @@ sequenceDiagram
     C--xGW: Mất mạng, transport close hoặc ping timeout
     GW->>W: Entity sang LINKDEAD, hẹn giờ RECONNECT_GRACE_MS 10000
     W-->>O: world:snapshot có cờ LINKDEAD, input trung tính, rơi xuống nếu đang trên không rồi đứng yên (D-35)
-    C->>C: Hiện reconnect-overlay sau 1 s, GameSocket tự thử lại có backoff
+    C->>C: Hiện reconnect-overlay sau 1 s, GameSocket tự thử lại theo lịch D-55 mục 1.4, 4 mốc trong grace
     opt Access token còn dưới 30 s
         C->>API: POST /api/auth/refresh
         API-->>C: 200 accessToken mới

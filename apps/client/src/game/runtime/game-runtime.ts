@@ -117,12 +117,15 @@ export class GameRuntime implements WorldFrameSource {
       emit: (type, payload) => events.emit(type, payload),
     });
     const probe = this.probe;
+    // Đường áp dụng snapshot duy nhất, ở cả production lẫn dev: ghi nhận đồng hồ vẽ trước số đo, cùng `now` (D-54).
     this.feed = new WorldFeed({
       prediction: this.prediction,
       remote: this.presenter.store,
       transition: this.transition,
+      clock: deps.clock,
+      now,
       selfUpdate: (p) => this.self.onUpdate(p),
-      ...(probe === null ? {} : { onSnapshotApplied: (t: number, b: boolean) => probe.onSnapshotApplied(t, b, now()) }),
+      onSnapshotApplied: (tick, buffered, at) => probe?.onSnapshotApplied(tick, buffered, at),
     });
     this.minimap = new MinimapEmitter((p) => events.emit('minimap:update', p));
     this.subscribe(events, now);

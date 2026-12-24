@@ -1,5 +1,6 @@
 // Số đo bổ sung chỉ để báo cáo của SmoothnessMeter (`smoothness.extras`, TEST_PLAN mục 5.6.1): frame cạn dữ liệu và
-// quãng dài nhất, lệch lúc nhảy/rơi kèm anim, mẫu độ trễ âm; không sinh vi phạm, không đổi cổng D-01.
+// quãng dài nhất, lệch lúc nhảy/rơi kèm anim, mẫu độ trễ âm, độ trễ theo đích (công thức cũ, D-54); không sinh vi phạm,
+// không đổi cổng D-01.
 import { AnimId, EntityFlags } from '@dw/shared';
 import { describe, expect, it } from 'vitest';
 import type { RemoteRender } from '../systems/interpolation-system';
@@ -17,6 +18,10 @@ class Rig {
   renderTick = 99;
   latest = 100;
   lag = 2;
+  /** Độ trễ theo đích (tick) của đồng hồ giả; null = bằng `lag`. */
+  targetLag: number | null = null;
+  /** Tick snapshot vừa ghi nhận vào đồng hồ giả. */
+  noted = 0;
   self: Mut<MeterSelf> = {
     x: 100,
     y: 500,
@@ -29,7 +34,10 @@ class Rig {
     anim: AnimId.IDLE,
   };
   others: Mut<RemoteRender>[] = [];
-  readonly meter = new SmoothnessMeter({ renderTick: (_now, latest) => latest - this.lag });
+  readonly meter = new SmoothnessMeter({
+    renderTick: () => this.noted - this.lag,
+    targetTick: () => this.noted - (this.targetLag ?? this.lag),
+  });
 
   /** welcome + map:enter tại `now` (một lần đặt lại), rồi chạy hết 2 s khởi động. */
   start(): this {
@@ -59,6 +67,12 @@ class Rig {
     const until = this.now + ms;
     while (this.now + FRAME_MS <= until) this.step();
   }
+
+  /** Snapshot `tick` áp dụng lúc `now`: như WorldFeed, ghi nhận vào đồng hồ trước khi đo. */
+  apply(tick: number): void {
+    this.noted = tick;
+    this.meter.onSnapshotApplied(tick, this.now);
+  }
 }
 
 const other = (eid: number, over: Partial<RemoteRender> = {}): Mut<RemoteRender> => ({
@@ -79,7 +93,8 @@ const other = (eid: number, over: Partial<RemoteRender> = {}): Mut<RemoteRender>
 
 describe('SmoothnessMeter.extras (chỉ báo cáo)', () => {
   it('ban đầu rỗng', () => {
-    expect(new SmoothnessMeter({ renderTick: () => Number.NaN }).snapshot().extras).toEqual(EMPTY_SMOOTH_EXTRAS);
+    const meter = new SmoothnessMeter({ renderTick: () => Number.NaN, targetTick: () => Number.NaN });
+    expect(meter.snapshot().extras).toEqual(EMPTY_SMOOTH_EXTRAS);
   });
 
   it('frame cạn dữ liệu: chỉ đếm lúc đang đo; quãng dài nhất tính tới frame có dữ liệu lại', () => {
@@ -151,17 +166,36 @@ describe('SmoothnessMeter.extras (chỉ báo cáo)', () => {
     r.meter.reset(r.now);
     r.run(200);
     r.lag = -3; // renderTick vượt tick snapshot 3 tick: −150 ms
-    r.meter.onSnapshotApplied(50, r.now);
+    r.apply(50);
     const firstAt = r.now;
     r.lag = 2;
-    r.meter.onSnapshotApplied(51, r.now);
+    r.apply(51);
     r.run(SMOOTHNESS_WARMUP_MS);
     r.lag = -1; // −50 ms lúc đang đo: vào phân phối (a) như cũ
-    r.meter.onSnapshotApplied(52, r.now);
+    r.apply(52);
     const s = r.meter.snapshot();
     expect(s.extras.negativeDelay).toMatchObject({ count: 2, measuring: 1, minMs: -150, minAt: firstAt });
     expect(s.extras.negativeDelay.minSinceResetMs).toBeCloseTo(firstAt, 6);
     expect(s.interpDelayMs).toMatchObject({ count: 1, over: 1, min: -50 });
+  });
+
+  it('độ trễ theo đích (công thức cũ, D-54): chỉ lúc đang đo, nhỏ nhất và số mẫu ngoài [70, 130]', () => {
+    const r = new Rig();
+    r.meter.reset(r.now);
+    r.targetLag = 0.9; // 45 ms trong 2 s khởi động: không ghi
+    r.apply(40);
+    expect(r.meter.snapshot().extras.targetDelay).toEqual(EMPTY_SMOOTH_EXTRAS.targetDelay);
+    r.run(SMOOTHNESS_WARMUP_MS + FRAME_MS);
+    r.apply(41); // 45 ms
+    r.targetLag = 1.8; // 90 ms
+    r.apply(42);
+    r.targetLag = 2.7; // 135 ms
+    r.apply(43);
+    const s = r.meter.snapshot();
+    expect(s.extras.targetDelay.outside70_130).toBe(2);
+    expect(s.extras.targetDelay.min).toBeCloseTo(45, 6);
+    expect(s.interpDelayMs).toMatchObject({ count: 3, over: 0 }); // tick vẽ = tick − 2: 100 ms
+    expect(s.violations).toEqual([]);
   });
 
   it('bản tóm tắt giữ nguyên đối tượng khi không có gì đổi', () => {
@@ -172,5 +206,22 @@ describe('SmoothnessMeter.extras (chỉ báo cáo)', () => {
     e.frame(101, 100, true, 20);
     expect(e.snapshot()).not.toBe(a);
     expect(e.snapshot().starved).toMatchObject({ frames: 1, stretches: 1, longestMs: 0, longestAt: 20 });
+  });
+
+  it('độ trễ theo đích: mẫu trong ngưỡng, không nhỏ hơn min, giữ nguyên đối tượng', () => {
+    const e = new SmoothnessExtras();
+    e.targetDelaySample(90, false, true);
+    const a = e.snapshot();
+    e.targetDelaySample(95, false, true);
+    e.targetDelaySample(90, false, true);
+    e.targetDelaySample(80, false, false); // không đo: bỏ
+    expect(e.snapshot()).toBe(a);
+    e.targetDelaySample(85, false, true);
+    expect(e.snapshot()).not.toBe(a);
+    expect(e.snapshot().targetDelay).toEqual({ min: 85, outside70_130: 0 });
+    const b = e.snapshot();
+    e.targetDelaySample(140, true, true);
+    expect(e.snapshot()).not.toBe(b);
+    expect(e.snapshot().targetDelay).toEqual({ min: 85, outside70_130: 1 });
   });
 });

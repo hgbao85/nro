@@ -1,8 +1,12 @@
 // Dòng dữ liệu thế giới từ server tới prediction và kho thực thể khác (C5.4, A-234): bỏ snapshot cũ
 // (tick ≤ tick đã nhận); trước khi map dựng xong thì giữ lại snapshot mới nhất và danh sách event entity theo thứ tự,
-// áp dụng ngay sau khi dựng (trước khi gửi `map:ready`). Sau mỗi lần áp dụng snapshot báo `onSnapshotApplied` (đo độ trễ
-// nội suy của D-01 lúc áp dụng, A-303; `buffered` = áp dụng từ bộ giữ trước khi dựng map).
+// áp dụng ngay sau khi dựng (trước khi gửi `map:ready`). Đây là đường áp dụng snapshot DUY NHẤT (hợp đồng gọi của D-54,
+// PROTOCOL.md mục 7.4): mỗi snapshot áp dụng, kể cả bản giữ lại, lấy `now()` một lần rồi theo đúng thứ tự
+// prediction.reconcile → remote.applySnapshot → clock.noteSnapshot → onSnapshotApplied (đo độ trễ nội suy của D-01,
+// A-303; `buffered` = áp dụng từ bộ giữ trước khi dựng map) → transition.onSnapshot, cùng `now`. `session:welcome` và
+// `map:enter` bỏ neo đồng hồ vẽ (`clock.resetRender`).
 import type { EntityDespawnPayload, EntitySpawnPayload, EntityUpdatePayload, WorldSnapshot } from '@dw/shared';
+import type { RenderClockInput } from '../../net/clock-sync';
 import type { RemoteEntityStore } from '../entities/remote-entity-store';
 
 type EntityEvent =
@@ -17,10 +21,14 @@ export interface WorldFeedTargets {
   readonly prediction: { reconcile(s: WorldSnapshot): void };
   readonly remote: Pick<RemoteEntityStore, 'clear' | 'spawn' | 'despawn' | 'update' | 'applySnapshot'>;
   readonly transition: { onSnapshot(): void };
+  /** Đồng hồ vẽ (D-54): ghi nhận mọi snapshot áp dụng; bỏ neo ở `session:welcome` và `map:enter`. */
+  readonly clock: Pick<RenderClockInput, 'noteSnapshot' | 'resetRender'>;
+  /** Đồng hồ đơn điệu (performance.now()) của client; đọc một lần cho mỗi snapshot áp dụng. */
+  readonly now: () => number;
   /** `entity:update` của chính mình (nameplate); trả true nếu đã xử lý. */
   readonly selfUpdate: (p: EntityUpdatePayload) => boolean;
-  /** Gọi sau `remote.applySnapshot`. */
-  readonly onSnapshotApplied?: (tick: number, buffered: boolean) => void;
+  /** Gọi sau `clock.noteSnapshot`, cùng `now`. */
+  readonly onSnapshotApplied?: (tick: number, buffered: boolean, now: number) => void;
 }
 
 export class WorldFeed {
@@ -39,18 +47,20 @@ export class WorldFeed {
     return this.lastTick;
   }
 
-  /** `session:welcome`: kết nối mới, tick đếm lại; bỏ thực thể và mọi thứ đang giữ. */
+  /** `session:welcome`: kết nối mới, tick đếm lại; bỏ thực thể, mọi thứ đang giữ và neo của đồng hồ vẽ. */
   onWelcome(): void {
     this.lastTick = 0;
     this.dropBuffers();
     this.t.remote.clear();
+    this.t.clock.resetRender();
   }
 
-  /** `map:enter`: chưa có map để áp dụng; bỏ thực thể và mọi thứ đang giữ của map trước. */
+  /** `map:enter`: chưa có map để áp dụng; bỏ thực thể, mọi thứ đang giữ của map trước và neo của đồng hồ vẽ. */
   onMapEnter(): void {
     this.built = false;
     this.dropBuffers();
     this.t.remote.clear();
+    this.t.clock.resetRender();
   }
 
   /** Map đã dựng (gọi trong `onMapBuilt`, sau `prediction.enterMap`): áp dụng event và snapshot đang giữ. */
@@ -96,9 +106,12 @@ export class WorldFeed {
   }
 
   private applySnapshot(s: WorldSnapshot, buffered: boolean): void {
+    const now = this.t.now();
+    const tick = s[0];
     this.t.prediction.reconcile(s);
-    this.t.remote.applySnapshot(s[0], s[3]);
-    this.t.onSnapshotApplied?.(s[0], buffered);
+    this.t.remote.applySnapshot(tick, s[3]);
+    this.t.clock.noteSnapshot(tick, now);
+    this.t.onSnapshotApplied?.(tick, buffered, now);
     this.t.transition.onSnapshot();
   }
 

@@ -3,6 +3,7 @@
 // sự cố". Server đóng engine trong lúc chờ (connectTimeout) → backoff như mất transport, lần thử sau dùng chung lần
 // refresh đang chạy (AuthClient thật, đúng một POST); có token thì gửi CONNECT ngay và lần thử sau không xoay token thêm.
 // Refresh rốt cuộc bị từ chối (D-43: server đã xoay mà phản hồi mất) → về Đăng nhập với "phiên đã kết thúc".
+import { RECONNECT_DELAY_MAX_MS } from '@dw/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { characterStore } from '../state/character-store';
 import { screenStore } from '../state/screen-store';
@@ -26,8 +27,8 @@ const OLD = fakeAccessToken('old');
 const FRESH = fakeAccessToken('fresh');
 /** `connectTimeout` của server (A-273): engine chưa vào namespace nào thì bị đóng. */
 const SERVER_CONNECT_TIMEOUT_MS = 12_000;
-/** Trần backoff (RECONNECT_DELAY_MAX_MS). */
-const BACKOFF_MAX_MS = 10_000;
+/** Độ trễ dài nhất của lịch nối lại với random = 0: sau 4 mốc, 12 s sau lần hỏng (D-55). */
+const BACKOFF_MAX_MS = RECONNECT_DELAY_MAX_MS;
 
 beforeEach(() => {
   characterStore.getState().select(CHARACTER_ID);

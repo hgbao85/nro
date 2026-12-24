@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { COMMANDS, DB_WAIT_INTERVAL_MS, DB_WAIT_TOTAL_MS, main } from './run-bootstrap.mjs';
+import { COMMANDS, DB_WAIT_INTERVAL_MS, DB_WAIT_TOTAL_MS, SEED_HINT, main } from './run-bootstrap.mjs';
 
 const EXAMPLE = [
   'DATABASE_URL=postgresql://dw:dw_dev_password@127.0.0.1:5439/dragonworld?schema=public',
@@ -182,11 +182,15 @@ describe('pnpm bootstrap', () => {
     expect(calls.err[0]).toContain('prisma migrate deploy thất bại');
   });
 
-  it('seed lỗi: exit 1', async () => {
+  it('seed lỗi: exit 1, gợi ý nêu cả trường hợp pnpm dev giữ file engine của Prisma (QA-P1-17)', async () => {
     writeExample();
     const { deps, calls } = fakes({ failCommand: COMMANDS.seed });
     expect(await main(deps)).toBe(1);
     expect(calls.err[0]).toContain('Seed thất bại');
+    expect(calls.err[1]).toBe(`Gợi ý: ${SEED_HINT}`);
+    expect(SEED_HINT).toContain('Xem lỗi phía trên, sửa rồi chạy lại pnpm bootstrap');
+    expect(SEED_HINT).toMatch(/EPERM.*file query_engine của Prisma: server đang chạy \(pnpm dev\)/);
+    expect(SEED_HINT).toMatch(/dừng pnpm dev \(Ctrl\+C\) rồi chạy lại pnpm bootstrap\.$/);
   });
 
   it('DATABASE_URL sai: exit 1 trước khi chờ DB', async () => {
@@ -201,10 +205,10 @@ describe('pnpm bootstrap', () => {
     expect(ALL_COMMANDS.join(' ')).not.toMatch(/reset|migrate dev|db:migrate/);
   });
 
-  it('seed tự sinh Prisma Client trước khi chạy (clone sạch chưa có client)', () => {
+  it('seed sinh Prisma Client khi cũ hoặc chưa có (clone sạch), client đã khớp thì bỏ qua (QA-P1-17)', () => {
     const pkg = JSON.parse(readFileSync(new URL('../../apps/server/package.json', import.meta.url), 'utf8'));
     expect(COMMANDS.seed).toBe('pnpm --filter @dw/server db:seed');
-    expect(pkg.scripts['db:seed']).toMatch(/^prisma generate && prisma db seed$/);
+    expect(pkg.scripts['db:seed']).toBe('node ../../tools/prisma-generate/index.mjs && prisma db seed');
   });
 
   it('thông báo cuối in cổng thật từ apps/server/.env, env tiến trình thắng (QA-P1-03)', async () => {

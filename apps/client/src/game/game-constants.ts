@@ -42,6 +42,12 @@ export const FRAME_PACER_SAMPLES = 30;
 export const INTERP_EXTRAPOLATE_MAX_TICKS = INTERP_DELAY_MS / TICK_MS; // = 2
 /** Hai mẫu lệch quá 3 tile thì không nội suy mà đặt thẳng (PROTOCOL §7.5). */
 export const INTERP_TELEPORT_PX = 3 * TILE_SIZE; // 96
+/**
+ * Đồng hồ vẽ vừa nhảy tới trần (D-54, PROTOCOL §7.5) mà đích của một entity đổi quá ngần này giữa 2 frame: hình giữ chỗ
+ * vừa vẽ rồi trượt về đích trong RECONCILE_SMOOTH_MS; ≤ 30 px vẽ thẳng, nên với cú nhảy tới 2 tick người chạy vẫn giữ
+ * được lệch (D-01 d).
+ */
+export const CLOCK_JUMP_SMOOTH_PX = TILE_SIZE - 2; // 30
 /** Pool view người chơi khác (ARCHITECTURE.md mục 18: cấp sẵn 32, tối đa MAP_INSTANCE_CAPACITY). */
 export const ENTITY_VIEW_PREALLOC = 32;
 export const ENTITY_VIEW_POOL_MAX = MAP_INSTANCE_CAPACITY; // 50

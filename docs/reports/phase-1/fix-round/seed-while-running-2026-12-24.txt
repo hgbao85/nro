@@ -1,0 +1,84 @@
+QA-P1-17: pnpm db:seed và pnpm bootstrap khi server (node dist/main.js, cổng 3000) đang chạy trên D:\nro, 2026-12-24 12:08 (UTC+7).
+
+health khi bắt đầu: 200
+--- pnpm db:seed (server đang chạy)
+
+> @dw/workspace@0.1.0 db:seed D:\nro
+> pnpm build:shared && pnpm --filter @dw/server db:seed
+
+
+> @dw/workspace@0.1.0 build:shared D:\nro
+> pnpm --filter @dw/shared build
+
+
+> @dw/shared@0.1.0 build D:\nro\packages\shared
+> tsc -p tsconfig.build.json
+
+
+> @dw/server@0.1.0 db:seed D:\nro\apps\server
+> node ../../tools/prisma-generate/index.mjs && prisma db seed
+
+Prisma Client đã khớp prisma/schema.prisma và prisma 6.19.3: bỏ qua prisma generate.
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Running seed command `tsx prisma/seed.ts` ...
+[seed] Tài khoản admin đã có, không đổi.
+[seed] Xong: điều khoản, 3 thông báo.
+
+The seed command has been executed.
+mã thoát db:seed: 0
+--- pnpm bootstrap (server đang chạy)
+
+> @dw/workspace@0.1.0 bootstrap D:\nro
+> node tools/bootstrap/index.mjs
+
+Dragon World: pnpm bootstrap
+[1/5] Chuẩn bị apps/server/.env
+      Đã có apps/server/.env: giữ nguyên, không ghi đè.
+[2/5] Build @dw/shared
+      > pnpm --filter @dw/shared build
+
+> @dw/shared@0.1.0 build D:\nro\packages\shared
+> tsc -p tsconfig.build.json
+
+[3/5] Chờ PostgreSQL ở localhost:5432 (tối đa 60 giây)
+      PostgreSQL đã sẵn sàng.
+[4/5] Áp dụng migration (prisma migrate deploy)
+      > pnpm --filter @dw/server db:deploy
+
+> @dw/server@0.1.0 db:deploy D:\nro\apps\server
+> prisma migrate deploy
+
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "dragonworld", schema "public" at "localhost:5432"
+
+2 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+[5/5] Seed dữ liệu (prisma db seed)
+      > pnpm --filter @dw/server db:seed
+
+> @dw/server@0.1.0 db:seed D:\nro\apps\server
+> node ../../tools/prisma-generate/index.mjs && prisma db seed
+
+Prisma Client đã khớp prisma/schema.prisma và prisma 6.19.3: bỏ qua prisma generate.
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Environment variables loaded from .env
+Running seed command `tsx prisma/seed.ts` ...
+[seed] Tài khoản admin đã có, không đổi.
+[seed] Xong: điều khoản, 3 thông báo.
+
+The seed command has been executed.
+Xong. Chạy pnpm dev để bật server (http://localhost:3000) và client (http://localhost:5173).
+mã thoát bootstrap: 0
+health khi kết thúc: 200
+DB dev không đổi

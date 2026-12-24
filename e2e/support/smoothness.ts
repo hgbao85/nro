@@ -16,6 +16,8 @@ export interface SmoothReading {
   mapEnters: number;
   /** Vị trí server và vị trí đang vẽ của chính mình. */
   self: { server: { x: number; y: number }; render: { x: number; y: number } };
+  /** Bộ đếm của đồng hồ vẽ (D-54, `interp.renderClock`): chỉ để báo cáo, không phải cổng. */
+  renderClock: DwDebugSnapshot['interp']['renderClock'];
 }
 
 export async function readSmooth(page: Page): Promise<SmoothReading> {
@@ -31,6 +33,7 @@ export async function readSmooth(page: Page): Promise<SmoothReading> {
     welcomes: d.session.welcomes,
     mapEnters: d.transition.count,
     self: { server: self.server, render: self.render },
+    renderClock: d.interp.renderClock,
   };
 }
 
@@ -96,6 +99,19 @@ export function windowDelta(before: SmoothReading, after: SmoothReading): Record
     flat[`${label}.count`] = v.count;
   }
   return flat;
+}
+
+/** Số mẫu vi phạm (`over`) của từng chỉ số D-01 trên một trang, cho báo cáo trang khựng (support/stall-report.ts). */
+export function overCounts(r: SmoothReading): Record<string, number> {
+  const s = r.smoothness;
+  return {
+    delay: s.interpDelayMs.over,
+    stepSelf: s.stepPx.self.over,
+    stepOthers: s.stepPx.others.over,
+    fps: s.fps.over,
+    driftSelf: s.driftPx.self.over,
+    driftOthers: s.driftPx.others.over,
+  };
 }
 
 /** Vi phạm (50 đầu tiên) chia theo trước/trong cửa sổ đo (`now` của trang). */

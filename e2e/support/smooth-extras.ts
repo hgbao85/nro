@@ -3,7 +3,8 @@
 // theo A-304 so với sự kiện gián đoạn thật. Sự kiện thật đếm trong log frame của Playwright (`recordSocketFrames`, phía
 // tiến trình test, không thêm việc cho trang): người chơi trong `entity:spawn`, và "teleport" = hai mẫu server liên
 // tiếp của một eid lệch > 96 px (INTERP_TELEPORT_PX, quy tắc `crossesServerJump` của client). Cửa sổ theo index frame,
-// gần đúng vài frame ở hai mép (Playwright giao frame trễ hơn trang). Mọi số ghi vào perf-summary.json không có ngưỡng.
+// gần đúng vài frame ở hai mép (Playwright giao frame trễ hơn trang). Đồng hồ vẽ (D-54): bộ đếm `interp.renderClock` và
+// độ trễ theo đích `extras.targetDelay` (điều công thức cũ đã đo). Mọi số ghi vào perf-summary.json không có ngưỡng.
 import type { TestInfo } from '@playwright/test';
 import type { MachineLoad } from './machine-load';
 import { sharedGame } from './shared';
@@ -105,6 +106,7 @@ export async function recordSmoothExtras(
       excludedInWindow: window,
       events: { welcomes: after.welcomes, mapEnters: after.mapEnters },
       driftOthers: after.smoothness.driftPx.others,
+      renderClock: { before: before.renderClock, after: after.renderClock },
     };
     const neg = x.negativeDelay;
     const rows: { name: string; value: number | null; unit: string; note?: string }[] = [
@@ -132,6 +134,25 @@ export async function recordSmoothExtras(
           `cả lượt: welcome ${ex.welcome}/${after.welcomes}, map:enter ${ex.mapEnter}/${after.mapEnters}`,
       },
     ];
+    const rc = after.renderClock;
+    const td = x.targetDelay;
+    rows.push(
+      {
+        name: `NT1-23 tham khảo: ${label} độ trễ theo đích (công thức cũ) ngoài 70–130 ms`,
+        value: td.outside70_130,
+        unit: 'mẫu',
+        note: `nhỏ nhất ${round1(td.min) ?? '—'} ms; trên ${after.smoothness.interpDelayMs.count} mẫu (a)`,
+      },
+      {
+        name: `NT1-23 tham khảo: ${label} đồng hồ vẽ nhảy tới trần`,
+        value: rc.jumps - before.renderClock.jumps,
+        unit: 'lần',
+        note:
+          `trong cửa sổ; cả lượt ${rc.jumps} lần, lớn nhất ${rc.jumpMaxTicks.toFixed(2)} tick; ` +
+          `đứng ở sàn ${rc.holds} lần (${Math.round(rc.holdMs)} ms), hãm ${Math.round(rc.brakeMs)} ms, ` +
+          `neo ${rc.anchors} lần`,
+      },
+    );
     const air = label === 'A' ? x.driftAirPx.self : x.driftAirPx.others;
     rows.push({
       name: `NT1-23 tham khảo: ${label} lệch lúc nhảy/rơi ${label === 'A' ? 'của mình' : 'người khác'} lớn nhất`,
