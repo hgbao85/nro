@@ -5,7 +5,7 @@
 | File | Nội dung | Dùng ở |
 |---|---|---|
 | `static-2026-12-23.txt` | Mã thoát và thời gian của unit, typecheck, lint, format, build, scan:bundle | 12.2 |
-| `gates-2026-12-24.txt` | Hai lượt `pnpm test`: giờ, mã thoát, sha256 của `git diff` không tính tài liệu và file chưa theo dõi, số test, coverage, test hỏng; ghi chú về lượt bị dừng ngày 23/12 | 12.2 |
+| `gates-2026-12-24.txt` | Bốn lượt `pnpm test` (gate2 đến gate5 là lượt 1 đến 4 của báo cáo; hai lượt sau chạy trên commit `b940872`): giờ, mã thoát, sha256 của `git diff` không tính tài liệu và file chưa theo dõi, số test, coverage, test hỏng; ghi chú về lượt bị dừng ngày 23/12 | 12.2 |
 | `webkit-crash-2026-12-24.txt` | Trích trace của test WebKit hỏng ở lượt 1: các bước và sự kiện mở, đóng trang | 12.2 |
 | `nt130-x10-progress.txt`, `nt130-x10-2026-12-24.json` | Giờ và mã thoát từng trình duyệt; kết quả từng ca của `reconnect.spec.ts`, `network-cut.spec.ts` ×10 và ma trận cắt 3; 7; 9 s ×10 (mốc từng lần thử, lúc vào lại, lệch vị trí, CPU) | 12.3 |
 | `perf-x10-progress.txt` | Giờ và mã thoát của 10 lượt `pnpm test:perf` | 12.4 |
