@@ -1,4 +1,6 @@
-KẾT LUẬN NGHIỆM THU GĐ1 (QA, commit `ba99c01`): KHÔNG ĐẠT – 49/51 tiêu chí Đạt, NT1-23 và NT1-30 Không đạt; lỗi mới: 0 Blocker, 2 Major (QA-P1-16, QA-P1-18), 1 Minor (QA-P1-17). QA-P1-14 và QA-P1-15 đã sửa.
+KẾT LUẬN KIỂM LẠI GĐ1 (QA, commit `01ab1ed`, 26/12): KHÔNG ĐẠT theo quy tắc hiện hành – 50/51 tiêu chí Đạt; chỉ còn NT1-05 (gate xanh 2/3 lượt, lượt 3 đỏ do WebKit chết lúc tạo trang, trước khi nạp mã game). Không còn lỗi mở của dự án: 0 Blocker, 0 Major, 0 Minor; QA-P1-16, QA-P1-17, QA-P1-18 đã đóng. Chi tiết: mục K1–K7 cuối file.
+
+Kết luận lần trước, giữ để đối chiếu: KẾT LUẬN NGHIỆM THU GĐ1 (QA, commit `ba99c01`): KHÔNG ĐẠT – 49/51 tiêu chí Đạt, NT1-23 và NT1-30 Không đạt; lỗi mới: 0 Blocker, 2 Major (QA-P1-16, QA-P1-18), 1 Minor (QA-P1-17). QA-P1-14 và QA-P1-15 đã sửa.
 
 # Nghiệm thu GĐ1 – báo cáo độc lập của QA
 
@@ -436,3 +438,231 @@ Driver nhận thông báo "Bảo trì định kỳ" và "Máy chủ đang khởi
 | `D:\dw-qa\g1-*` (ngoài repo) | Log, JSON, ảnh gốc |
 
 Phụ thuộc mới: không có.
+
+---
+
+# Kiểm lại trên `01ab1ed` (24–26/12)
+
+Kết luận của vòng này ở mục K7. Các mục 1–15 ở trên là kết quả trên `ba99c01`, giữ nguyên để đối chiếu.
+
+## K1. NT1-30 – cắt mạng 3, 5, 7, 9 s × 10 (QA-P1-16, D-55)
+
+Cách đo như mục 9.1 (`qa/tools/g1-cut.ps1 -CutList 3000,5000,7000,9000 -Reps 10`, qua `run-phase.ps1`): server bản build của clone sạch `D:\dw-qa\g2`; client Vite đi qua `cut-proxy.mjs`; mỗi lượt proxy đóng mọi kết nối và từ chối mọi kết nối mới trong N ms. Server ghi `session.linkdead` ngay lúc cắt (đã đối chiếu log). Mỗi mốc một tài khoản mới, 10 lượt liền nhau. "Welcome" là lúc trang chuyển sang `loading-map` với cờ `resumed` mới; biên grace = 10 000 ms − mốc welcome.
+
+| Mốc cắt | `resumed: true` | Welcome sau lúc cắt | Vào lại game (`active`) | Biên grace nhỏ nhất | Lần mở WebSocket thành công | Đội dev (Chromium) |
+|---|---|---|---|---|---|---|
+| 3 s | 10/10 | 3 457–4 065 ms | 3 502–4 184 ms | 5 935 ms | lần 2, 3 125–3 693 ms | 10/10, 3,39–4,07 s |
+| **5 s (tiêu chí)** | **10/10** | 6 131–6 395 ms | 6 221–6 495 ms | **3 605 ms** | lần 3, 5 814–6 098 ms | 10/10, 5,85–6,32 s |
+| 7 s | 10/10 | 8 486–8 777 ms ở 9 lượt; **11 606 ms** ở lượt 1 | 8 576–8 923 ms; 11 716 ms | 1 223 ms (9 lượt); −1 606 ms (lượt 1, vẫn resume) | lần 4, 8 254–8 473 ms | 10/10, 8,37–8,81 s |
+| 9 s | 0/10 (đúng thiết kế, PROTOCOL 1.4) | 21 453–23 570 ms | 21 937–23 930 ms | — | lần 5, 21 086–23 227 ms | 0/10, 21,73–23,30 s |
+
+- **NT1-30 vế cắt mạng 5 s: ĐẠT** (10/10). Lịch mới đúng PROTOCOL 1.4 (mốc 1; 3; 5,5; 8 s + 0–0,5 s, tính từ lúc client thấy mất kết nối, cộng thời gian dựng WebSocket): qua 40 lượt, lần mở WebSocket thứ 1 ở 1,15–1,68 s, lần 2 ở 3,13–3,69 s, lần 3 ở 5,61–6,14 s, lần 4 ở 8,15–8,66 s, lần 5 (chỉ có ở mốc 9 s) ở 21,1–23,2 s.
+- **Lượt 1 của mốc 7 s:**
+  - WebSocket tới proxy lúc 8,22 s sau khi cắt.
+  - Server ghi `session.connect … resumed: true` lúc 11,49 s, tức bắt tay phía server mất 3 273 ms. 43 lần bắt tay khác trong loạt có trung vị 156–173 ms ở từng mốc cắt, lớn nhất 393 ms.
+  - Server vẫn resume vì kết nối đã tới trong grace: không có dòng `world.leave … grace_expired` cho nhân vật đó.
+  - Không có `tick.overrun` lúc đó, chỉ một `tick.slow` 34 ms ngay trước. Nguyên nhân 3,3 s chưa rõ.
+  - Đây là ví dụ của rủi ro đội dev đã nêu (bắt tay chậm làm sát biên). Với cắt 5 s, biên 3,6 s vẫn đủ cho một lần bắt tay chậm như vậy.
+- Log server của loạt: 28 `tick.slow` (25–35 ms) và 1 `tick.overrun` 156 ms, với 1 entity, trong khi Chromium và Vite chạy cùng máy. Không có dòng mức 50.
+- File: `D:\dw-qa\g2-cut-{3000,5000,7000,9000}.json`, `g2-cut-proxy.log`, `m3-server-g2CUT.log`, `g2-cut-run.log`.
+
+## K2. NT1-23 – perf × 10 (QA-P1-18, D-54)
+
+`qa/tools/e2e-runs.ps1 -Runs 10 -Workers 0 -Script test:perf -SaveFile test-results/perf-summary.json` trên `g2`, 24/12 14:59–16:08 (UTC+7), máy không chạy việc gì khác (CPU nền trước loạt 20–23 %). Tổng hợp: `qa/tools/perf-summarize.mjs` (đã thêm đồng hồ vẽ, công thức cũ, báo cáo trang khựng).
+
+| Lượt | CPU tb / max | NT1-23 | (a) ngoài / mẫu; p05 / p95 | Công thức cũ (`targetTick`) ngoài 70–130, A / B; nhỏ nhất | (c) FPS thấp nhất A / B | (d) A của mình / B người khác; p95 B | Khựng rAF chung ≥ 40 ms |
+|---|---|---|---|---|---|---|---|
+| 1 | 46 / 100 % | Đạt | 0 / 2 418; 86,5 / 98,5 ms | 0 / 0; 70,6 ms | 59,1 / 58,5 | 22 / 30,5 px | 0 |
+| 2 | 45 / 100 % | Đạt | 0 / 2 422; 85,5 / 98,5 | 0 / **1**; 67,9 | 58,6 / 58,5 | 22 / 30,6 | 1 (45 ms) |
+| 3 | 44 / 87 % | Đạt | 0 / 2 418; 84,5 / 98,5 | 0 / **1**; 59,7 | 59,0 / 57,4 | 22 / 29,6 | 0 |
+| 4 | 44 / 100 % | Đạt | 0 / 2 408; 85,5 / 98,5 | 0 / **1**; 67,2 | 59,5 / 59,5 | 22 / 28,8 | 0 |
+| 5 | 44 / 100 % | Đạt | 0 / 2 411; 84,5 / 98,5 | 0 / 0; 73,5 | 58,6 / 58,5 | 22 / 28,2 | 0 |
+| 6 | 44 / 86 % | Đạt | 0 / 2 409; 84,5 / 98,5 | **2** / **1**; 63,5 | 59,0 / 58,9 | 22 / 28,3 | 0 |
+| 7 | 43 / 93 % | Đạt | 0 / 2 414; 84,5 / 98,5 | **1** / **1**; 64,4 | 59,0 / 59,6 | 11 / 21,8 | 0 |
+| 8 | 45 / 100 % | Đạt | 0 / 2 409; 84,5 / 98,5 | 0 / 0; 70,9 | 59,5 / 59,4 | 11 / 21,6 | 0 |
+| 9 | 44 / 100 % | Đạt | 0 / 2 424; 86,5 / 98,5 | 0 / 0; 71,6 | 59,5 / 59,5 | 22 / 30,8 | 0 |
+| 10 | 42 / 88 % | Đạt | 0 / 2 409; 84,5 / 98,5 | 0 / 0; 71,8 | 58,9 / 59,5 | 22 / 30,8 | 0 |
+
+- **NT1-23: ĐẠT 10/10** (D-54 giữ nguyên ngưỡng).
+  - Không lượt nào trượt (c), nên không chạy phép đối chứng trang trống (đã viết sẵn `qa/e2e/g2-raf-control.mjs`).
+  - 14 test của project `perf` đạt 10/10.
+- **Vế (c):** FPS thấp nhất 57,4–59,6 ở mọi lượt. Cả 10 lượt trình duyệt nhận 120 khung/s (rAF/s trung vị 120, ít nhất 115), game vẽ cách một khung.
+  - Khoảng rAF dài nhất trong cửa sổ đo: 17–45 ms.
+  - Chỉ 1 lần khựng chung ≥ 40 ms (lượt 2, 45 ms ở cả hai trang).
+  - Không có lần đứng hình 0,2–1 s nào như ngày 23/12. Vì không có mã nào sửa vế này, kết quả chỉ cho biết lần này không gặp, chưa chứng minh nguyên nhân đã hết.
+  - Tra nhật ký Windows của máy đo (14 ngày): chỉ có một báo cáo GPU treo (`LiveKernelEvent 141`, dump 14/12 lúc 09:19), không có báo cáo nào vào ngày 23/12. Máy này từng treo GPU ít nhất một lần, nhưng không có bằng chứng nối việc đó với các lần đứng hình ngày 23/12.
+- **Vế (d):**
+  - A (của mình) lớn nhất 11 hoặc 22 px, không lượt nào chạm 33 px.
+  - B (người khác) lớn nhất 21,6–30,8 px, p95 18–24 px.
+  - Biên tới ngưỡng 33 px nhỏ nhất là 2,2 px.
+- **Đồng hồ vẽ (`interp.renderClock`, cả lượt):** `holds` 0–1 lần mỗi trang, `holdMs` ≤ 5 ms; `brakeMs` 99–406 ms; `jumps` 0 ở mọi lượt; `anchors` 1 mỗi trang.
+- **Mẫu theo công thức cũ (`targetTick`):**
+  - Ở trang B, 5/10 lượt có 1 mẫu ngoài 70–130 ms (lượt 2, 3, 4, 6, 7), nhỏ nhất 59,7 ms. Nếu vẫn dùng công thức cũ thì loạt này chỉ được 5/10, trùng số của đội dev (5/10).
+  - Ở trang A, lượt 6 có 2 mẫu và lượt 7 có 1 mẫu.
+- **Số 5.6.1:**
+  - Frame cạn dữ liệu 0 và mẫu âm 0 ở cả 10 lượt (cả hai nay là 0 theo thiết kế).
+  - Frame bị loại trong cửa sổ đo: 0.
+  - Lệch lúc nhảy/rơi: A 30,8–59,0 px, B 53,9–85,4 px.
+  - NT1-25 theo tick: 0 tick ở 10/10.
+- **@sla × 10** (QA / đội dev):
+  - Mọi ngưỡng đạt 10/10: NT1-15 19,4–36,4 ms; NT1-17 220 / 110 px/s, đỉnh nhảy lệch 0 px; NT1-19 663,9–747,0 ms, chậm nhất trong 20 lượt 712,8–739,1 ms.
+  - NT1-22 −10–33 / 4–34 ms; NT1-25 2,7–45,3 ms; NT1-29 30–101 ms; NT1-30 đóng tab 17–61 ms; NT1-51 (b) 3–28 ms; D-26 5–51 / 4–44 ms; NT1-33 38,5–58,8 ms; NT1-35 0 ms; P1-42 0 lần.
+- **Ý kiến về vế (a):**
+  - Vế (a) không còn là phép kiểm nghiệm thu độc lập. `RenderClock` kẹp mẫu trong 75–125 ms theo cấu trúc (A-385), nên vế (a) luôn đạt; "frame cạn dữ liệu" cũng thành 0 theo thiết kế.
+  - Thông tin thật nay nằm ở các bộ đếm của đồng hồ vẽ (`holds`/`holdMs` cho biết bao lâu đứng chờ dữ liệu, `brakeMs` bao lâu phải hãm, `jumps` có nhảy trần không) và ở mẫu theo công thức cũ (dữ liệu tới muộn bao nhiêu).
+  - Đề nghị GĐ2 bỏ vế (a) khỏi cổng, thay bằng hai ngưỡng do trưởng dự án đặt:
+    - (1) thời gian đứng ở sàn (`holdMs`) và số lần nhảy trần (`jumps`) trong cửa sổ 2 phút;
+    - (2) độ muộn của snapshot so với nhịp 50 ms, đo ở trang (p99, lớn nhất), để vẫn bắt được mạng hoặc server gửi theo đợt.
+  - Vế (b), (c), (d) vẫn đo độc lập, giữ nguyên.
+- File: `D:\dw-qa\g2-perf-run{1..10}.log`, `g2-perf-run{1..10}-perf-summary.json`, `g2-perf-x10.json`, `g2-perf-x10.txt`, `g2-perf-summary.txt`, `g2-perf-cpu.csv`.
+
+## K3. NT1-01, checklist 5.6 và QA-P1-17 trên clone sạch `g2b`
+
+**NT1-01: ĐẠT.** `qa/tools/g1-demo.ps1 -Repo D:\dw-qa\g2b -Commit 01ab1ed -DbName dragonworld_demo2`, sai khác như mục 13 dòng 1 (`-p dwqa`, `.env` tạo trước, DB mới):
+
+- compose 2,4 s;
+- install 32,7 s (store pnpm ấm);
+- bootstrap 14,7 s (migrate + seed trên DB trống);
+- `pnpm dev` sẵn sàng sau 23,9 s, `server.listening` 2 lần do watch khởi động lại;
+- 0 dòng log mức ≥ 40.
+
+**Checklist 5.6: ĐẠT 5/5** (`g1-checklist.mjs --only check`, ảnh `D:\dw-qa\g2b-shots2\`): logo và nền; đăng ký → Tạo nhân vật; 3 nhân vật 3 tộc, đủ hai giới tính; nhân vật thứ 4 bị chặn ("Bạn đã có đủ số nhân vật tối đa…", danh sách vẫn 3); xoá chỉ bật khi nhập đúng tên; tạo lại cùng tên được. Lần chạy đầu báo lỗi ở mục thứ 4 vì script đọc danh sách lúc màn còn "Đang tải" (lỗi script QA, đã sửa); thông báo lỗi giới hạn ở lần đó vẫn đúng.
+
+**QA-P1-17: ĐÃ SỬA** (`qa/tools/g2-seed.ps1`, `pnpm dev` của demo đang chạy):
+
+| Bước | Mã | Thông báo chính | Server đang chạy |
+|---|---|---|---|
+| `pnpm db:seed`, client khớp | 0 (8,7 s) | "Prisma Client đã khớp prisma/schema.prisma và prisma 6.19.3: bỏ qua prisma generate." | `/health` 200; watch khởi động lại server 1 lần |
+| `pnpm bootstrap`, client khớp | 0 (10,6 s) | như trên; ".env giữ nguyên"; "Xong." | 200; khởi động lại 1 lần |
+| `pnpm db:seed`, client lệch (QA thêm 1 dòng chú thích vào `schema.prisma` của clone QA) | 1 (8,1 s) | "Chạy prisma generate vì schema.prisma đã đổi từ lần generate trước." → `EPERM` → "LỖI: prisma generate không ghi được file engine của Prisma (EPERM/EBUSY). Nguyên nhân: server đang chạy (pnpm dev hoặc node dist/main.js) giữ file engine của Prisma. Cách sửa: dừng pnpm dev (Ctrl+C) rồi chạy lại lệnh vừa chạy" | 200 |
+| `pnpm bootstrap`, client lệch | 1 (10,4 s) | như trên, kèm "LỖI: Seed thất bại" và gợi ý của bootstrap nay nói rõ dừng `pnpm dev` khi lỗi là `EPERM`/`EBUSY` | 200 |
+| Trả `schema.prisma` về bản gốc, `pnpm db:seed` khi dev còn chạy | 0 | "đã khớp", lần generate hỏng không làm hỏng client đã sinh | 200 |
+| Dừng `pnpm dev`, `pnpm db:seed` | 0 | "đã khớp" | — |
+
+- Tác dụng phụ đội dev đã ghi vẫn còn: mỗi lần `db:seed` hoặc `bootstrap` build lại `@dw/shared`, nên server của `pnpm dev` tự khởi động lại 1 lần và người đang chơi bị ngắt. README đã ghi điều này. QA không coi là lỗi.
+- Sau khi trả file, `git status` của `g2b` chỉ còn hai file QA chép vào.
+- Log: `D:\dw-qa\g2b-seed-*.log`, `g2b-seed.json`, `g2b-demo-*.log`, `g2b-demo.json`.
+
+## K4. NT1-05 – gate `pnpm test` × 3
+
+`qa/tools/e2e-runs.ps1 -Runs 3 -Workers 0 -Script test` trên `g2`, 26/12, máy không chạy việc nặng nào khác. Mỗi lượt có unit 2 528 đạt (shared 524 + 1 bỏ qua, client 1 020, server 613, load-bot 115, tools 256), integration 265 đạt, độ phủ physics 100 % (314/314) và auth 96,66 % (1 219/1 261).
+
+| Lượt | Giờ (UTC+7) | Mã | Tổng | Playwright | WebKit | CPU tb / ≥ 90 % |
+|---|---|---|---|---|---|---|
+| 1 | 08:09–08:46 | 0 | 37,5 phút | 191 đạt, 7 bỏ qua | 61 đạt | 71 % / 49 % mẫu |
+| 2 | 08:46–09:20 | 0 | 34,1 phút | 191 đạt, 7 bỏ qua | 61 đạt | 72 % / 51 % |
+| 3 | 09:20–09:54 | **1** | 33,5 phút | 190 đạt, 7 bỏ qua, **1 hỏng** | 60 đạt, 1 hỏng | 70 % / 44 % |
+
+- **NT1-05: KHÔNG ĐẠT theo quy tắc hiện hành** (ROADMAP: "chạy `pnpm test` 3 lần liên tiếp: 3/3 pass"). QA không thử lại và không đổi cách tính.
+- **Test hỏng:** `[webkit] settings.spec.ts:241`, lỗi `browserContext.newPage: Target page, context or browser has been closed`.
+  - Lỗi xảy ra **trước khi trang nạp mã game**. Trace: bước "Create page" của fixture `page` chờ 2 451 ms rồi báo trang bị đóng; thân test chưa chạy; hai file `*.network` trong trace đều rỗng.
+  - Lúc đó Chromium và Firefox đã chạy xong, chỉ còn một worker WebKit. Test WebKit ngay trước và ngay sau đều đạt.
+  - Nhật ký ứng dụng của Windows không có bản ghi tiến trình WebKit chết vào giờ đó, nên QA không có thêm bằng chứng về module gây lỗi. Các dịch vụ Nahimic vẫn chạy.
+- **Tần suất:** 1/3 lượt của QA và 1/4 lượt của đội dev trên cùng mã, tức 2/7. Với tần suất đó, xác suất 3 lượt liên tiếp đều xanh chỉ khoảng 36 %.
+- **Ý kiến của QA về cách tính lượt đỏ do WebKit** (trưởng dự án quyết):
+  - Đây là lỗi của trình duyệt thử trên máy này, không phải lỗi của game: dấu hiệu trùng với lần của đội dev, và trang chưa tải byte nào của dự án.
+  - QA vẫn không đề nghị thêm thử lại vào gate, vì thử lại sẽ che cả lỗi thật.
+  - Đề nghị luật hẹp: một lượt chỉ được coi là "không tính" (không xanh, không đỏ) khi đủ cả ba điều: (1) test hỏng duy nhất thuộc WebKit, (2) lỗi ở `newPage`/`newContext` trước thân test, (3) trace không có request mạng nào. Lượt đó phải chạy lại nguyên cả gate và ghi vào báo cáo. Theo luật này QA có 2 lượt xanh và 1 lượt không tính, còn thiếu 1 lượt.
+  - Cách bền hơn là chạy gate WebKit trên máy khác hoặc CI không có phần mềm âm thanh đó.
+- **Ý kiến về lịch gate mới (A-387): không che lỗi thật, nên chấp nhận.**
+  - QA đếm trong log: 4 test NT1-30 mất mạng vẫn chạy đủ ở `chromium-net` và `firefox-net`, 2 test ở `webkit`. Không test nào bị sót; ngưỡng và `retries: 0` giữ nguyên.
+  - Điểm yếu cũ đã sửa: lượt có welcome muộn không còn được tính là "server bận" khi ping bình thường.
+  - Phép đo độc lập qua proxy (K1) cũng cho 10/10 ở mốc 5 s.
+  - Điều gate không còn cho biết là nối lại khi máy quá tải: đội dev từng đo biên chỉ còn 0,53 s ở CPU 100 %. Đây là giới hạn cần nhớ, không phải lỗi bị giấu.
+- File: `D:\dw-qa\g2-test-run{1,2,3}.log`, `g2-test-summary.txt`, `g2-test-cpu.csv`, trace ở `D:\dw-qa\g2-test-run3-test-results\`.
+
+## K5. Tải NT1-38 và NT1-37
+
+`qa/tools/g1-load.ps1 -Repo D:\dw-qa\g2 -Label g2` (đúng hai lệnh README), 26/12, mỗi tiêu chí 1 lượt 300 s. Log server của cả hai lượt: 0 dòng mức ≥ 40.
+
+| Số đo | NT1-38 (20 bot, desktop) | `ba99c01` | NT1-37 (30 bot, mobile giả lập) | `ba99c01` |
+|---|---|---|---|---|
+| Mã thoát / `criteria` | 0 / **pass** | 0 / pass | 0 / **pass** | 0 / pass |
+| Tick Hz (cửa sổ 10 s) | 19,92–20,04 | 19,92–20,06 | 19,94–20,04 | 19,93–20,07 |
+| Tick > 25 ms | 0 / 6 000 | 0 / 6 001 | 0 / 6 000 | 0 / 6 000 |
+| tickMs p50 / p95 / p99, trung vị (lớn nhất) | 1,42 / 4,84 / 6,13 (1,65 / 5,78 / 9,70) ms | 1,68 / 5,69 / 6,87 | 1,83 / 2,99 / 3,92 (1,98 / 3,73 / 6,51) ms | 1,50 / 2,57 / 3,18 |
+| Byte xuống / lên mỗi client (server) | 6 637 / 771 B/s | 6 643 / 771 | 8 085 / 771 B/s | 8 529 / 771 |
+| **FPS trình quan sát: nhỏ nhất / p05 / trung bình** | **57,1** / 59,1 / 59,9 (ngưỡng ≥ 55) | 99,7 | **46,9** / 57,6 / 59,3 (ngưỡng ≥ 30) | 84,9 |
+| **(d) lệch người khác: lớn nhất / p95** | 21,7 / 18,4 px | 31,1 / 18,9 | **32,4** / 22,1 px (ngưỡng D-01: 33) | 30,8 / 22,1 |
+| Người chơi khác trong khung (trung vị) | 20 | 20 | 30 | 30 |
+| Bot ngắt / lỗi kết nối / event `error` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `inputQueueDepthP95` | 1 | 1 | 2 (mục info) | 2 |
+| Mẫu trễ theo công thức cũ ngoài 70–130 ms | 0 (nhỏ nhất 72,1 ms) | — | 16 (nhỏ nhất 40,0 ms) | — |
+
+- **NT1-38, NT1-37: ĐẠT.** Cách vẽ người khác mới (D-54) không làm hỏng tiêu chí nào.
+- **FPS thấp hơn lần trước nhiều khả năng do nhịp màn hình, không phải do mã mới.** Lần này FPS trung vị đúng 60, khớp với kiểu trình duyệt nhận 120 khung/s và game vẽ cách một khung (như cả 10 lượt perf ở K2; màn hình đang ở 120 Hz). Lần trước game vẽ khoảng 100 FPS. QA không có số rAF của trình quan sát để khẳng định. Hệ quả là biên FPS của NT1-38 chỉ còn 2,1 FPS.
+- **Biên (d) ở 30 bot rất mỏng: 32,4 px trên ngưỡng 33 px**, nhưng 0 mẫu vượt trong 401 893 mẫu. Số này không thuộc cổng của NT1-37; Code cũng từng đo 32,4 px trên mã cũ, nên không phải lùi bước do D-54.
+- 16 mẫu ngoài khoảng của công thức cũ ở lượt 30 bot cho thấy snapshot có lúc tới dồn dưới tải, và đồng hồ vẽ đã che được phần này. Vế (a) mới không thấy điều đó, đúng như ý kiến ở K2.
+- Lượt tải đầu tiên hôm nay dừng ở bước chuẩn bị (mã 2, chưa có số đo): `g2` dùng chung DB với `g1` nên tài khoản quan sát có mật khẩu khác. QA cấp DB mới `dragonworld_g2` cho `g2` rồi chạy lại. Đây là lỗi môi trường QA; công cụ báo đúng nguyên nhân.
+- File: `D:\dw-qa\g2\load-results\2026-12-26T03-*.json`, `g2-load-dev.log`, `g2-load-summary.txt`; lượt dừng sớm ở `D:\dw-qa\g2-load-aborted\`.
+
+## K6. Hồi quy phần nối lại và retest
+
+Server bản build của `g2`, client thật trên Chromium, script mới `qa/tools/g2-net.ps1` + `qa/e2e/g2-net.mjs`. Mỗi phép 1 lượt, 26/12.
+
+| Phép thử | Kết quả | Số đo |
+|---|---|---|
+| **TC-P1-NET-01**: Ctrl+C thật, bật lại server sau 10 s, hai client A và B | **Đạt** | Mã thoát 0, `shutdown.complete` sau 794 ms, `unsaved: 0`. A vào lại sau 23,9 s, B sau 24,7 s, `resumed: false` (đúng), lệch 0 px, vẫn thấy nhau. Mỗi client thử 5 lần: 1,6; 3,1–3,4; 5,6–5,9; 8,4–8,5; 23,1–23,7 s |
+| **TC-P1-NET-08**: `taskkill /F`, server chết 2 phút | **Đạt** | Mỗi client thử 13 lần trong 134 s, nhiều nhất **7 lần trong 60 s bất kỳ** (giới hạn 8). 4 lần trong 8,5 s đầu, sau đó cách nhau 12,7–15,1 s. 0 lần `RATE_LIMITED`. Tự vào lại khi server lên, lệch 0 px, thấy nhau |
+| **Màn lỗi `INTERNAL`** (dừng Redis của QA rồi bấm "Vào game") | **Đạt** | Server từ chối đúng 5 lần với `INTERNAL`; `game-error` hiện **8,4 s** sau lần kết nối đầu (tài liệu: 8–8,5 s), 9,8 s sau lúc bấm; nội dung "Máy chủ đang gặp sự cố, vui lòng thử lại sau." (ảnh 15) |
+| **QA-P1-14**: phản hồi refresh trễ 17 s | **Vẫn đạt** | Client chờ 17,3 s, nhận 200, ở lại game |
+| **QA-P1-14**: mất hẳn phản hồi sau khi server xoay token | **Vẫn đạt** | Thử lại sau 5,1 s → 401 → màn Đăng nhập "Phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại.", không có "Máy chủ đang gặp sự cố" |
+| **QA-P1-15**: joystick khi ô chat còn focus | **Vẫn đạt** | Đi 314 px khi ô chat có focus, 314 px khi đã bỏ focus (ảnh 14) |
+
+- Mốc 8,4 s của màn `INTERNAL` nghĩa là server chỉ cần trục trặc khoảng 8 s lúc người chơi bấm vào game là màn lỗi hiện (trước là 15–20 s). Màn này có nút Thử lại nên QA không coi là lỗi; nêu để trưởng dự án biết.
+- Lần chạy NET-01 đầu tiên không đăng nhập được, vì 50 lần đăng nhập của bot tải còn tính vào giới hạn theo IP (README có ghi). QA nới giới hạn cho server của phép thử rồi chạy lại.
+- File: `D:\dw-qa\g2-net-{restart,down120,internal}.json` và `-orchestrator.json`, `g2-net-srv-*.log`, `m4-refresh-ui-g2delay17.json`, `m4-refresh-ui-g2drop1.json`, `g2-cgu4.json`.
+
+## K7. Kết luận vòng kiểm lại
+
+**KHÔNG ĐẠT theo quy tắc hiện hành: 50/51.** Tiêu chí duy nhất chưa đạt là NT1-05: gate cần 3/3 lượt liên tiếp xanh, QA được 2/3. Lượt đỏ là do WebKit chết lúc tạo trang, trước khi nạp mã game. QA không tìm thấy lỗi nào của game còn mở.
+
+| Tiêu chí | `ba99c01` | `01ab1ed` | Ghi chú |
+|---|---|---|---|
+| NT1-30 | Không đạt (4/8) | **Đạt** (10/10 ở mốc 5 s) | K1 |
+| NT1-23 | Không đạt (8/10) | **Đạt** (10/10) | K2; vế (c) chưa có sửa mã, xem dưới |
+| NT1-05 | Đạt (3/3) | **Không đạt** (2/3) | K4; lỗi môi trường WebKit |
+| 48 tiêu chí còn lại | Đạt | Đạt | Xem phạm vi dưới |
+
+**Trạng thái lỗi**
+
+| Mã | Mức | Trạng thái |
+|---|---|---|
+| QA-P1-14 | Minor | Đã đóng, retest vẫn đạt |
+| QA-P1-15 | Minor | Đã đóng, retest vẫn đạt |
+| QA-P1-16 (NT1-30) | Major | **Đóng**: 10/10 qua proxy của QA |
+| QA-P1-17 (bootstrap/seed khi server chạy) | Minor | **Đóng**: chạy được, nhánh phải sinh lại báo rõ cách sửa |
+| QA-P1-18 (NT1-23) | Major | **Đóng theo tiêu chí** (10/10). Vế (c) là rủi ro còn lại |
+
+Lỗi mới của dự án: 0 Blocker, 0 Major, 0 Minor.
+
+**Phạm vi kiểm lại**
+
+- **Đo trực tiếp trên `01ab1ed`:** NT1-01, 03, 04, 05, 06, 14, 15, 17, 19, 22, 23, 24, 25, 29, 30, 31 (NET-01), 33, 35, 37, 38, 39, 40, 43, 44, 45, 46, 51.
+- **Qua gate trên `01ab1ed`** (hai lượt xanh đủ mọi test, lượt 3 chỉ hỏng một test WebKit): các tiêu chí còn lại.
+- **Phần kiểm tay giữ kết quả trên `ba99c01`, không chạy lại:**
+  - NT1-02: chạy bản build từ thư mục trống;
+  - NT1-31: PostgreSQL chết rồi Ctrl+C (NET-11);
+  - NT1-41: `pnpm seed:bots` khi server đang chạy;
+  - âm thanh khi qua cổng (mục 8.2).
+  - Lý do: mã nguồn `apps/server/src` không đổi giữa hai commit, chỉ `package.json` đổi script `db:seed`.
+- **NT1-05, vế Docker tắt:** container QA dừng, Docker engine vẫn chạy. `pnpm test:e2e` thoát mã 1 sau 23,3 s với "prisma migrate deploy thất bại (Docker đã chạy chưa?)"; `pnpm test:unit` trên clone sạch `g2b` xanh (2 528 đạt, 1 bỏ qua).
+- **Bundle:** `pnpm scan:bundle` mã 0 (8 file, 2 245 868 byte); script quét riêng của QA không thấy gì.
+- **Line ending:** 1 243 file `i/lf`, 184 `-text`, 0 CRLF. **Bản quyền:** `pnpm lint` quét 1 428 file, 0 kết quả; lint 0 lỗi, 9 cảnh báo `max-lines`.
+
+**Rủi ro còn lại, để trưởng dự án biết**
+
+1. **NT1-23 vế (c) có thể trượt lại.** Chưa có mã nào sửa vế này. Trên mã đã có D-54, tính cả đội dev và QA, vế (c) trượt 2 trong 29 lượt. Với tần suất đó, một loạt 10 lượt sạch chỉ có xác suất khoảng 49 %, nên 10/10 lần này chưa chứng minh là đã hết. Nếu trượt lại, phép đối chứng trang trống đã viết sẵn (`qa/e2e/g2-raf-control.mjs`) sẽ cho biết nguyên nhân nằm trong hay ngoài game.
+   - Ý kiến của QA nếu xác nhận là do ngoài game: vẫn giữ ngưỡng, nhưng cố định máy đo và nhịp màn hình trước khi đo. Không loại mẫu bằng tay.
+2. **NT1-05 phụ thuộc may rủi trên máy này** (2/7 lượt đỏ vì WebKit). Xem đề nghị ở K4.
+3. **Biên mỏng dưới tải:** độ lệch (d) 32,4/33 px ở 30 bot; FPS 57,1/55 ở 20 bot khi màn hình chạy 120 Hz.
+4. **Vế (a) của NT1-23 không còn là phép kiểm độc lập** (K2). Nên thay ở GĐ2.
+
+**Việc cần trưởng dự án quyết**
+
+1. Cách tính lượt gate đỏ do WebKit (K4). Nếu chấp nhận luật "không tính" của QA thì chỉ cần thêm 1 lượt gate xanh là NT1-05 đạt và GĐ1 đủ 51/51.
+2. Cách xử lý nếu vế (c) trượt lại do ngoài game.
+
+**Dọn dẹp:** không còn tiến trình hay cổng nào của QA; ba container `dwqa-*` đã dừng, volume giữ nguyên. QA không đụng `dragonworld-*` và `dna-erp-be-postgres-test-1`. Clone `g2`, `g2b` giữ lại để chạy thêm lượt gate nếu cần. QA không commit.
+
+**File QA thay đổi trong vòng này:** `docs/qa/P1-ACCEPTANCE.md`, `docs/qa/TEST_PLAN.md` (0.6), ảnh 14 và 15 trong `docs/qa/screens/p1-acceptance/`; script mới `qa/tools/g2-net.ps1`, `g2-seed.ps1`, `g2-cgu4.ps1`, `qa/e2e/g2-net.mjs`, `g2-raf-control.mjs`; script sửa `qa/tools/e2e-runs.ps1`, `g1-cut.ps1`, `g1-demo.ps1`, `g1-load.ps1`, `perf-summarize.mjs`, `qa/e2e/g1-checklist.mjs`, `g1-cut.mjs`. Không cần thêm phụ thuộc.

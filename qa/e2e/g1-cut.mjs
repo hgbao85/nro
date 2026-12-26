@@ -36,8 +36,11 @@ try {
     const lost = tl.find((x) => x.connection !== 'active');
     const res = { rep: r, cutMs: CUT, ok, lostAfterCutMs: lost ? lost.t - cut.at : null, activeAfterCutMs: back ? back.t - cut.at : null, activeAfterCutEndMs: back ? back.t - cut.at - CUT : null, resumed: back?.resumed ?? null, wsOpened: ws.length - wsBefore, wsAttemptsMsAfterCut: ws.slice(wsBefore).map((t) => t - cut.at), states: tl.map((x) => `${x.t - cut.at}:${x.connection}${x.resumed === null ? '' : x.resumed ? '/resumed' : '/new'}`) };
     runs.push(res);
-    console.log(`lượt ${r}: nối lại ${ok ? 'được' : 'KHÔNG'} sau ${res.activeAfterCutMs} ms từ lúc cắt (${res.activeAfterCutEndMs} ms sau khi hết cắt), resumed=${res.resumed}, websocket mở ${res.wsOpened} lần lúc ${JSON.stringify(res.wsAttemptsMsAfterCut)} ms; ${res.states.join(' → ')}`);
+    res.graceMarginMs = res.activeAfterCutMs === null ? null : 10_000 - res.activeAfterCutMs; // server thấy mất kết nối ngay lúc cắt
+    console.log(`lượt ${r}: nối lại ${ok ? 'được' : 'KHÔNG'} sau ${res.activeAfterCutMs} ms từ lúc cắt (${res.activeAfterCutEndMs} ms sau khi hết cắt, biên grace ${res.graceMarginMs} ms), resumed=${res.resumed}, websocket mở ${res.wsOpened} lần lúc ${JSON.stringify(res.wsAttemptsMsAfterCut)} ms; ${res.states.join(' → ')}`);
     if (!ok) break;
   }
 } finally { await browser.close(); }
+const act = runs.map((x) => x.activeAfterCutMs).filter((x) => x !== null);
+console.log(`TỔNG cắt ${CUT} ms: ${runs.length} lượt, resumed ${runs.filter((x) => x.resumed === true).length}/${runs.length}, vào lại ${Math.min(...act)}–${Math.max(...act)} ms, biên grace nhỏ nhất ${10_000 - Math.max(...act)} ms`);
 writeFileSync(opt('--out', 'g1-cut.json'), JSON.stringify(runs, null, 2));

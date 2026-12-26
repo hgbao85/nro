@@ -61,7 +61,7 @@ try {
       await page.getByTestId('char-create-name').fill('QaThuTu' + uid().slice(0, 3)); await page.getByTestId('char-create-submit').click();
       const err = await page.getByTestId('char-create-error').textContent({ timeout: 10_000 }).catch(() => null);
       await shot(page, 'fourth_character_error');
-      const after = await (async () => { await page.goto(CLIENT + '/'); await page.getByTestId('char-select-screen').waitFor({ timeout: 30_000 }); return names(page); })();
+      const after = await (async () => { await page.goto(CLIENT + '/'); await page.getByTestId('char-select-screen').waitFor({ timeout: 30_000 }); await page.getByTestId('char-slots').waitFor({ timeout: 30_000 }); return names(page); })();
       blocked = err !== null && after.length === 3; fourth = `nút bấm được, gửi tạo thứ 4 → lỗi "${err}"; danh sách sau đó ${JSON.stringify(after)}`;
     } else if (createBtn?.vis) { fourth = 'nút hiện nhưng bị khoá'; blocked = true; }
     await shot(page, 'fourth_character');

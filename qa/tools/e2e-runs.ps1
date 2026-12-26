@@ -35,6 +35,8 @@ try {
     $c = node qa/tools/cpu-log.mjs --summary $cpu --from $start --to $end
     "$i;$start;$end;$code;$c" | Out-File -Append -Encoding utf8 $summary
     if ($SaveFile -and (Test-Path $SaveFile)) { Copy-Item $SaveFile (Join-Path $LogDir ("$Label-run$i-" + (Split-Path $SaveFile -Leaf))) -Force }
+    # lượt đỏ: giữ test-results (trace, ảnh, error-context) trước khi lượt sau xoá thư mục này
+    if ($code -ne 0 -and (Test-Path 'test-results')) { Copy-Item 'test-results' (Join-Path $LogDir "$Label-run$i-test-results") -Recurse -Force }
     Write-Host "lượt $i xong, exit $code, CPU $c"
   }
 } finally {
