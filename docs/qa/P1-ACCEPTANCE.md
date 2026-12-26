@@ -1,4 +1,4 @@
-KẾT LUẬN KIỂM LẠI GĐ1 (QA, commit `01ab1ed`, 26/12): KHÔNG ĐẠT theo quy tắc hiện hành – 50/51 tiêu chí Đạt; chỉ còn NT1-05 (gate xanh 2/3 lượt, lượt 3 đỏ do WebKit chết lúc tạo trang, trước khi nạp mã game). Không còn lỗi mở của dự án: 0 Blocker, 0 Major, 0 Minor; QA-P1-16, QA-P1-17, QA-P1-18 đã đóng. Chi tiết: mục K1–K7 cuối file.
+KẾT LUẬN KIỂM LẠI GĐ1 (QA, commit `01ab1ed`, 26/12): ĐẠT – 51/51 tiêu chí. NT1-05 đạt theo quyết định của người dùng ngày 26/12: lượt gate đỏ do WebKit chết trước khi nạp mã game không tính, đã chạy bù một lượt xanh (3 lượt xanh, 1 lượt không tính). Lỗi mở của dự án: 0 Blocker, 0 Major, 0 Minor; QA-P1-16, QA-P1-17, QA-P1-18 đã đóng. Rủi ro còn lại ở mục K7.
 
 Kết luận lần trước, giữ để đối chiếu: KẾT LUẬN NGHIỆM THU GĐ1 (QA, commit `ba99c01`): KHÔNG ĐẠT – 49/51 tiêu chí Đạt, NT1-23 và NT1-30 Không đạt; lỗi mới: 0 Blocker, 2 Major (QA-P1-16, QA-P1-18), 1 Minor (QA-P1-17). QA-P1-14 và QA-P1-15 đã sửa.
 
@@ -551,25 +551,28 @@ Cách đo như mục 9.1 (`qa/tools/g1-cut.ps1 -CutList 3000,5000,7000,9000 -Rep
 |---|---|---|---|---|---|---|
 | 1 | 08:09–08:46 | 0 | 37,5 phút | 191 đạt, 7 bỏ qua | 61 đạt | 71 % / 49 % mẫu |
 | 2 | 08:46–09:20 | 0 | 34,1 phút | 191 đạt, 7 bỏ qua | 61 đạt | 72 % / 51 % |
-| 3 | 09:20–09:54 | **1** | 33,5 phút | 190 đạt, 7 bỏ qua, **1 hỏng** | 60 đạt, 1 hỏng | 70 % / 44 % |
+| 3 (không tính) | 09:20–09:54 | **1** | 33,5 phút | 190 đạt, 7 bỏ qua, **1 hỏng** | 60 đạt, 1 hỏng | 70 % / 44 % |
+| 4 (chạy bù) | 10:43–11:16 | 0 | 33,2 phút | 191 đạt, 7 bỏ qua | 61 đạt | 67 % / 47 % |
 
-- **NT1-05: KHÔNG ĐẠT theo quy tắc hiện hành** (ROADMAP: "chạy `pnpm test` 3 lần liên tiếp: 3/3 pass"). QA không thử lại và không đổi cách tính.
+- **NT1-05: ĐẠT theo quyết định của người dùng ngày 26/12** ("Không tính, chạy bù"): lượt 3 không tính, lượt 4 chạy bù nguyên cả gate trên cùng mã và xanh, nên có 3 lượt xanh 1, 2, 4.
+  - Nếu đọc sát câu chữ ROADMAP ("3 lần liên tiếp: 3/3 pass") thì chuỗi 1–2–3 không đạt; đó là kết luận QA đã báo trước khi có quyết định.
+  - Quyết định này chưa có trong DECISIONS và ROADMAP. Đề nghị Prompt ghi thành D-xx kèm luật hẹp bên dưới, để các lượt sau tính giống nhau.
 - **Test hỏng:** `[webkit] settings.spec.ts:241`, lỗi `browserContext.newPage: Target page, context or browser has been closed`.
   - Lỗi xảy ra **trước khi trang nạp mã game**. Trace: bước "Create page" của fixture `page` chờ 2 451 ms rồi báo trang bị đóng; thân test chưa chạy; hai file `*.network` trong trace đều rỗng.
   - Lúc đó Chromium và Firefox đã chạy xong, chỉ còn một worker WebKit. Test WebKit ngay trước và ngay sau đều đạt.
   - Nhật ký ứng dụng của Windows không có bản ghi tiến trình WebKit chết vào giờ đó, nên QA không có thêm bằng chứng về module gây lỗi. Các dịch vụ Nahimic vẫn chạy.
-- **Tần suất:** 1/3 lượt của QA và 1/4 lượt của đội dev trên cùng mã, tức 2/7. Với tần suất đó, xác suất 3 lượt liên tiếp đều xanh chỉ khoảng 36 %.
-- **Ý kiến của QA về cách tính lượt đỏ do WebKit** (trưởng dự án quyết):
+- **Tần suất:** 1/4 lượt của QA và 1/4 lượt của đội dev trên cùng mã, tức 2/8. Với tần suất đó, xác suất 3 lượt liên tiếp đều xanh chỉ khoảng 42 %.
+- **Luật hẹp QA đề nghị cho lượt đỏ do WebKit** (người dùng đã chấp nhận hướng này ngày 26/12):
   - Đây là lỗi của trình duyệt thử trên máy này, không phải lỗi của game: dấu hiệu trùng với lần của đội dev, và trang chưa tải byte nào của dự án.
   - QA vẫn không đề nghị thêm thử lại vào gate, vì thử lại sẽ che cả lỗi thật.
-  - Đề nghị luật hẹp: một lượt chỉ được coi là "không tính" (không xanh, không đỏ) khi đủ cả ba điều: (1) test hỏng duy nhất thuộc WebKit, (2) lỗi ở `newPage`/`newContext` trước thân test, (3) trace không có request mạng nào. Lượt đó phải chạy lại nguyên cả gate và ghi vào báo cáo. Theo luật này QA có 2 lượt xanh và 1 lượt không tính, còn thiếu 1 lượt.
+  - Đề nghị luật hẹp: một lượt chỉ được coi là "không tính" (không xanh, không đỏ) khi đủ cả ba điều: (1) test hỏng duy nhất thuộc WebKit, (2) lỗi ở `newPage`/`newContext` trước thân test, (3) trace không có request mạng nào. Lượt đó phải chạy lại nguyên cả gate và ghi vào báo cáo. Lượt 3 đủ cả ba điều; lượt 4 là lượt chạy bù.
   - Cách bền hơn là chạy gate WebKit trên máy khác hoặc CI không có phần mềm âm thanh đó.
 - **Ý kiến về lịch gate mới (A-387): không che lỗi thật, nên chấp nhận.**
   - QA đếm trong log: 4 test NT1-30 mất mạng vẫn chạy đủ ở `chromium-net` và `firefox-net`, 2 test ở `webkit`. Không test nào bị sót; ngưỡng và `retries: 0` giữ nguyên.
   - Điểm yếu cũ đã sửa: lượt có welcome muộn không còn được tính là "server bận" khi ping bình thường.
   - Phép đo độc lập qua proxy (K1) cũng cho 10/10 ở mốc 5 s.
   - Điều gate không còn cho biết là nối lại khi máy quá tải: đội dev từng đo biên chỉ còn 0,53 s ở CPU 100 %. Đây là giới hạn cần nhớ, không phải lỗi bị giấu.
-- File: `D:\dw-qa\g2-test-run{1,2,3}.log`, `g2-test-summary.txt`, `g2-test-cpu.csv`, trace ở `D:\dw-qa\g2-test-run3-test-results\`.
+- File: `D:\dw-qa\g2-test-run{1,2,3}.log`, `g2-test4-run1.log`, `g2-test-summary.txt`, `g2-test4-summary.txt`, `g2-test-cpu.csv`, trace ở `D:\dw-qa\g2-test-run3-test-results\`.
 
 ## K5. Tải NT1-38 và NT1-37
 
@@ -615,13 +618,13 @@ Server bản build của `g2`, client thật trên Chromium, script mới `qa/to
 
 ## K7. Kết luận vòng kiểm lại
 
-**KHÔNG ĐẠT theo quy tắc hiện hành: 50/51.** Tiêu chí duy nhất chưa đạt là NT1-05: gate cần 3/3 lượt liên tiếp xanh, QA được 2/3. Lượt đỏ là do WebKit chết lúc tạo trang, trước khi nạp mã game. QA không tìm thấy lỗi nào của game còn mở.
+**ĐẠT: 51/51.** NT1-05 đạt sau khi người dùng quyết định không tính lượt gate đỏ do WebKit và QA chạy bù một lượt xanh (K4). QA không tìm thấy lỗi nào của game còn mở.
 
 | Tiêu chí | `ba99c01` | `01ab1ed` | Ghi chú |
 |---|---|---|---|
 | NT1-30 | Không đạt (4/8) | **Đạt** (10/10 ở mốc 5 s) | K1 |
 | NT1-23 | Không đạt (8/10) | **Đạt** (10/10) | K2; vế (c) chưa có sửa mã, xem dưới |
-| NT1-05 | Đạt (3/3) | **Không đạt** (2/3) | K4; lỗi môi trường WebKit |
+| NT1-05 | Đạt (3/3) | **Đạt** (3 lượt xanh, 1 lượt không tính) | K4; theo quyết định của người dùng ngày 26/12 |
 | 48 tiêu chí còn lại | Đạt | Đạt | Xem phạm vi dưới |
 
 **Trạng thái lỗi**
@@ -639,7 +642,7 @@ Lỗi mới của dự án: 0 Blocker, 0 Major, 0 Minor.
 **Phạm vi kiểm lại**
 
 - **Đo trực tiếp trên `01ab1ed`:** NT1-01, 03, 04, 05, 06, 14, 15, 17, 19, 22, 23, 24, 25, 29, 30, 31 (NET-01), 33, 35, 37, 38, 39, 40, 43, 44, 45, 46, 51.
-- **Qua gate trên `01ab1ed`** (hai lượt xanh đủ mọi test, lượt 3 chỉ hỏng một test WebKit): các tiêu chí còn lại.
+- **Qua gate trên `01ab1ed`** (ba lượt xanh đủ mọi test): các tiêu chí còn lại.
 - **Phần kiểm tay giữ kết quả trên `ba99c01`, không chạy lại:**
   - NT1-02: chạy bản build từ thư mục trống;
   - NT1-31: PostgreSQL chết rồi Ctrl+C (NET-11);
@@ -654,15 +657,15 @@ Lỗi mới của dự án: 0 Blocker, 0 Major, 0 Minor.
 
 1. **NT1-23 vế (c) có thể trượt lại.** Chưa có mã nào sửa vế này. Trên mã đã có D-54, tính cả đội dev và QA, vế (c) trượt 2 trong 29 lượt. Với tần suất đó, một loạt 10 lượt sạch chỉ có xác suất khoảng 49 %, nên 10/10 lần này chưa chứng minh là đã hết. Nếu trượt lại, phép đối chứng trang trống đã viết sẵn (`qa/e2e/g2-raf-control.mjs`) sẽ cho biết nguyên nhân nằm trong hay ngoài game.
    - Ý kiến của QA nếu xác nhận là do ngoài game: vẫn giữ ngưỡng, nhưng cố định máy đo và nhịp màn hình trước khi đo. Không loại mẫu bằng tay.
-2. **NT1-05 phụ thuộc may rủi trên máy này** (2/7 lượt đỏ vì WebKit). Xem đề nghị ở K4.
+2. **WebKit trên máy này vẫn có thể làm gate đỏ** (2/8 lượt). Các lượt sau cần áp dụng luật hẹp ở K4, hoặc chạy trên máy khác.
 3. **Biên mỏng dưới tải:** độ lệch (d) 32,4/33 px ở 30 bot; FPS 57,1/55 ở 20 bot khi màn hình chạy 120 Hz.
 4. **Vế (a) của NT1-23 không còn là phép kiểm độc lập** (K2). Nên thay ở GĐ2.
 
-**Việc cần trưởng dự án quyết**
+**Việc còn lại**
 
-1. Cách tính lượt gate đỏ do WebKit (K4). Nếu chấp nhận luật "không tính" của QA thì chỉ cần thêm 1 lượt gate xanh là NT1-05 đạt và GĐ1 đủ 51/51.
-2. Cách xử lý nếu vế (c) trượt lại do ngoài game.
+1. Prompt ghi quyết định về lượt gate đỏ do WebKit vào DECISIONS và ROADMAP (NT1-05).
+2. Trưởng dự án quyết cách xử lý nếu vế (c) trượt lại do ngoài game.
 
-**Dọn dẹp:** không còn tiến trình hay cổng nào của QA; ba container `dwqa-*` đã dừng, volume giữ nguyên. QA không đụng `dragonworld-*` và `dna-erp-be-postgres-test-1`. Clone `g2`, `g2b` giữ lại để chạy thêm lượt gate nếu cần. QA không commit.
+**Dọn dẹp:** không còn tiến trình hay cổng nào của QA; ba container `dwqa-*` đã dừng, volume giữ nguyên. QA không đụng `dragonworld-*` và `dna-erp-be-postgres-test-1`. Clone `g2`, `g2b` giữ lại. QA không commit.
 
 **File QA thay đổi trong vòng này:** `docs/qa/P1-ACCEPTANCE.md`, `docs/qa/TEST_PLAN.md` (0.6), ảnh 14 và 15 trong `docs/qa/screens/p1-acceptance/`; script mới `qa/tools/g2-net.ps1`, `g2-seed.ps1`, `g2-cgu4.ps1`, `qa/e2e/g2-net.mjs`, `g2-raf-control.mjs`; script sửa `qa/tools/e2e-runs.ps1`, `g1-cut.ps1`, `g1-demo.ps1`, `g1-load.ps1`, `perf-summarize.mjs`, `qa/e2e/g1-checklist.mjs`, `g1-cut.mjs`. Không cần thêm phụ thuộc.
