@@ -5,7 +5,7 @@
 | Phiên bản | 1.0 |
 | Ngày | 2026-11-27 |
 | Giai đoạn | GĐ0 (chỉ tài liệu) — kiến trúc áp dụng từ GĐ1 |
-| Căn cứ | [DECISIONS.md](DECISIONS.md) (D-01..D-56). Khi mâu thuẫn, DECISIONS.md đúng |
+| Căn cứ | [DECISIONS.md](DECISIONS.md) (D-01..D-57). Khi mâu thuẫn, DECISIONS.md đúng |
 | Liên quan | [MASTER_SPEC.md](MASTER_SPEC.md) · [PROTOCOL.md](PROTOCOL.md) · [DATABASE.md](DATABASE.md) · [ROADMAP.md](ROADMAP.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [ASSETS.md](ASSETS.md) · [LEGAL.md](LEGAL.md) |
 
 Cách đọc:

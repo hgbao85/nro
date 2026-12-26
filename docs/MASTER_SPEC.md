@@ -15,14 +15,14 @@ File này là **đặc tả chính thức** của Dragon World: giữ đủ mọ
 
 Ký hiệu dùng trong file:
 - **GĐx**: giai đoạn x trong [ROADMAP.md](ROADMAP.md) (GĐ0 tài liệu → GĐ9 tối ưu và vận hành).
-- **(D-xx)**: quyết định đã chốt trong [DECISIONS.md](DECISIONS.md). **(D-26..D-56)**: quyết định bổ sung đã được trưởng dự án duyệt, ghi ở mục 7 của DECISIONS.md.
+- **(D-xx)**: quyết định đã chốt trong [DECISIONS.md](DECISIONS.md). **(D-26..D-57)**: quyết định bổ sung đã được trưởng dự án duyệt, ghi ở mục 7 của DECISIONS.md.
 - **Nháp**: giá trị thiết kế sơ bộ, chốt lại ở giai đoạn ghi kèm; khi chốt phải cập nhật file này.
 
 Thứ tự ưu tiên khi các tài liệu mâu thuẫn: (1) [DECISIONS.md](DECISIONS.md); (2) [LEGAL.md](LEGAL.md) cho mọi vấn đề bản quyền; (3) file này (phạm vi) và các tài liệu chuyên đề (chi tiết). Mâu thuẫn giữa nhóm (3) phải báo trưởng dự án, không tự chọn một bên.
 
 | Tài liệu | Nội dung | Ai đọc trước khi làm |
 |---|---|---|
-| [DECISIONS.md](DECISIONS.md) | Toàn văn D-01..D-56 | Mọi người |
+| [DECISIONS.md](DECISIONS.md) | Toàn văn D-01..D-57 | Mọi người |
 | [LEGAL.md](LEGAL.md) | Quy tắc bản quyền, danh sách từ cấm (file duy nhất được ghi các từ đó) | Mọi người, nhất là họa sĩ và người viết nội dung |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Sơ đồ tổng thể, module FE/BE, game loop, room/AOI, Postgres/Redis, scale, reconnect, biến môi trường | Dev |
 | [PROTOCOL.md](PROTOCOL.md) | Toàn bộ event Socket.IO và REST, payload TypeScript, rate limit, snapshot, đồng bộ tick | Dev client/server, QA |

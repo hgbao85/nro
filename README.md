@@ -5,7 +5,7 @@ Kiến trúc client–server, server authoritative. Stack: React + Vite + Phaser
 
 ## Trạng thái
 
-**Giai đoạn 1 (GĐ1): mốc M1 (nền móng), M2 (tài khoản, nhân vật), M3 (world một người) và M4 (multiplayer) đã xong; M5 (hoàn thiện + test) đã xong; QA nghiệm thu lần đầu đạt 49/51, vòng sửa đã làm và chờ QA kiểm lại ([báo cáo](docs/reports/PHASE-1-DEV-REPORT.md) mục 12).** Chạy 4 lệnh khởi động bên dưới rồi mở http://localhost:5173: đăng ký, đăng nhập (có ghi nhớ), quên và đặt lại mật khẩu (thư xem ở Mailpit http://localhost:8025), tạo tối đa 3 nhân vật thuộc 3 tộc, vào game: chạy, đi bộ, nhảy bằng bàn phím hoặc joystick ảo trên điện thoại xoay ngang, qua cổng sang map khác, thấy người chơi khác di chuyển mượt, chat bản đồ, cửa sổ Cài đặt, tự kết nối lại khi rớt mạng. Phạm vi và tiêu chí nghiệm thu: [docs/ROADMAP.md](docs/ROADMAP.md) mục 3.1.
+**Giai đoạn 1 (GĐ1): mốc M1 (nền móng), M2 (tài khoản, nhân vật), M3 (world một người) và M4 (multiplayer) đã xong; M5 (hoàn thiện + test) đã xong; QA nghiệm thu lại sau vòng sửa đạt 51/51 (26/12/2026), chờ trưởng dự án duyệt GĐ1 ([báo cáo của đội dev](docs/reports/PHASE-1-DEV-REPORT.md) mục 12).** Chạy 4 lệnh khởi động bên dưới rồi mở http://localhost:5173: đăng ký, đăng nhập (có ghi nhớ), quên và đặt lại mật khẩu (thư xem ở Mailpit http://localhost:8025), tạo tối đa 3 nhân vật thuộc 3 tộc, vào game: chạy, đi bộ, nhảy bằng bàn phím hoặc joystick ảo trên điện thoại xoay ngang, qua cổng sang map khác, thấy người chơi khác di chuyển mượt, chat bản đồ, cửa sổ Cài đặt, tự kết nối lại khi rớt mạng. Phạm vi và tiêu chí nghiệm thu: [docs/ROADMAP.md](docs/ROADMAP.md) mục 3.1.
 
 ## Hướng dẫn chạy GĐ1
 
